@@ -1,0 +1,122 @@
+import numpy as np
+import pytest
+
+from hht import emd, find_extrema, natural_cubic_spline
+
+
+# ---------- spline ----------
+
+def test_spline_interpolates_knots():
+    xk = np.array([0.0, 1.0, 2.5, 4.0, 5.0])
+    yk = np.array([1.0, -2.0, 0.5, 3.0, 0.0])
+    np.testing.assert_allclose(natural_cubic_spline(xk, yk, xk), yk, atol=1e-12)
+
+
+def test_spline_reproduces_a_line():
+    xk = np.array([0.0, 1.0, 2.5, 4.0, 5.0])
+    yk = 3.0 * xk - 2.0
+    xq = np.linspace(0, 5, 41)
+    np.testing.assert_allclose(natural_cubic_spline(xk, yk, xq), 3.0 * xq - 2.0, atol=1e-12)
+
+
+def test_spline_two_knots_is_linear():
+    out = natural_cubic_spline([0.0, 2.0], [1.0, 5.0], [0.0, 1.0, 2.0])
+    np.testing.assert_allclose(out, [1.0, 3.0, 5.0])
+
+
+def test_spline_rejects_unsorted_knots():
+    with pytest.raises(ValueError):
+        natural_cubic_spline([0.0, 2.0, 1.0], [0.0, 1.0, 2.0], [0.5])
+
+
+# ---------- extrema ----------
+
+def test_find_extrema_simple():
+    x = np.array([0, 1, 0, -1, 0, 2, 0], dtype=float)
+    mx, mn = find_extrema(x)
+    assert list(mx) == [1, 5]
+    assert list(mn) == [3]
+
+
+def test_find_extrema_plateau_counts_once():
+    x = np.array([0, 1, 1, 1, 0, -1, 0], dtype=float)
+    mx, mn = find_extrema(x)
+    assert list(mx) == [3]  # last sample of the plateau
+    assert list(mn) == [5]
+
+
+def test_find_extrema_monotonic_has_none():
+    mx, mn = find_extrema(np.arange(10.0))
+    assert mx.size == 0 and mn.size == 0
+
+
+# ---------- EMD ----------
+
+def _two_tone(n=2000, f_hi=0.1, f_lo=0.01):
+    t = np.arange(n, dtype=float)
+    hi = np.sin(2 * np.pi * f_hi * t)
+    lo = 2.0 * np.sin(2 * np.pi * f_lo * t)
+    return t, hi, lo
+
+
+def test_reconstruction_is_exact():
+    t, hi, lo = _two_tone()
+    x = hi + lo + 0.001 * t
+    res = emd(x)
+    np.testing.assert_allclose(res.imfs.sum(axis=0) + res.residue, x, atol=1e-10)
+
+
+def test_two_tone_is_separated():
+    t, hi, lo = _two_tone()
+    res = emd(hi + lo)
+    assert res.imfs.shape[0] >= 2
+    core = slice(200, -200)  # ignore the end effect
+    err_hi = np.sqrt(np.mean((res.imfs[0][core] - hi[core]) ** 2))
+    err_lo = np.sqrt(np.mean((res.imfs[1][core] - lo[core]) ** 2))
+    assert err_hi < 0.1  # tone amplitude is 1
+    assert err_lo < 0.2  # tone amplitude is 2
+
+
+def test_imfs_satisfy_extrema_zero_crossing_condition():
+    t, hi, lo = _two_tone()
+    res = emd(hi + lo)
+    for imf in res.imfs:
+        mx, mn = find_extrema(imf)
+        n_ext = mx.size + mn.size
+        n_zc = int(np.sum(imf[:-1] * imf[1:] < 0))
+        assert abs(n_ext - n_zc) <= 1
+
+
+def test_trend_goes_to_residue():
+    t, hi, _ = _two_tone()
+    trend = 0.002 * t
+    res = emd(hi + trend)
+    core = slice(200, -200)
+    err = np.sqrt(np.mean((res.residue[core] - trend[core]) ** 2))
+    assert err < 0.1
+
+
+def test_monotonic_input_yields_no_imfs():
+    x = np.linspace(0, 1, 50)
+    res = emd(x)
+    assert res.imfs.shape == (0, 50)
+    np.testing.assert_allclose(res.residue, x)
+
+
+def test_max_imfs_is_respected():
+    t, hi, lo = _two_tone()
+    res = emd(hi + lo, max_imfs=1)
+    assert res.imfs.shape[0] == 1
+
+
+def test_uneven_time_axis_is_accepted():
+    rng = np.random.default_rng(0)
+    t = np.sort(rng.uniform(0, 100, 600))
+    x = np.sin(2 * np.pi * 0.5 * t) + 2 * np.sin(2 * np.pi * 0.05 * t)
+    res = emd(x, t=t)
+    np.testing.assert_allclose(res.imfs.sum(axis=0) + res.residue, x, atol=1e-10)
+
+
+def test_rejects_nan():
+    with pytest.raises(ValueError):
+        emd(np.array([0.0, np.nan, 1.0, 0.0]))
