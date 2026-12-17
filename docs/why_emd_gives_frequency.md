@@ -326,8 +326,10 @@ x(t) --EMD (sifting)--> IMF_1 ... IMF_K + residue
      Marginal spectrum h(f) = integral H(f,t) dt
 ```
 
-Status in this repository: `emd()` is implemented and tested. The Hilbert and
-spectrum steps are, for now, the small helpers in `demo_why_emd.py`.
+Status in this repository: `emd()`, `analytic_signal()`, `hilbert()` and
+`instantaneous_frequency()` are implemented and tested. The Hilbert spectrum
+itself is not yet in the package. Instantaneous frequency has its own tutorial:
+[instantaneous_frequency.md](instantaneous_frequency.md).
 
 ---
 

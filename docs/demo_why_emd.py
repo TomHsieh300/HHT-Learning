@@ -19,31 +19,16 @@ import matplotlib.pyplot as plt  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from hht import emd, find_extrema  # noqa: E402
+from hht import emd, find_extrema, instantaneous_frequency  # noqa: E402
 from hht.emd import _envelope  # noqa: E402
 
 OUT = ROOT / "docs" / "figures"
 OUT.mkdir(parents=True, exist_ok=True)
 
 
-# --- minimal Hilbert helpers (kept local: the library has no Hilbert module yet)
-def analytic(x: np.ndarray) -> np.ndarray:
-    n = x.size
-    X = np.fft.fft(x)
-    h = np.zeros(n)
-    if n % 2 == 0:
-        h[0] = h[n // 2] = 1.0
-        h[1 : n // 2] = 2.0
-    else:
-        h[0] = 1.0
-        h[1 : (n + 1) // 2] = 2.0
-    return np.fft.ifft(X * h)
-
-
 def inst_freq(x: np.ndarray, fs: float):
-    z = analytic(x)
-    phase = np.unwrap(np.angle(z))
-    return np.gradient(phase) * fs / (2 * np.pi), np.abs(z)
+    r = instantaneous_frequency(x, fs=fs)
+    return r.frequency, r.amplitude
 
 
 # =============================================================== Exp 1
