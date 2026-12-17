@@ -284,6 +284,14 @@ stands: always compare against noise-only surrogates.
 6. **Significance tests are not implemented.** Wu & Huang (2004) propose
    comparing IMF energies against the distribution expected for noise; that test
    is not in this package.
+7. **Options of the inner EMD.** Every noisy copy is decomposed by `emd()`, and
+   `eemd` and `ceemdan` forward the extra options of `emd()` (`stopping`,
+   `theta1`, `theta2`, `alpha`, `boundary`, `interpolation`) through
+   `emd_options`, for example
+   `eemd(x, t, seed=0, emd_options={"stopping": "rilling"})`. The sifting
+   threshold and cap keep their own arguments, `sd_threshold` and `max_sifts`.
+   Unknown keys are rejected. See [emd_algorithms.md](emd_algorithms.md) for what
+   the options do, and report them with the other settings.
 
 ---
 

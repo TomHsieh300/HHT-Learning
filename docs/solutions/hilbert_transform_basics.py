@@ -16,6 +16,8 @@ import sys
 
 import numpy as np
 
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz  # np.trapezoid needs NumPy >= 2.0
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -64,7 +66,7 @@ print(f"Ex4 max|I + H{{R}}| = {np.max(np.abs(I + H(R))[c]):.2g}, "
       f"max|R - H{{I}}| = {np.max(np.abs(R - H(I))[c]):.2g}")
 tt = np.arange(0, 60 + 1e-9, 1 / 40)  # step 1/40 (the text's 5e-5 trapezoid error implies it)
 integrand = tt * np.exp(-tt) * np.exp(-2j * tt)
-X2 = np.trapezoid(integrand, tt)
+X2 = _trapezoid(integrand, tt)
 ex = 1 / (1 + 2j) ** 2
 print(f"Ex4 X(2) trapezoid = {X2.real:.5f}{X2.imag:+.5f}i ; exact {ex.real:.5f}{ex.imag:+.5f}i")
 

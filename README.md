@@ -74,8 +74,8 @@ see the tutorials below.
 | `instantaneous_frequency(x, fs=1.0)` | frequency, amplitude and phase (`InstantaneousFrequency`) |
 | `hilbert_spectrum(imfs, fs, n_freq=128, ...)` | energy (or amplitude) density on a time–frequency grid (`HilbertSpectrum`) |
 | `marginal_spectrum(hs)` | time-integral of the Hilbert spectrum |
-| `eemd(x, t, n_ensemble=100, noise_std=0.2, complementary=False, seed=None)` | ensemble EMD; `complementary=True` gives CEEMD (`EnsembleResult`) |
-| `ceemdan(x, t, n_ensemble=100, noise_std=0.2, seed=None)` | improved complete ensemble EMD with adaptive noise |
+| `eemd(x, t, n_ensemble=100, noise_std=0.2, complementary=False, seed=None, emd_options=None)` | ensemble EMD; `complementary=True` gives CEEMD (`EnsembleResult`); `emd_options` forwards `stopping`, `boundary`, ... to the inner EMD |
+| `ceemdan(x, t, n_ensemble=100, noise_std=0.2, seed=None, emd_options=None)` | improved complete ensemble EMD with adaptive noise |
 
 ## Tutorials
 

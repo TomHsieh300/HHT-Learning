@@ -70,8 +70,8 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 | `instantaneous_frequency(x, fs=1.0)` | 頻率、振幅與相位（`InstantaneousFrequency`） |
 | `hilbert_spectrum(imfs, fs, n_freq=128, ...)` | 時頻網格上的能量（或振幅）密度（`HilbertSpectrum`） |
 | `marginal_spectrum(hs)` | Hilbert spectrum 對時間的積分 |
-| `eemd(x, t, n_ensemble=100, noise_std=0.2, complementary=False, seed=None)` | ensemble EMD；`complementary=True` 即 CEEMD（`EnsembleResult`） |
-| `ceemdan(x, t, n_ensemble=100, noise_std=0.2, seed=None)` | improved complete ensemble EMD with adaptive noise |
+| `eemd(x, t, n_ensemble=100, noise_std=0.2, complementary=False, seed=None, emd_options=None)` | ensemble EMD；`complementary=True` 即 CEEMD（`EnsembleResult`）；`emd_options` 把 `stopping`、`boundary` 等轉傳給內部 EMD |
+| `ceemdan(x, t, n_ensemble=100, noise_std=0.2, seed=None, emd_options=None)` | improved complete ensemble EMD with adaptive noise |
 
 ## 教材
 

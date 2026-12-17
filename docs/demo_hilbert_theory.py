@@ -14,6 +14,8 @@ import sys
 
 import numpy as np
 
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz  # np.trapezoid needs NumPy >= 2.0
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -189,7 +191,7 @@ def t3_kramers_kronig():
         print(f"   {W:5d} {e1:21.3e} {e2:21.3e}")
     t = np.arange(0, 60, 1 / fs)
     x = np.exp(-t)
-    X = lambda ww: np.trapezoid(x * np.exp(-1j * ww * t), t)
+    X = lambda ww: _trapezoid(x * np.exp(-1j * ww * t), t)
     print(f"   X(2) by quadrature = {X(2.0):.5f}; 1/(1+2i) = {1 / (1 + 2j):.5f}")
     # non-causal contrast: exp(-|t|) has X = 2/(1+w^2), real, Im X = 0
     w = np.arange(-800 * fs, 800 * fs) / fs
@@ -301,7 +303,7 @@ def exercises():
     print(f"   max|Im X + H[Re X]| = {np.max(np.abs(im + H(re))[c]):.2e}; max|Re X - H[Im X]| = {np.max(np.abs(re - H(im))[c]):.2e} (|w| <= 20, window |w| < 400)")
     tt = np.arange(0, 80, 1 / fs4)
     xt = tt * np.exp(-tt)
-    Xq = np.trapezoid(xt * np.exp(-2j * tt), tt)
+    Xq = _trapezoid(xt * np.exp(-2j * tt), tt)
     print(f"   X(2) by quadrature = {Xq:.5f}; 1/(1+2i)^2 = {1 / (1 + 2j) ** 2:.5f}")
 
     print("== E5: energy of the pair sin t / t, (1 - cos t)/t: both integrals equal pi")

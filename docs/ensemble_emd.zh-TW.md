@@ -241,6 +241,13 @@ ensemble 有幫助（$`\sigma=0.2`$ 時 0.35 → 0.50–0.54），但頻譜仍�
    $`10^5`$ 個樣本、數百次抽樣的記錄會慢得多。
 6. **顯著性檢定尚未實作。** Wu 與 Huang（2004）提出把 IMF 能量與雜訊預期的分布比較；
    本套件沒有這個檢定。
+7. **內部 EMD 的選項。** 每個加了雜訊的副本都由 `emd()` 分解，
+   `eemd` 與 `ceemdan` 會透過 `emd_options` 把 `emd()` 的額外選項
+   （`stopping`、`theta1`、`theta2`、`alpha`、`boundary`、`interpolation`）轉傳進去，例如
+   `eemd(x, t, seed=0, emd_options={"stopping": "rilling"})`。
+   Sifting 的門檻與上限仍用各自的參數 `sd_threshold` 與 `max_sifts`。
+   未知的鍵會被拒絕。這些選項的作用見 [emd_algorithms.zh-TW.md](emd_algorithms.zh-TW.md)，
+   並請與其他設定一起回報。
 
 ---
 
