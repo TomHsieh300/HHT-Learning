@@ -412,9 +412,8 @@ kept (third panel of the second figure).
 ## 7. Pitfalls
 
 1. **Sign conventions differ between books.** Here $`\mathcal H`$ has kernel $`+1/(\pi t)`$, multiplier
-   $`-i\,\mathrm{sgn}(\omega)`$ and $`\mathcal H\{\cos\}=\sin`$ (Oppenheim and Schafer's discrete Hilbert
-   transformer has response $`-i`$ for $`0<\omega<\pi`$, the same). Bracewell's text uses the opposite sign, so a formula
-   quoted from it must be negated, and a different Fourier-transform sign convention
+   $`-i\,\mathrm{sgn}(\omega)`$ and $`\mathcal H\{\cos\}=\sin`$. Some texts, Bracewell's among them, use the opposite sign, so a formula
+   quoted from such a text must be negated, and a different Fourier-transform sign convention
    ($`e^{+i\omega t}`$ in the forward transform) also flips the sign of the multiplier. Before comparing
    a closed form with code, test $`\cos\to\pm\sin`$.
 2. **DC and Nyquist.** $`\mathrm{sgn}(0)=0`$, so $`\mathcal H`$ annihilates the mean, and the same holds for
@@ -549,9 +548,8 @@ elsewhere the agreement is to three or four decimals. At $`\omega=\pi/2`$ the ou
 ## 10. References
 
 * D. Gabor, "Theory of communication. Part 1: The analysis of information," *J. Inst. Electr. Eng.* **93**(III-26), 429–441 (1946). doi:10.1049/ji-3-2.1946.0074
-* E. C. Titchmarsh, *Introduction to the Theory of Fourier Integrals* (Oxford University Press, 1948).
+* E. C. Titchmarsh, *Introduction to the Theory of Fourier Integrals* (Oxford: Clarendon Press, 1937; 2nd ed., 1948).
 * R. N. Bracewell, *The Fourier Transform and Its Applications*, 3rd ed. (McGraw-Hill, 2000).
-* A. V. Oppenheim, R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed. (Pearson, 2010).
 * L. Cohen, *Time-Frequency Analysis* (Prentice Hall PTR, 1995), chapter 2.
 * E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* **51**(5), 868–869 (1963). doi:10.1109/PROC.1963.2308
 * B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal. Part 1: Fundamentals," *Proc. IEEE* **80**(4), 520–538 (1992). doi:10.1109/5.135376

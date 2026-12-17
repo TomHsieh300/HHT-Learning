@@ -385,8 +385,7 @@ $`4.1\times10^{-2},\ 1.0\times10^{-2},\ 2.1\times10^{-3}`$：按 $`1/K`$ 縮小�
 ## 7. 陷阱
 
 1. **不同書的符號慣例不同。** 本文的 $`\mathcal H`$ 核為 $`+1/(\pi t)`$，multiplier 為
-   $`-i\,\mathrm{sgn}(\omega)`$，且 $`\mathcal H\{\cos\}=\sin`$（Oppenheim 與 Schafer 的離散 Hilbert
-   transformer 在 $`0<\omega<\pi`$ 的響應為 $`-i`$，相同）。Bracewell 的書使用相反的符號，所以引用它的公式時必須取負號，
+   $`-i\,\mathrm{sgn}(\omega)`$，且 $`\mathcal H\{\cos\}=\sin`$。有些書（例如 Bracewell）使用相反的符號，所以引用這類書的公式時必須取負號，
    而不同的 Fourier transform 符號慣例（正轉換用 $`e^{+i\omega t}`$）也會翻轉 multiplier 的符號。
    在把閉式解與程式碼比對之前，先測 $`\cos\to\pm\sin`$。
 2. **DC 與 Nyquist。** $`\mathrm{sgn}(0)=0`$，所以 $`\mathcal H`$ 會消去平均值，偶數長度 DFT 的 Nyquist bin 也一樣。
@@ -520,9 +519,8 @@ H(\omega)=-i\Bigl(1-\frac\omega\pi\Bigr),\qquad0<\omega<\pi ,
 ## 10. 參考文獻
 
 * D. Gabor, "Theory of communication. Part 1: The analysis of information," *J. Inst. Electr. Eng.* **93**(III-26), 429–441 (1946). doi:10.1049/ji-3-2.1946.0074
-* E. C. Titchmarsh, *Introduction to the Theory of Fourier Integrals* (Oxford University Press, 1948).
+* E. C. Titchmarsh, *Introduction to the Theory of Fourier Integrals* (Oxford: Clarendon Press, 1937; 2nd ed., 1948).
 * R. N. Bracewell, *The Fourier Transform and Its Applications*, 3rd ed. (McGraw-Hill, 2000).
-* A. V. Oppenheim, R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed. (Pearson, 2010).
 * L. Cohen, *Time-Frequency Analysis* (Prentice Hall PTR, 1995), chapter 2.
 * E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* **51**(5), 868–869 (1963). doi:10.1109/PROC.1963.2308
 * B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal. Part 1: Fundamentals," *Proc. IEEE* **80**(4), 520–538 (1992). doi:10.1109/5.135376

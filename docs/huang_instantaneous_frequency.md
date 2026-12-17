@@ -133,7 +133,7 @@ origin*:
 \omega(t)=\frac{\alpha\,(1+a\cos\alpha t)}{1+2a\cos\alpha t+a^2}.
 ```
 
-(In the copy of the paper we read, Eq. (23) has $`\sin\alpha t`$ in the numerator;
+(Eq. (23) is printed with $`\sin\alpha t`$ in the numerator;
 differentiating the phase gives $`\cos`$, and that is what the numbers below
 follow.) Only $`a=0`$ returns $`\alpha`$. The paper concludes that the data must be
 monocomponent, locally zero-mean, and symmetric about zero for the analytic
@@ -257,7 +257,7 @@ normalised (hence $`E=0`$ identically). Weaknesses admitted: instability near
 the extrema, where $`1-F^2`$ is near zero, and sensitivity to sparse sampling,
 for which the paper suggests adding points by a local spline.
 
-*Our choices.* In the copy we read, Eq. (35) is printed with $`F`$ over
+*Our choices.* Eq. (35) is printed with $`F`$ over
 $`\sqrt{1-F^2}`$, which taken literally is $`\cot\phi`$; we implement the
 four-quadrant $`\arctan2(\sin\phi,\cos\phi)`$, which is what the surrounding
 text describes. The sign of $`\sin\phi`$ is fixed segment by segment (positive
@@ -322,12 +322,19 @@ distortion, so it returns the same frequency as a sinusoid unless the waveform i
 asymmetric. The paper uses GZC as the baseline "mean": any method that disagrees
 grossly with it in the mean is deemed wrong.
 
-*Our choices.* In the copy we read, Eq. (41) is printed as
-$`\tfrac1{12}\bigl(1/T_1+\sum 1/T_{2j}+\sum 1/T_{4j}\bigr)`$ without the weights
-or conversions; we follow the text: each interval is converted to a whole period
-(factors 4, 2, 1), weighted 4, 2, 1 (the weights sum to $`4+2\cdot2+4=12`$) and the
-sum is renormalised by the weight available at each sample. Crossings are
-located by linear interpolation and extrema by a parabola through three samples.
+*Our choices.* Eq. (41) is printed as
+$`\tfrac1{12}\bigl(1/T_1+\sum 1/T_{2j}+\sum 1/T_{4j}\bigr)`$, and it is correct
+when the $`T`$ are the raw lengths of the intervals (quarter, half and whole
+period): for a sinusoid of period $`P`$ it gives
+$`\tfrac1{12}(4+2\cdot2+4)/P=1/P`$. The weights 4, 2, 1 of the text are already
+inside it, because converting an interval to a whole period multiplies it by 4, 2
+or 1 and the weight is the same factor, so that weight$`\times`$(1/(factor$`\times T`$))
+equals $`1/T`$. The code does exactly this (convert to a whole period, weight 4, 2,
+1, divide by the total weight 12), so it follows Eq. (41). The one choice of ours
+is that the sum is divided by the weight actually available at each sample, so
+that it stays defined near the ends of the record where some intervals do not
+exist. Crossings are located by linear interpolation and extrema by a parabola
+through three samples.
 
 ### 4.6 Other items in the paper
 
@@ -593,7 +600,7 @@ carrier after two passes and the product envelope (bottom).*
 | Spline envelope is smoother and better than $`\|z\|`$ | reproduced on Duffing and on intrawave, not on a clean AM-FM signal |
 | Normalisation converges in two or three passes | reproduced (one or two) |
 | Energy-based error indices are only a guide, not an IF error | consistent with our numbers |
-| Printed formulas (23), (35), (41) | the printed forms in the copy we read need the corrections noted in 3.2, 4.2 and 4.5 to match the text and the numbers |
+| Printed formulas (23), (35), (41) | (23) and (35) need the corrections noted in 3.2 and 4.2 to match the text and the numbers; (41) is correct as printed |
 
 ---
 

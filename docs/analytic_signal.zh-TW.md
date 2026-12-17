@@ -233,7 +233,7 @@ $`\mathrm{Im}\,z=\mathcal H\{\mathrm{Re}\,z\}`$ 是 Cauchy–Riemann 方程在�
 
 **因果訊號的 analytic signal 不是因果的。** 事實上，沒有非零訊號能同時是 analytic 且因果的：若 $`z`$ 在 $`t<0`$ 處為零，則 $`\hat z`$ 是
 在下半平面解析之函數的邊界值，而它又在半直線 $`\omega<0`$ 上為零；
-在半平面解析、且邊界值在一個區間上為零的函數恆為零（Titchmarsh, Fourier Integrals）。因此若 $`x\ne0`$ 因果，則 $`\mathcal H x`$ 不能在 $`t<0`$ 處為零：
+在半平面解析、且邊界值在一個區間上為零的函數恆為零（邊界值的一個經典唯一性定理）。因此若 $`x\ne0`$ 因果，則 $`\mathcal H x`$ 不能在 $`t<0`$ 處為零：
 analytic signal 在訊號開始之前就有「前回聲」。對 $`x(t)=e^{-t}u(t)`$ 與 $`t<0`$，
 Hilbert 積分沒有奇異點，給出
 
@@ -745,6 +745,6 @@ $`63,\,127,\,255`$ 對應 $`L\delta=3.15,\,2.54,\,2.55`$，而失敗的長度
 * P. Maragos, J. F. Kaiser, T. F. Quatieri, "Energy separation in signal modulations with application to speech analysis," *IEEE Trans. Signal Process.* **41**(10), 3024–3051 (1993). doi:10.1109/78.277799
 * L. Cohen, *Time-Frequency Analysis* (Prentice Hall PTR, 1995), chapter 2.
 * N. E. Huang, Z. Wu, S. R. Long, K. C. Arnold, X. Chen, K. Blank, "On instantaneous frequency," *Adv. Adapt. Data Anal.* **1**(2), 177–229 (2009). doi:10.1142/S1793536909000096
-* E. C. Titchmarsh, *Introduction to the Theory of Fourier Integrals* (Oxford University Press, 1948).
+* E. C. Titchmarsh, *Introduction to the Theory of Fourier Integrals* (Oxford: Clarendon Press, 1937; 2nd ed., 1948).
 * R. N. Bracewell, *The Fourier Transform and Its Applications*, 3rd ed. (McGraw-Hill, 2000).
 * A. V. Oppenheim, R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed. (Pearson, 2010).

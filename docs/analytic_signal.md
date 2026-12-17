@@ -254,7 +254,7 @@ Do not confuse two uses of "causal". Time and frequency play dual roles:
 analytic and causal: if $`z`$ vanished for $`t<0`$, then $`\hat z`$ would be the boundary value of a
 function analytic in the lower half-plane, and it also vanishes on the half-line $`\omega<0`$;
 a function analytic in a half-plane whose boundary values vanish on an interval is
-identically zero (Titchmarsh, Fourier Integrals). Hence if $`x\ne0`$ is causal, $`\mathcal H x`$ cannot vanish for $`t<0`$:
+identically zero (a classical uniqueness theorem for boundary values). Hence if $`x\ne0`$ is causal, $`\mathcal H x`$ cannot vanish for $`t<0`$:
 the analytic signal has "pre-echo" before the signal starts. For $`x(t)=e^{-t}u(t)`$ and $`t<0`$ the
 Hilbert integral has no singularity and gives
 
@@ -775,6 +775,6 @@ passband ripple of the Hamming window is of this order). The measured error is a
 * P. Maragos, J. F. Kaiser, T. F. Quatieri, "Energy separation in signal modulations with application to speech analysis," *IEEE Trans. Signal Process.* **41**(10), 3024–3051 (1993). doi:10.1109/78.277799
 * L. Cohen, *Time-Frequency Analysis* (Prentice Hall PTR, 1995), chapter 2.
 * N. E. Huang, Z. Wu, S. R. Long, K. C. Arnold, X. Chen, K. Blank, "On instantaneous frequency," *Adv. Adapt. Data Anal.* **1**(2), 177–229 (2009). doi:10.1142/S1793536909000096
-* E. C. Titchmarsh, *Introduction to the Theory of Fourier Integrals* (Oxford University Press, 1948).
+* E. C. Titchmarsh, *Introduction to the Theory of Fourier Integrals* (Oxford: Clarendon Press, 1937; 2nd ed., 1948).
 * R. N. Bracewell, *The Fourier Transform and Its Applications*, 3rd ed. (McGraw-Hill, 2000).
 * A. V. Oppenheim, R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed. (Pearson, 2010).
