@@ -123,7 +123,7 @@ find_extrema(x) -> (maxima_idx, minima_idx)
 ```python
 eemd(x, t=None, n_ensemble=100, noise_std=0.2, *, complementary=False,
      max_imfs=None, seed=None, sd_threshold=0.05, max_sifts=100,
-     emd_options=None) -> EnsembleResult
+     emd_options=None, n_jobs=1) -> EnsembleResult
 ```
 
 Ensemble EMD；`complementary=True` 時即 CEEMD（每個雜訊 draw 都以 `+w` 與 `-w` 各用一次）。
@@ -137,18 +137,21 @@ Ensemble EMD；`complementary=True` 時即 CEEMD（每個雜訊 draw 都以 `+w`
 | `seed` | `numpy.random.default_rng` 接受的任何值。 |
 | `sd_threshold`、`max_sifts` | 與 `emd` 相同，套用到每一次內部分解。 |
 | `emd_options` | `EMDOptions`，或含其欄位的 dict，套用到每一次內部分解。 |
+| `n_jobs` | worker 行程數：`1`（預設）在呼叫端行程內執行，較大的整數使用行程池，`-1` 使用所有核心。 |
 
 **回傳**填好 `imfs_std` 的 [`EnsembleResult`](#ensembleresult)。`imfs.sum(0) + residue` 在平均後的雜訊範圍內（EEMD）或捨入誤差內（CEEMD）等於 `x`。
-**丟出** `ValueError`：`x` 少於 8 個樣本、`n_ensemble < 1`、`noise_std < 0`、`max_imfs < 1`，或 `emd_options` 含未知 key 或無效值。
+**丟出** `ValueError`：`x` 少於 8 個樣本、`n_ensemble < 1`、`noise_std < 0`、`max_imfs < 1`、`n_jobs` 不是正整數也不是 `-1`，或 `emd_options` 含未知 key 或無效值。
+
+**平行執行。** 對同一個 `seed`，不論 `n_jobs` 為何，結果都 bit-for-bit 相同：雜訊在呼叫端行程以相同順序產生，各 trial 也以相同順序合併。在 Windows 與 macOS 上，worker 行程是靠 import 主模組啟動的，所以使用 `n_jobs > 1` 的腳本必須用 `if __name__ == "__main__":` 保護進入點。啟動行程池約需一秒，因此只有執行時間達數秒的情況才划算；量測結果見 [user_guide.zh-TW.md](user_guide.zh-TW.md#可重現性與成本)。
 
 ### `ceemdan`
 
 ```python
 ceemdan(x, t=None, n_ensemble=100, noise_std=0.2, *, max_imfs=None, seed=None,
-        sd_threshold=0.05, max_sifts=100, emd_options=None) -> EnsembleResult
+        sd_threshold=0.05, max_sifts=100, emd_options=None, n_jobs=1) -> EnsembleResult
 ```
 
-Improved complete ensemble EMD with adaptive noise（Colominas et al. 2014）。參數與錯誤同 `eemd`，只是沒有 `complementary`。各個 mode 依建構方式必然精確加總成 `x`，mode 的個數也不受雜訊 draw 影響。`imfs_std` 為 `None`。
+Improved complete ensemble EMD with adaptive noise（Colominas et al. 2014）。參數與錯誤（含 `n_jobs`）同 `eemd`，只是沒有 `complementary`。各個 mode 依建構方式必然精確加總成 `x`，mode 的個數也不受雜訊 draw 影響。`imfs_std` 為 `None`。
 
 ### `EnsembleResult`
 

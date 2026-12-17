@@ -82,9 +82,9 @@ built (modules, dependencies, UML and flow diagrams): [docs/architecture.md](doc
 | `instantaneous_frequency(x, fs=1.0)` | frequency, amplitude and phase (`InstantaneousFrequency`) |
 | `hilbert_spectrum(imfs, fs, n_freq=128, ...)` | energy (or amplitude) density on a time–frequency grid (`HilbertSpectrum`) |
 | `marginal_spectrum(hs)` | time-integral of the Hilbert spectrum |
-| `eemd(x, t, n_ensemble=100, noise_std=0.2, complementary=False, seed=None, emd_options=None)` | ensemble EMD; `complementary=True` gives CEEMD (`EnsembleResult`); `emd_options` (a dict or an `EMDOptions`) sets `stopping`, `boundary`, ... for the inner EMD |
+| `eemd(x, t, n_ensemble=100, noise_std=0.2, complementary=False, seed=None, emd_options=None, n_jobs=1)` | ensemble EMD; `complementary=True` gives CEEMD (`EnsembleResult`); `emd_options` (a dict or an `EMDOptions`) sets `stopping`, `boundary`, ... for the inner EMD |
 | `EMDOptions(stopping="sd", theta1=0.05, theta2=0.5, alpha=0.05, boundary="mirror", interpolation="cubic")` | frozen, self-validating bundle of the sifting options; the single place their defaults live. `EMDOptions.coerce(x)` accepts `None`, a dict or an instance |
-| `ceemdan(x, t, n_ensemble=100, noise_std=0.2, seed=None, emd_options=None)` | improved complete ensemble EMD with adaptive noise |
+| `ceemdan(x, t, n_ensemble=100, noise_std=0.2, seed=None, emd_options=None, n_jobs=1)` | improved complete ensemble EMD with adaptive noise |
 
 ## Tutorials
 
@@ -139,7 +139,7 @@ python docs/demo_user_guide.py
 
 ## Known limitations
 
-* The spline solver is a pure Python loop: fine for thousands of samples, slow for millions.
+* The spline solver is a pure Python loop, but one decomposition is linear in the record length (about 6 s for a million samples and 4 IMFs on the machine used). The ensemble methods multiply that by `n_ensemble`; `n_jobs` spreads it over processes (see [docs/user_guide.md](docs/user_guide.md#reproducibility-and-cost)).
 * No uncertainty estimate on the instantaneous frequency. Judge significance by simulation.
 * EMD suffers from mode mixing, end effects and noise sensitivity; the tutorials
   document these with measurements, including a case where plain EMD fails.

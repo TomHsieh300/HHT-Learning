@@ -77,9 +77,9 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 | `instantaneous_frequency(x, fs=1.0)` | 頻率、振幅與相位（`InstantaneousFrequency`） |
 | `hilbert_spectrum(imfs, fs, n_freq=128, ...)` | 時頻網格上的能量（或振幅）密度（`HilbertSpectrum`） |
 | `marginal_spectrum(hs)` | Hilbert spectrum 對時間的積分 |
-| `eemd(x, t, n_ensemble=100, noise_std=0.2, complementary=False, seed=None, emd_options=None)` | ensemble EMD；`complementary=True` 即 CEEMD（`EnsembleResult`）；`emd_options`（dict 或 `EMDOptions`）設定內部 EMD 的 `stopping`、`boundary` 等 |
+| `eemd(x, t, n_ensemble=100, noise_std=0.2, complementary=False, seed=None, emd_options=None, n_jobs=1)` | ensemble EMD；`complementary=True` 即 CEEMD（`EnsembleResult`）；`emd_options`（dict 或 `EMDOptions`）設定內部 EMD 的 `stopping`、`boundary` 等 |
 | `EMDOptions(stopping="sd", theta1=0.05, theta2=0.5, alpha=0.05, boundary="mirror", interpolation="cubic")` | 不可變、建構時即驗證的 sifting 選項組合；這些預設值只在這裡定義一次。`EMDOptions.coerce(x)` 接受 `None`、dict 或實例 |
-| `ceemdan(x, t, n_ensemble=100, noise_std=0.2, seed=None, emd_options=None)` | improved complete ensemble EMD with adaptive noise |
+| `ceemdan(x, t, n_ensemble=100, noise_std=0.2, seed=None, emd_options=None, n_jobs=1)` | improved complete ensemble EMD with adaptive noise |
 
 ## 教材
 
@@ -134,7 +134,7 @@ python docs/demo_user_guide.py
 
 ## 已知限制
 
-* Spline 求解器是純 Python 迴圈：數千個樣本沒問題，數百萬個就慢。
+* Spline 求解器是純 Python 迴圈，但單次分解的時間與紀錄長度成線性（在使用的機器上，一百萬個樣本、4 個 IMF 約 6 秒）。ensemble 方法會把它乘上 `n_ensemble`；`n_jobs` 可把工作分散到多個行程（見 [docs/user_guide.zh-TW.md](docs/user_guide.zh-TW.md#可重現性與成本)）。
 * Instantaneous frequency 沒有不確定度估計。請以模擬判斷顯著性。
 * EMD 有 mode mixing、end effect 與對雜訊敏感的問題；教材以實測記錄了這些，
   包括一個純 EMD 失敗的案例。

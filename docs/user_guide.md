@@ -40,7 +40,7 @@ result unchanged:
 | `method` | Same as | Result | Options it takes |
 |---|---|---|---|
 | `"emd"` (default) | `emd(x, t, ...)` | `EMDResult` | `max_imfs`, `sd_threshold`, `max_sifts`, `stopping`, `theta1`, `theta2`, `alpha`, `boundary`, `interpolation` |
-| `"eemd"` | `eemd(x, t, ...)` | `EnsembleResult` | `n_ensemble`, `noise_std`, `complementary`, `max_imfs`, `seed`, `sd_threshold`, `max_sifts`, `emd_options` |
+| `"eemd"` | `eemd(x, t, ...)` | `EnsembleResult` | `n_ensemble`, `noise_std`, `complementary`, `max_imfs`, `seed`, `sd_threshold`, `max_sifts`, `emd_options`, `n_jobs` |
 | `"ceemd"` | `eemd(x, t, complementary=True, ...)` | `EnsembleResult` | as `eemd`, without `complementary` |
 | `"ceemdan"` | `ceemdan(x, t, ...)` | `EnsembleResult` | as `eemd`, without `complementary` |
 
@@ -120,6 +120,26 @@ On this 2000-sample signal with `n_ensemble=30`, `eemd` and `ceemd` took about 3
 long as `emd`, and `ceemdan` about 63 times (0.01 s, 0.37 s, 0.38 s and 0.65 s on the machine that
 printed these numbers; the ratios are indicative, the seconds are not). The spline solver is a
 Python loop, so the cost grows with the record length.
+
+**Parallel runs.** `n_jobs` spreads the trials of `eemd`, `ceemd` and `ceemdan` over worker
+processes, and for a given `seed` the IMFs are bit-for-bit the same for every value
+(`decompose(..., method="ceemdan", n_jobs=8)` works the same way). Starting the pool costs about a
+second, so it pays only when the serial run takes several seconds.
+[bench_parallel.py](bench_parallel.py) timed `n_ensemble=100` on a 22-core machine:
+
+| method | samples | `n_jobs=1` | 2 | 4 | 8 | 16 | -1 (all 22) |
+|---|---|---|---|---|---|---|---|
+| `eemd` | 2000 | 1.10 s | 1.28 s | 1.01 s | 0.95 s | 1.48 s | 2.05 s |
+| `ceemdan` | 2000 | 5.84 s | 2.19 s | 1.24 s | 1.20 s | 1.82 s | 2.26 s |
+| `eemd` | 20000 | 26.4 s | 11.6 s | 5.3 s | 3.2 s | 3.2 s | 3.9 s |
+| `ceemdan` | 20000 | 49.0 s | - | - | 6.4 s | - | - |
+
+On the short `eemd` run the pool does not pay: 2 to 4 workers are no faster than one and
+all cores is slower. On the runs that take tens of seconds it gives 8.4x (`eemd`) and 7.7x
+(`ceemdan`) with 8 workers, and more workers than that do not help (16 and all-cores are no
+faster). Use a moderate number such as 4 to 8, not `-1` by default. The seconds depend on the
+machine; the ratios are indicative. On Windows and macOS a script that sets `n_jobs > 1` needs
+the usual `if __name__ == "__main__":` guard.
 
 ## Pitfalls
 

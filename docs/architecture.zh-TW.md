@@ -296,8 +296,9 @@ sequenceDiagram
 | 模組以內容命名（`decomposition`、`analytic`），不以函式命名。 | 名為 `emd` 的模組會被套件匯出的函式 `emd` 蓋掉。 |
 | 預設的邊界處理是 mirror 延伸。 | 不延伸、直接用原始極值的做法，在乾淨訊號上 end error 較小，但在有雜訊時非常大（見 [emd_algorithms.zh-TW.md](emd_algorithms.zh-TW.md)）。 |
 | 不用 SciPy。 | spline 與 Hilbert transform 本來就是教材要教的內容。 |
+| `n_jobs` 以整個 trial 為單位做平行化，雜訊在呼叫端行程產生，結果依提交順序合併。 | 加速不需要原生程式碼；對任何 `n_jobs`，輸出都 bit-for-bit 相同，因此不必另備 golden 檔。 |
 
-已知限制：spline 求解器是 Python 迴圈，所以很長的紀錄會很慢；這裡也沒有對 instantaneous frequency 估計不確定度（見 README）。
+已知限制：spline 求解器是 Python 迴圈（profile 顯示它在噪訊訊號上占 40% 到 50% 的時間，在乾淨訊號上不到 10%）；這裡也沒有對 instantaneous frequency 估計不確定度（見 README）。
 
 ## 測試與品質關卡
 

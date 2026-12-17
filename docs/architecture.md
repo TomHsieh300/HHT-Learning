@@ -309,9 +309,11 @@ sequenceDiagram
 | Modules are named after what they hold (`decomposition`, `analytic`), not after a function. | A module named `emd` is shadowed by the function `emd` that the package exports. |
 | Mirror extension is the default boundary treatment. | The raw-extrema alternative gave smaller end errors on clean signals but very large ones on noisy data (see [emd_algorithms.md](emd_algorithms.md)). |
 | No SciPy. | The spline and the Hilbert transform are part of what the tutorials teach. |
+| `n_jobs` parallelises over whole trials, with the noise drawn in the calling process and the results combined in submission order. | The speed-up needs no native code, and the output is bit-for-bit the same for every `n_jobs`, so it never needs a separate golden file. |
 
-Known limits: the spline solver is a Python loop, so very long records are slow, and nothing here
-estimates uncertainty on an instantaneous frequency (see the README).
+Known limits: the spline solver is a Python loop (a profile shows it is 40 to 50% of the time on noisy
+signals and under 10% on clean ones), and nothing here estimates uncertainty on an instantaneous
+frequency (see the README).
 
 ## Tests and quality gates
 

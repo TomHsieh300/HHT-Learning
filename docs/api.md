@@ -150,7 +150,7 @@ Both methods average many noise-perturbed decompositions to reduce mode mixing; 
 ```python
 eemd(x, t=None, n_ensemble=100, noise_std=0.2, *, complementary=False,
      max_imfs=None, seed=None, sd_threshold=0.05, max_sifts=100,
-     emd_options=None) -> EnsembleResult
+     emd_options=None, n_jobs=1) -> EnsembleResult
 ```
 
 Ensemble EMD; with `complementary=True`, CEEMD (every noise draw is used as `+w` and `-w`).
@@ -164,21 +164,30 @@ Ensemble EMD; with `complementary=True`, CEEMD (every noise draw is used as `+w`
 | `seed` | Anything accepted by `numpy.random.default_rng`. |
 | `sd_threshold`, `max_sifts` | As in `emd`, applied to every inner decomposition. |
 | `emd_options` | An `EMDOptions` or a dict of its fields, applied to every inner decomposition. |
+| `n_jobs` | Worker processes: `1` (default) runs in the calling process, a larger integer uses a process pool, `-1` uses every core. |
 
 **Returns** an [`EnsembleResult`](#ensembleresult) with `imfs_std` filled in. `imfs.sum(0) +
 residue` equals `x` up to the averaged noise (EEMD) or up to rounding (CEEMD).
 **Raises** `ValueError` if `x` has fewer than 8 samples, `n_ensemble < 1`, `noise_std < 0`,
-`max_imfs < 1`, or `emd_options` contains an unknown key or an invalid value.
+`max_imfs < 1`, `n_jobs` is not a positive integer or `-1`, or `emd_options` contains an unknown
+key or an invalid value.
+
+**Parallel runs.** The result for a given `seed` is bit-for-bit the same for every `n_jobs`: the noise
+is drawn in the calling process in the same order, and the trials are combined in the same order.
+On Windows and macOS, where worker processes are started by importing the main module, a script
+that uses `n_jobs > 1` must protect its entry point with `if __name__ == "__main__":`. Starting
+the pool costs about a second, so it pays only for runs that take several seconds; see the
+measurements in [user_guide.md](user_guide.md#reproducibility-and-cost).
 
 ### `ceemdan`
 
 ```python
 ceemdan(x, t=None, n_ensemble=100, noise_std=0.2, *, max_imfs=None, seed=None,
-        sd_threshold=0.05, max_sifts=100, emd_options=None) -> EnsembleResult
+        sd_threshold=0.05, max_sifts=100, emd_options=None, n_jobs=1) -> EnsembleResult
 ```
 
 Improved complete ensemble EMD with adaptive noise (Colominas et al. 2014). The arguments and the
-errors are those of `eemd`, minus `complementary`. The modes sum to `x` exactly by construction
+errors, including `n_jobs`, are those of `eemd`, minus `complementary`. The modes sum to `x` exactly by construction
 and their number does not depend on the noise draw. `imfs_std` is `None`.
 
 ### `EnsembleResult`
