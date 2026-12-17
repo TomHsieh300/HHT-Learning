@@ -91,26 +91,31 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 | # | 主題 | English | 繁體中文 | 腳本 |
 |---|---|---|---|---|
 | 0 | HHT 發展史（從這裡開始） | [hht_history.md](docs/hht_history.md) | [繁中](docs/hht_history.zh-TW.md) |  |
-| 1 | Non-linear 與 non-stationary 訊號（名詞的意思、HHT 為什麼在意） | [nonlinear_nonstationary.md](docs/nonlinear_nonstationary.md) | [繁中](docs/nonlinear_nonstationary.zh-TW.md) | `demo_nonlinear_nonstationary.py` |
-| 2 | Hilbert transform：定義、性質與範例 | [hilbert_transform_basics.md](docs/hilbert_transform_basics.md) | [繁中](docs/hilbert_transform_basics.zh-TW.md) | `demo_hilbert_theory.py` |
-| 3 | Analytic signal | [analytic_signal.md](docs/analytic_signal.md) | [繁中](docs/analytic_signal.zh-TW.md) | `demo_analytic_signal.py` |
-| 4 | Hilbert transform 實作面（離散、end effect、causal） | [hilbert_transform.md](docs/hilbert_transform.md) | [繁中](docs/hilbert_transform.zh-TW.md) | `demo_hilbert_if.py` |
-| 5 | Bedrosian 定理（analytic signal 何時精確） | [bedrosian.md](docs/bedrosian.md) | [繁中](docs/bedrosian.zh-TW.md) | `demo_bedrosian.py` |
-| 6 | Nuttall 定理（quadrature 近似錯多少） | [nuttall.md](docs/nuttall.md) | [繁中](docs/nuttall.zh-TW.md) | `demo_nuttall.py` |
-| 7 | Instantaneous frequency | [instantaneous_frequency.md](docs/instantaneous_frequency.md) | [繁中](docs/instantaneous_frequency.zh-TW.md) | `demo_hilbert_if.py` |
-| 8 | 為什麼 EMD 讓頻率可讀 | [why_emd_gives_frequency.md](docs/why_emd_gives_frequency.md) | [繁中](docs/why_emd_gives_frequency.zh-TW.md) | `demo_why_emd.py` |
-| 9 | IMF 是什麼（實例） | [imf.md](docs/imf.md) | [繁中](docs/imf.zh-TW.md) | `demo_imf.py` |
-| 10 | EMD 實作：sifting、停止準則、邊界處理 | [emd_algorithms.md](docs/emd_algorithms.md) | [繁中](docs/emd_algorithms.zh-TW.md) | `demo_emd_algorithms.py` |
-| 11 | HHT 文獻中的 instantaneous frequency（Huang 等人 2009） | [huang_instantaneous_frequency.md](docs/huang_instantaneous_frequency.md) | [繁中](docs/huang_instantaneous_frequency.zh-TW.md) | `demo_huang_if.py` |
-| 12 | Hilbert spectrum 與 marginal spectrum | [hilbert_spectrum.md](docs/hilbert_spectrum.md) | [繁中](docs/hilbert_spectrum.zh-TW.md) | `demo_hilbert_spectrum.py` |
-| 13 | Hilbert spectrum 發展史 | [hilbert_spectrum_history.md](docs/hilbert_spectrum_history.md) | [繁中](docs/hilbert_spectrum_history.zh-TW.md) |  |
-| 14 | EEMD、CEEMD 與 CEEMDAN | [ensemble_emd.md](docs/ensemble_emd.md) | [繁中](docs/ensemble_emd.zh-TW.md) | `demo_ensemble.py` |
+| 1 | Fourier 分析（級數、轉換、DFT、window、STFT） | [fourier_analysis.md](docs/fourier_analysis.md) | [繁中](docs/fourier_analysis.zh-TW.md) | `demo_fourier.py` |
+| 2 | Wavelet 分析（CWT、Morlet、Haar） | [wavelet_analysis.md](docs/wavelet_analysis.md) | [繁中](docs/wavelet_analysis.zh-TW.md) | `demo_wavelet.py` |
+| 3 | Non-linear 與 non-stationary 訊號（名詞的意思、HHT 為什麼在意） | [nonlinear_nonstationary.md](docs/nonlinear_nonstationary.md) | [繁中](docs/nonlinear_nonstationary.zh-TW.md) | `demo_nonlinear_nonstationary.py` |
+| 4 | Hilbert transform：定義、性質與範例 | [hilbert_transform_basics.md](docs/hilbert_transform_basics.md) | [繁中](docs/hilbert_transform_basics.zh-TW.md) | `demo_hilbert_theory.py` |
+| 5 | Analytic signal | [analytic_signal.md](docs/analytic_signal.md) | [繁中](docs/analytic_signal.zh-TW.md) | `demo_analytic_signal.py` |
+| 6 | Hilbert transform 實作面（離散、end effect、causal） | [hilbert_transform.md](docs/hilbert_transform.md) | [繁中](docs/hilbert_transform.zh-TW.md) | `demo_hilbert_if.py` |
+| 7 | Bedrosian 定理（analytic signal 何時精確） | [bedrosian.md](docs/bedrosian.md) | [繁中](docs/bedrosian.zh-TW.md) | `demo_bedrosian.py` |
+| 8 | Nuttall 定理（quadrature 近似錯多少） | [nuttall.md](docs/nuttall.md) | [繁中](docs/nuttall.zh-TW.md) | `demo_nuttall.py` |
+| 9 | Instantaneous frequency | [instantaneous_frequency.md](docs/instantaneous_frequency.md) | [繁中](docs/instantaneous_frequency.zh-TW.md) | `demo_hilbert_if.py` |
+| 10 | 為什麼 EMD 讓頻率可讀 | [why_emd_gives_frequency.md](docs/why_emd_gives_frequency.md) | [繁中](docs/why_emd_gives_frequency.zh-TW.md) | `demo_why_emd.py` |
+| 11 | IMF 是什麼（實例） | [imf.md](docs/imf.md) | [繁中](docs/imf.zh-TW.md) | `demo_imf.py` |
+| 12 | EMD 實作：sifting、停止準則、邊界處理 | [emd_algorithms.md](docs/emd_algorithms.md) | [繁中](docs/emd_algorithms.zh-TW.md) | `demo_emd_algorithms.py` |
+| 13 | HHT 文獻中的 instantaneous frequency（Huang 等人 2009） | [huang_instantaneous_frequency.md](docs/huang_instantaneous_frequency.md) | [繁中](docs/huang_instantaneous_frequency.zh-TW.md) | `demo_huang_if.py` |
+| 14 | Hilbert spectrum 與 marginal spectrum | [hilbert_spectrum.md](docs/hilbert_spectrum.md) | [繁中](docs/hilbert_spectrum.zh-TW.md) | `demo_hilbert_spectrum.py` |
+| 15 | Hilbert spectrum 發展史 | [hilbert_spectrum_history.md](docs/hilbert_spectrum_history.md) | [繁中](docs/hilbert_spectrum_history.zh-TW.md) |  |
+| 16 | EEMD、CEEMD 與 CEEMDAN | [ensemble_emd.md](docs/ensemble_emd.md) | [繁中](docs/ensemble_emd.zh-TW.md) | `demo_ensemble.py` |
+| 17 | Fourier、wavelet 與 HHT 比較（同樣的訊號、附數字） | [fourier_wavelet_hht.md](docs/fourier_wavelet_hht.md) | [繁中](docs/fourier_wavelet_hht.zh-TW.md) | `demo_fourier_wavelet_hht.py` |
 
-建議閱讀順序：*發展史* → *Hilbert transform* → *analytic signal* → *Hilbert transform 實作面* → *Bedrosian* → *Nuttall* → *instantaneous frequency* → *為什麼 EMD* → *IMF* → *EMD 實作* → *HHT 文獻中的 IF* → *Hilbert spectrum* → *Hilbert spectrum 發展史* → *EEMD / CEEMDAN*
+建議閱讀順序：*發展史* → *Fourier* → *wavelet* → *non-linear 與 non-stationary 訊號* → *Hilbert transform* → *analytic signal* → *Hilbert transform 實作面* → *Bedrosian* → *Nuttall* → *instantaneous frequency* → *為什麼 EMD* → *IMF* → *EMD 實作* → *HHT 文獻中的 IF* → *Hilbert spectrum* → *Hilbert spectrum 發展史* → *EEMD / CEEMDAN* → *Fourier、wavelet 與 HHT 比較*
 
 重新產生全部內容（圖會存到 `docs/figures/`）：
 
 ```powershell
+python docs/demo_fourier.py
+python docs/demo_wavelet.py
 python docs/demo_nonlinear_nonstationary.py
 python docs/demo_why_emd.py
 python docs/demo_imf.py
@@ -123,6 +128,7 @@ python docs/demo_emd_algorithms.py
 python docs/demo_huang_if.py
 python docs/demo_hilbert_spectrum.py
 python docs/demo_ensemble.py
+python docs/demo_fourier_wavelet_hht.py
 python docs/demo_user_guide.py
 ```
 

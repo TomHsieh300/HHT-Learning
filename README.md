@@ -98,26 +98,31 @@ The measured timings in the solutions of the EMD tutorial depend on the machine.
 | # | Topic | English | 繁體中文 | Script |
 |---|---|---|---|---|
 | 0 | History of HHT (start here) | [hht_history.md](docs/hht_history.md) | [繁中](docs/hht_history.zh-TW.md) |  |
-| 1 | Non-linear and non-stationary signals (what the words mean, why HHT cares) | [nonlinear_nonstationary.md](docs/nonlinear_nonstationary.md) | [繁中](docs/nonlinear_nonstationary.zh-TW.md) | `demo_nonlinear_nonstationary.py` |
-| 2 | Hilbert transform: definition, properties, examples | [hilbert_transform_basics.md](docs/hilbert_transform_basics.md) | [繁中](docs/hilbert_transform_basics.zh-TW.md) | `demo_hilbert_theory.py` |
-| 3 | Analytic signal | [analytic_signal.md](docs/analytic_signal.md) | [繁中](docs/analytic_signal.zh-TW.md) | `demo_analytic_signal.py` |
-| 4 | Hilbert transform in practice (discrete, end effect, causal) | [hilbert_transform.md](docs/hilbert_transform.md) | [繁中](docs/hilbert_transform.zh-TW.md) | `demo_hilbert_if.py` |
-| 5 | Bedrosian's theorem (when the analytic signal is exact) | [bedrosian.md](docs/bedrosian.md) | [繁中](docs/bedrosian.zh-TW.md) | `demo_bedrosian.py` |
-| 6 | Nuttall's theorem (how wrong is the quadrature approximation) | [nuttall.md](docs/nuttall.md) | [繁中](docs/nuttall.zh-TW.md) | `demo_nuttall.py` |
-| 7 | Instantaneous frequency | [instantaneous_frequency.md](docs/instantaneous_frequency.md) | [繁中](docs/instantaneous_frequency.zh-TW.md) | `demo_hilbert_if.py` |
-| 8 | Why EMD makes frequency readable | [why_emd_gives_frequency.md](docs/why_emd_gives_frequency.md) | [繁中](docs/why_emd_gives_frequency.zh-TW.md) | `demo_why_emd.py` |
-| 9 | What an IMF is (worked examples) | [imf.md](docs/imf.md) | [繁中](docs/imf.zh-TW.md) | `demo_imf.py` |
-| 10 | EMD in practice: sifting, stopping criteria, boundaries | [emd_algorithms.md](docs/emd_algorithms.md) | [繁中](docs/emd_algorithms.zh-TW.md) | `demo_emd_algorithms.py` |
-| 11 | Instantaneous frequency in the HHT literature (Huang et al. 2009) | [huang_instantaneous_frequency.md](docs/huang_instantaneous_frequency.md) | [繁中](docs/huang_instantaneous_frequency.zh-TW.md) | `demo_huang_if.py` |
-| 12 | Hilbert spectrum and marginal spectrum | [hilbert_spectrum.md](docs/hilbert_spectrum.md) | [繁中](docs/hilbert_spectrum.zh-TW.md) | `demo_hilbert_spectrum.py` |
-| 13 | History of the Hilbert spectrum | [hilbert_spectrum_history.md](docs/hilbert_spectrum_history.md) | [繁中](docs/hilbert_spectrum_history.zh-TW.md) |  |
-| 14 | EEMD, CEEMD and CEEMDAN | [ensemble_emd.md](docs/ensemble_emd.md) | [繁中](docs/ensemble_emd.zh-TW.md) | `demo_ensemble.py` |
+| 1 | Fourier analysis (series, transform, DFT, windows, STFT) | [fourier_analysis.md](docs/fourier_analysis.md) | [繁中](docs/fourier_analysis.zh-TW.md) | `demo_fourier.py` |
+| 2 | Wavelet analysis (CWT, Morlet, Haar) | [wavelet_analysis.md](docs/wavelet_analysis.md) | [繁中](docs/wavelet_analysis.zh-TW.md) | `demo_wavelet.py` |
+| 3 | Non-linear and non-stationary signals (what the words mean, why HHT cares) | [nonlinear_nonstationary.md](docs/nonlinear_nonstationary.md) | [繁中](docs/nonlinear_nonstationary.zh-TW.md) | `demo_nonlinear_nonstationary.py` |
+| 4 | Hilbert transform: definition, properties, examples | [hilbert_transform_basics.md](docs/hilbert_transform_basics.md) | [繁中](docs/hilbert_transform_basics.zh-TW.md) | `demo_hilbert_theory.py` |
+| 5 | Analytic signal | [analytic_signal.md](docs/analytic_signal.md) | [繁中](docs/analytic_signal.zh-TW.md) | `demo_analytic_signal.py` |
+| 6 | Hilbert transform in practice (discrete, end effect, causal) | [hilbert_transform.md](docs/hilbert_transform.md) | [繁中](docs/hilbert_transform.zh-TW.md) | `demo_hilbert_if.py` |
+| 7 | Bedrosian's theorem (when the analytic signal is exact) | [bedrosian.md](docs/bedrosian.md) | [繁中](docs/bedrosian.zh-TW.md) | `demo_bedrosian.py` |
+| 8 | Nuttall's theorem (how wrong is the quadrature approximation) | [nuttall.md](docs/nuttall.md) | [繁中](docs/nuttall.zh-TW.md) | `demo_nuttall.py` |
+| 9 | Instantaneous frequency | [instantaneous_frequency.md](docs/instantaneous_frequency.md) | [繁中](docs/instantaneous_frequency.zh-TW.md) | `demo_hilbert_if.py` |
+| 10 | Why EMD makes frequency readable | [why_emd_gives_frequency.md](docs/why_emd_gives_frequency.md) | [繁中](docs/why_emd_gives_frequency.zh-TW.md) | `demo_why_emd.py` |
+| 11 | What an IMF is (worked examples) | [imf.md](docs/imf.md) | [繁中](docs/imf.zh-TW.md) | `demo_imf.py` |
+| 12 | EMD in practice: sifting, stopping criteria, boundaries | [emd_algorithms.md](docs/emd_algorithms.md) | [繁中](docs/emd_algorithms.zh-TW.md) | `demo_emd_algorithms.py` |
+| 13 | Instantaneous frequency in the HHT literature (Huang et al. 2009) | [huang_instantaneous_frequency.md](docs/huang_instantaneous_frequency.md) | [繁中](docs/huang_instantaneous_frequency.zh-TW.md) | `demo_huang_if.py` |
+| 14 | Hilbert spectrum and marginal spectrum | [hilbert_spectrum.md](docs/hilbert_spectrum.md) | [繁中](docs/hilbert_spectrum.zh-TW.md) | `demo_hilbert_spectrum.py` |
+| 15 | History of the Hilbert spectrum | [hilbert_spectrum_history.md](docs/hilbert_spectrum_history.md) | [繁中](docs/hilbert_spectrum_history.zh-TW.md) |  |
+| 16 | EEMD, CEEMD and CEEMDAN | [ensemble_emd.md](docs/ensemble_emd.md) | [繁中](docs/ensemble_emd.zh-TW.md) | `demo_ensemble.py` |
+| 17 | Fourier, wavelet and HHT compared (same signals, with numbers) | [fourier_wavelet_hht.md](docs/fourier_wavelet_hht.md) | [繁中](docs/fourier_wavelet_hht.zh-TW.md) | `demo_fourier_wavelet_hht.py` |
 
-Suggested reading order: *history* → *Hilbert transform* → *analytic signal* → *Hilbert transform in practice* → *Bedrosian* → *Nuttall* → *instantaneous frequency* → *why EMD* → *IMF* → *EMD in practice* → *IF in the HHT literature* → *Hilbert spectrum* → *Hilbert spectrum history* → *EEMD / CEEMDAN*
+Suggested reading order: *history* → *Fourier* → *wavelet* → *non-linear and non-stationary signals* → *Hilbert transform* → *analytic signal* → *Hilbert transform in practice* → *Bedrosian* → *Nuttall* → *instantaneous frequency* → *why EMD* → *IMF* → *EMD in practice* → *IF in the HHT literature* → *Hilbert spectrum* → *Hilbert spectrum history* → *EEMD / CEEMDAN* → *Fourier, wavelet and HHT compared*
 
 Regenerate everything (figures go to `docs/figures/`):
 
 ```powershell
+python docs/demo_fourier.py
+python docs/demo_wavelet.py
 python docs/demo_nonlinear_nonstationary.py
 python docs/demo_why_emd.py
 python docs/demo_imf.py
@@ -130,6 +135,7 @@ python docs/demo_emd_algorithms.py
 python docs/demo_huang_if.py
 python docs/demo_hilbert_spectrum.py
 python docs/demo_ensemble.py
+python docs/demo_fourier_wavelet_hht.py
 python docs/demo_user_guide.py
 ```
 
