@@ -5,3 +5,6 @@ __pycache__/
 build/
 dist/
 .venv/
+
+# local copies of copyrighted papers
+docs/papers/

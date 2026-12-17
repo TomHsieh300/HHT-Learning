@@ -131,3 +131,51 @@ def test_single_imf_signal_terminates():
     res = emd(x, t=t)
     assert res.imfs.shape[0] < 10
     np.testing.assert_allclose(res.imfs.sum(axis=0) + res.residue, x, atol=1e-10)
+
+
+# ---------- optional stopping / boundary / interpolation arguments ----------
+
+def _three_scale(n=1000):
+    t = np.arange(n) / 100.0
+    return t, np.sin(2 * np.pi * 8 * t) + 1.5 * np.sin(2 * np.pi * 1.3 * t) + 0.01 * t
+
+
+def test_default_arguments_are_explicit_defaults():
+    t, x = _three_scale()
+    a = emd(x, t=t)
+    b = emd(x, t=t, stopping="sd", boundary="mirror", interpolation="cubic")
+    assert np.array_equal(a.imfs, b.imfs)
+    assert np.array_equal(a.residue, b.residue)
+    assert a.n_sifts == b.n_sifts
+
+
+def test_rilling_stopping_reconstructs_and_separates():
+    t, x = _three_scale()
+    res = emd(x, t=t, stopping="rilling")
+    np.testing.assert_allclose(res.imfs.sum(axis=0) + res.residue, x, atol=1e-10)
+    core = slice(100, -100)
+    ref = np.sin(2 * np.pi * 8 * t)
+    assert np.sqrt(np.mean((res.imfs[0][core] - ref[core]) ** 2)) < 0.1
+
+
+def test_rilling_tighter_thresholds_never_sift_less():
+    t, x = _three_scale()
+    loose = emd(x, t=t, stopping="rilling", theta1=0.5, theta2=1.0, alpha=0.5)
+    tight = emd(x, t=t, stopping="rilling", theta1=0.01, theta2=0.1, alpha=0.01)
+    assert tight.n_sifts[0] >= loose.n_sifts[0]
+
+
+@pytest.mark.parametrize("boundary", ["mirror", "none"])
+@pytest.mark.parametrize("interpolation", ["cubic", "linear"])
+def test_boundary_and_interpolation_options_reconstruct(boundary, interpolation):
+    t, x = _three_scale()
+    res = emd(x, t=t, boundary=boundary, interpolation=interpolation)
+    assert res.imfs.shape[0] >= 2
+    np.testing.assert_allclose(res.imfs.sum(axis=0) + res.residue, x, atol=1e-10)
+
+
+def test_invalid_option_values_are_rejected():
+    x = np.sin(np.arange(50) / 3.0)
+    for kw in ({"stopping": "x"}, {"boundary": "x"}, {"interpolation": "x"}):
+        with pytest.raises(ValueError):
+            emd(x, **kw)

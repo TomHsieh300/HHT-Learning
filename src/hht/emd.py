@@ -15,6 +15,18 @@ Design choices (each one is a knob worth understanding):
   Huang's SD.
 * Stopping criterion for decomposition: the residue has fewer than 3 extrema
   (essentially monotonic), or max_imfs is reached.
+
+Optional variations (the defaults reproduce the behaviour above exactly):
+
+* ``stopping="rilling"``: the stopping rule described by Rilling, Flandrin and
+  Goncalves (NSIP 2003): the numbers of extrema and of zero crossings differ by
+  at most one, and the two-threshold mean test holds, where
+  sigma(t) = |m(t)| / a(t) with the mode amplitude a(t) = (e_max(t) - e_min(t)) / 2.
+  The mean test is sigma < theta1 on a fraction (1 - alpha) of the samples and
+  sigma < theta2 everywhere (sigma is infinite where the envelopes touch or cross).
+* ``boundary="none"``: no mirror extension; the spline through the raw extrema
+  is extended beyond its outermost knots.
+* ``interpolation="linear"``: piecewise-linear envelopes instead of splines.
 """
 
 from __future__ import annotations
@@ -72,12 +84,36 @@ def _mirror_extend(t: np.ndarray, idx: np.ndarray, x: np.ndarray, n_mirror: int 
     )
 
 
-def _envelope(t: np.ndarray, x: np.ndarray, idx: np.ndarray) -> np.ndarray:
-    kx, ky = _mirror_extend(t, idx, x)
+def _envelope(
+    t: np.ndarray,
+    x: np.ndarray,
+    idx: np.ndarray,
+    boundary: str = "mirror",
+    interpolation: str = "cubic",
+) -> np.ndarray:
+    if boundary == "mirror":
+        kx, ky = _mirror_extend(t, idx, x)
+    else:  # "none": raw extrema only
+        kx, ky = t[idx], x[idx]
+        if kx.size < 2:  # nothing to interpolate: hold the single value
+            return np.full(t.shape, ky[0] if ky.size else 0.0)
+    if interpolation == "linear":
+        return np.interp(t, kx, ky)
     return natural_cubic_spline(kx, ky, t)
 
 
-def _sift(t: np.ndarray, x: np.ndarray, sd_threshold: float, max_sifts: int):
+def _sift(
+    t: np.ndarray,
+    x: np.ndarray,
+    sd_threshold: float,
+    max_sifts: int,
+    stopping: str = "sd",
+    theta1: float = 0.05,
+    theta2: float = 0.5,
+    alpha: float = 0.05,
+    boundary: str = "mirror",
+    interpolation: str = "cubic",
+):
     """Extract one IMF from x. Returns (imf, number_of_sifts_done)."""
     h = x.copy()
     done = 0
@@ -85,12 +121,26 @@ def _sift(t: np.ndarray, x: np.ndarray, sd_threshold: float, max_sifts: int):
         maxima, minima = find_extrema(h)
         if maxima.size + minima.size < 3:
             break
-        mean = 0.5 * (_envelope(t, h, maxima) + _envelope(t, h, minima))
-        energy = float(np.sum(h * h))
-        sd = float(np.sum(mean * mean)) / energy if energy > 0.0 else 0.0
+        upper = _envelope(t, h, maxima, boundary, interpolation)
+        lower = _envelope(t, h, minima, boundary, interpolation)
+        mean = 0.5 * (upper + lower)
+        if stopping == "rilling":
+            amp = 0.5 * (upper - lower)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                sigma = np.where(amp > 0.0, np.abs(mean) / amp, np.inf)
+            n_zc = int(np.sum(h[:-1] * h[1:] < 0))
+            converged = bool(
+                abs(maxima.size + minima.size - n_zc) <= 1
+                and np.mean(sigma < theta1) >= 1.0 - alpha
+                and np.all(sigma < theta2)
+            )
+        else:
+            energy = float(np.sum(h * h))
+            sd = float(np.sum(mean * mean)) / energy if energy > 0.0 else 0.0
+            converged = sd < sd_threshold
         h = h - mean
         done += 1
-        if sd < sd_threshold:
+        if converged:
             break
     return h, done
 
@@ -101,6 +151,12 @@ def emd(
     max_imfs: int | None = None,
     sd_threshold: float = 0.05,
     max_sifts: int = 100,
+    stopping: str = "sd",
+    theta1: float = 0.05,
+    theta2: float = 0.5,
+    alpha: float = 0.05,
+    boundary: str = "mirror",
+    interpolation: str = "cubic",
 ) -> EMDResult:
     """Decompose x into IMFs plus a residue.
 
@@ -112,7 +168,21 @@ def emd(
     max_imfs : stop after this many IMFs (None = until the residue is monotonic).
     sd_threshold : sifting stops when the SD criterion drops below this value.
     max_sifts : hard cap on sifting iterations per IMF.
+    stopping : "sd" (default; uses sd_threshold) or "rilling" (uses theta1,
+        theta2, alpha; sd_threshold is then ignored).
+    theta1, theta2, alpha : thresholds of the "rilling" criterion. Sifting stops
+        when |#extrema - #zero crossings| <= 1, sigma < theta1 on at least a
+        fraction 1 - alpha of the samples and sigma < theta2 on all of them.
+    boundary : "mirror" (default) mirrors the extrema about both endpoints;
+        "none" uses the raw extrema only.
+    interpolation : "cubic" (default, natural cubic spline) or "linear".
     """
+    if stopping not in ("sd", "rilling"):
+        raise ValueError("stopping must be 'sd' or 'rilling'")
+    if boundary not in ("mirror", "none"):
+        raise ValueError("boundary must be 'mirror' or 'none'")
+    if interpolation not in ("cubic", "linear"):
+        raise ValueError("interpolation must be 'cubic' or 'linear'")
     x = np.asarray(x, dtype=float)
     if x.ndim != 1:
         raise ValueError("x must be 1-D")
@@ -133,7 +203,10 @@ def emd(
             break
         if float(np.sum(residue * residue)) <= 1e-24 * total_energy:
             break
-        imf, done = _sift(t, residue, sd_threshold, max_sifts)
+        imf, done = _sift(
+            t, residue, sd_threshold, max_sifts, stopping, theta1, theta2, alpha,
+            boundary, interpolation,
+        )
         # No progress: sifting collapsed to rounding noise, so the residue is
         # already as simple as EMD can make it. Without this guard a smooth
         # residue that still has >= 3 tiny wiggles would loop forever.
