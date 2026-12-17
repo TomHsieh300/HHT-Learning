@@ -62,6 +62,24 @@ value **at the newest sample** (red) and the value **one cycle, 125 s, earlier**
 scatters from about -11 to 18 mHz (the panel is cut at 0 and 16 mHz, so 22 of the 146 red points are outside
 it), the second follows the drift.
 
+### The instantaneous frequency and the Hilbert spectrum of a window
+
+![The last window, and the Hilbert spectrum three ways](figures/realtime_spectrum.png)
+
+The top row is one window, the last of the record. Its instantaneous amplitude (left) is 13.8 counts/s
+in the middle and rises to 58.0 counts/s at the newest sample and 59.8 counts/s at the oldest: the
+envelope of the Hilbert transform is distorted at both ends of a window, not only the phase. The
+instantaneous frequency (right) is a continuous curve over the window. In this window the error at the
+newest sample is +0.72 mHz, a good case: over all 146 windows of the record the rms error at the newest
+sample is 5.90 mHz.
+
+The bottom row is the Hilbert spectrum, the amplitude of every (time, frequency) point added into
+time-frequency cells, built three ways from the same data. Left, the whole record decomposed once (the
+offline spectrum, the one a published paper shows). Middle, what a real-time user holds: from every window
+only the newest 75 s are kept, and they scatter over 0 to 16 mHz. Right, the same windows read one cycle
+(125 s) later: the ridge along the drift is back. The spectrum of a real-time run is therefore the
+middle panel at the moment of observation and the right panel one cycle later.
+
 ## 3. The tracker
 
 For every window (1125 s, 843 samples, one every 450 s in the tables):

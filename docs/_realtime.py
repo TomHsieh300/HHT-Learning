@@ -89,25 +89,34 @@ def select_imf(imfs, dt, previous=None, band=BAND, rule="continuity"):
     return best, best_median
 
 
-def track(x, t, method, lag=48, previous=None, rule="continuity", taps=None, **kw):
-    """The frequency (Hz) of the QPO IMF over the window x, and its median; (None, None) when no IMF lies in the band.
+def follow(x, t, method, lag=48, previous=None, rule="continuity", taps=None, **kw):
+    """The QPO IMF of the window x: (frequency in Hz, amplitude, median frequency), or three None when no IMF lies in the band.
 
-    The phase comes from the FFT analytic signal, or from the FIR transformer of fir_phase when `taps` is given.
+    The phase comes from the FFT analytic signal, or from the FIR transformer of fir_phase when `taps` is given;
+    the amplitude is the envelope of the analytic signal.
     """
     dt = t[1] - t[0]
     imfs = decompose(x, t, method, **kw)
     k, _ = select_imf(imfs, dt, previous, rule=rule)
     if k is None:
-        return None, None
-    phase = instantaneous_frequency(imfs[k], 1 / dt).phase if taps is None else fir_phase(imfs[k], taps)
+        return None, None, None
+    inst = instantaneous_frequency(imfs[k], 1 / dt)
+    phase = inst.phase if taps is None else fir_phase(imfs[k], taps)
     freq = phase_rate(phase, dt, lag)
-    return freq, float(np.median(freq))
+    return freq, inst.amplitude, float(np.median(freq))
 
 
-def updates(sig, window_s, method, stride_s=300.0, lag=48, rule="continuity", taps=None, **kw):
+def track(x, t, method, lag=48, previous=None, rule="continuity", taps=None, **kw):
+    """The frequency (Hz) of the QPO IMF over the window x, and its median; (None, None) when no IMF lies in the band."""
+    freq, _, median = follow(x, t, method, lag, previous, rule, taps, **kw)
+    return freq, median
+
+
+def updates(sig, window_s, method, stride_s=300.0, lag=48, rule="continuity", taps=None, amplitude=False, **kw):
     """Run the tracker over the record: a trailing window of window_s seconds ends at every stride_s seconds.
 
-    Returns a list of (index of the newest sample, frequency over the window in Hz or None, seconds spent on the update).
+    Returns a list of (index of the newest sample, frequency over the window in Hz or None, seconds spent on the update);
+    with amplitude=True the amplitude over the window (or None) is inserted after the frequency.
     The IMF is chosen with the previous window's median frequency (select_imf).
     """
     t, rate = sig[0], sig[1]
@@ -116,8 +125,9 @@ def updates(sig, window_s, method, stride_s=300.0, lag=48, rule="continuity", ta
     out, previous = [], None
     for e in range(w, len(t) + 1, int(round(stride_s / dt))):
         t0 = time.perf_counter()
-        freq, median = track(rate[e - w : e], t[e - w : e], method, lag=lag, previous=previous, rule=rule, taps=taps, **kw)
-        out.append((e, freq, time.perf_counter() - t0))
+        freq, amp, median = follow(rate[e - w : e], t[e - w : e], method, lag=lag, previous=previous, rule=rule, taps=taps, **kw)
+        spent = time.perf_counter() - t0
+        out.append((e, freq, amp, spent) if amplitude else (e, freq, spent))
         if median is not None:
             previous = median
     return out

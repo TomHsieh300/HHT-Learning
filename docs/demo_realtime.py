@@ -20,7 +20,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(HERE))
 
-from _realtime import DT, METHODS, offline_errors, realtime_errors, simulate, updates  # noqa: E402
+from _realtime import DT, METHODS, follow, offline_errors, realtime_errors, simulate, updates  # noqa: E402
 
 OUT = ROOT / "docs" / "figures"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -46,15 +46,22 @@ def method_table(ratio=1.0, window_s=WINDOW, methods=METHODS):
     return out
 
 
-def fig_example():
-    """One record: the light curve, and the frequency read at the newest sample and one cycle later."""
+EXAMPLE_STRIDE = 75.0  # s between the windows of the example record
+
+
+def example_runs():
+    """The example record (seed 0) and the CEEMDAN tracker run over it: (signal, [(e, frequency, amplitude, seconds)])."""
     sig = simulate(ratio=1.0, seed=0)
+    return sig, updates(sig, WINDOW, "CEEMDAN", stride_s=EXAMPLE_STRIDE, amplitude=True)
+
+
+def fig_example(sig, runs):
+    """One record: the light curve, and the frequency read at the newest sample and one cycle later."""
     t, rate, f_true, clean = sig
-    runs = updates(sig, WINDOW, "CEEMDAN", stride_s=75.0)
     w = int(round(WINDOW / DT))
     cycle = int(round(125.0 / DT))
     te, new, late = [], [], []
-    for e, freq, _ in runs:
+    for e, freq, _, _ in runs:
         if freq is None:
             continue
         te.append(t[e - 1])
@@ -75,6 +82,71 @@ def fig_example():
     ax[1].legend(fontsize=8, loc="upper right")
     fig.tight_layout()
     fig.savefig(OUT / "realtime_example.png", dpi=110)
+    plt.close(fig)
+
+
+def spectrum_points(sig, runs, behind=0):
+    """The (time, frequency, amplitude) points a real-time user holds: from every window the newest stride of samples, `behind` samples earlier."""
+    t = sig[0]
+    w = int(round(WINDOW / DT))
+    n = int(round(EXAMPLE_STRIDE / DT))
+    tt, ff, aa = [], [], []
+    for e, freq, amp, _ in runs:
+        if freq is None:
+            continue
+        lo, hi = w - n - behind, w - behind
+        tt.append(t[e - w + lo : e - w + hi])
+        ff.append(freq[lo:hi])
+        aa.append(amp[lo:hi])
+    return np.concatenate(tt), np.concatenate(ff), np.concatenate(aa)
+
+
+def fig_spectrum(sig, runs):
+    """The last window (amplitude, instantaneous frequency) and the Hilbert spectrum three ways: whole record, newest samples, one cycle behind."""
+    t, rate, f_true, _ = sig
+    w = int(round(WINDOW / DT))
+    cycle = int(round(125.0 / DT))
+    e, freq, amp, _ = runs[-1]
+    tw = t[e - w : e]
+    whole_f, whole_a, _ = follow(rate, t, "CEEMDAN", n_ensemble=30)
+    fig = plt.figure(figsize=(13, 7.5))
+    gs = fig.add_gridspec(2, 6, height_ratios=(1, 1.15))
+    ax = fig.add_subplot(gs[0, 0:3])
+    ax.plot(tw, amp, color="C2")
+    ax.axvspan(tw[-1] - 125.0, tw[-1], color="0.9")
+    ax.set_title("the QPO IMF of the last window: instantaneous amplitude", fontsize=9)
+    ax.set_xlabel("t (s)")
+    ax.set_ylabel("amplitude (counts/s)")
+    ax = fig.add_subplot(gs[0, 3:6])
+    ax.plot(tw, np.interp(tw, t, f_true) * 1e3, "k", lw=1.5, label="true frequency")
+    ax.plot(tw, freq * 1e3, color="C3", lw=1.0, label="instantaneous frequency of the window")
+    ax.axvspan(tw[-1] - 125.0, tw[-1], color="0.9", label="last cycle (125 s)")
+    ax.set_ylim(0, 16)
+    ax.set_title("the same window: instantaneous frequency (the end is the newest sample)", fontsize=9)
+    ax.set_xlabel("t (s)")
+    ax.set_ylabel("frequency (mHz)")
+    ax.legend(fontsize=8, loc="lower left")
+    panels = (
+        ("whole record decomposed at once", t, whole_f, whole_a),
+        ("real time: the newest 75 s of every window", *spectrum_points(sig, runs, 0)),
+        ("real time: the same windows, one cycle (125 s) later", *spectrum_points(sig, runs, cycle)),
+    )
+    vmax = None
+    for i, (title, tt, ff, aa) in enumerate(panels):
+        ax = fig.add_subplot(gs[1, 2 * i : 2 * i + 2])
+        tb = np.arange(0.0, t[-1] + 50.0, 50.0)
+        fb = np.arange(0.0, 16.5e-3, 0.5e-3)
+        img, _, _ = np.histogram2d(tt, ff, bins=(tb, fb), weights=aa)
+        cnt, _, _ = np.histogram2d(tt, ff, bins=(tb, fb))
+        img = img / np.maximum(cnt.sum(axis=1, keepdims=True), 1)
+        vmax = vmax or np.percentile(img[img > 0], 99)
+        ax.pcolormesh(tb, fb * 1e3, img.T, cmap="viridis", vmin=0, vmax=vmax, shading="auto")
+        ax.plot(t, f_true * 1e3, "w--", lw=0.8)
+        ax.set_title(title, fontsize=9)
+        ax.set_xlabel("t (s)")
+        ax.set_ylabel("frequency (mHz)" if i == 0 else "")
+    fig.tight_layout()
+    fig.savefig(OUT / "realtime_spectrum.png", dpi=110)
     plt.close(fig)
 
 
@@ -102,7 +174,9 @@ def fig_errors():
 
 
 def main():
-    fig_example()
+    sig, runs = example_runs()
+    fig_example(sig, runs)
+    fig_spectrum(sig, runs)
     fig_errors()
     print("figures written to", OUT)
 

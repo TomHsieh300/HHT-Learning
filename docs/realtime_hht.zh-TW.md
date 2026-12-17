@@ -55,6 +55,15 @@ $`h=0.6`$ 的諧波。每個表都合併四條 record（seed 0 到 3）。
 125 s 前**的值（藍）。前者散布在約 -11 到 18 mHz（圖在 0 與 16 mHz 處截斷，146 個紅點中有 22 個在圖外），
 後者跟得上漂移。
 
+### 一個 window 的瞬時頻率與 Hilbert spectrum
+
+![最後一個 window，以及三種方式得到的 Hilbert spectrum](figures/realtime_spectrum.png)
+
+上排是 record 的最後一個 window。瞬時 amplitude（左）在中間是 13.8 counts/s，在最新樣本升到 58.0 counts/s，在最舊樣本是 59.8 counts/s：Hilbert transform 的 envelope 在 window 兩端都會失真，不只 phase。瞬時頻率（右）是 window 內一條連續的曲線。這個 window 在最新樣本的誤差是 +0.72 mHz，屬於好的情況；整條 record 146 個 window 在最新樣本的 rms 誤差是 5.90 mHz。
+
+下排是 Hilbert spectrum，把每個（時間、頻率）點的 amplitude 加進時頻格子，用同一份資料以三種方式建出。左：整條 record 一次分解（離線的 spectrum，也就是論文裡看到的那種）。中：real-time 的使用者實際手上有的東西，每個 window 只留最新的 75 s，點散布在 0 到 16 mHz。右：同樣的 window 但讀晚一個週期（125 s）的值，沿漂移的 ridge 就回來了。所以 real-time 的 spectrum 在觀測當下是中間那張，晚一個週期後才變成右邊那張。
+
+
 ## 3. Tracker
 
 對每個 window（1125 s、843 個樣本，表中每 450 s 一個）：

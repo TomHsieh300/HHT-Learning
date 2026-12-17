@@ -13,7 +13,7 @@ import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "docs"))
 
-from _realtime import DT, fir_phase, lag_errors, phase_only_errors, phase_rate, pool, select_imf, simulate, track  # noqa: E402
+from _realtime import DT, fir_phase, follow, lag_errors, phase_only_errors, phase_rate, pool, select_imf, simulate, track  # noqa: E402
 
 
 def test_simulated_noise_ratio_is_the_requested_one():
@@ -70,6 +70,16 @@ def test_track_finds_a_clean_drifting_oscillation_in_a_window_with_low_error():
     freq, median = track(clean[e - w : e], t[e - w : e], "EMD", lag=48, previous=None)
     assert freq is not None and 0.006 < median < 0.009
     assert abs(freq[w // 2] - f[e - w + w // 2]) < 5e-4  # in the middle of the window, to 0.5 mHz
+
+
+def test_follow_gives_the_envelope_that_track_leaves_out_and_the_same_frequency():
+    t, _, _, clean = simulate(ratio=0.05, harmonic=0.0, seed=1)
+    e, w = 5000, 1125
+    freq, amp, median = follow(clean[e - w : e], t[e - w : e], "EMD", lag=48)
+    freq2, median2 = track(clean[e - w : e], t[e - w : e], "EMD", lag=48)
+    assert np.array_equal(freq, freq2) and median == median2
+    assert amp.shape == freq.shape and np.all(amp > 0)
+    assert 0.5 < np.median(amp) / (0.05 * np.mean(clean)) < 1.5  # about the amplitude of the fundamental
 
 
 def test_lag_errors_and_pool_give_the_rms_of_the_requested_samples():

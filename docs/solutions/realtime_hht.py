@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "docs"))
 
 from _realtime import DT, decompose, phase_only_errors, realtime_errors, simulate  # noqa: E402
-from demo_realtime import LAGS, SEEDS, STRIDE, WINDOW, method_table, records  # noqa: E402
+from demo_realtime import LAGS, SEEDS, STRIDE, WINDOW, example_runs, method_table, records  # noqa: E402
 from hht import emd, instantaneous_frequency  # noqa: E402
 
 print("== The simulated record: Poisson counts, frequency 9.5 mHz down to 6 mHz, harmonic 0.6 of the fundamental")
@@ -25,6 +25,21 @@ for ratio in (0.5, 1.0, 2.0):
     t, rate, f, clean = simulate(ratio=ratio)
     print(f"  sigma/a = {ratio}: {len(t)} bins of {DT:.4f} s, mean rate {rate.mean():.0f} counts/s, "
           f"peak-to-peak of the noise-free rate {np.ptp(clean):.0f} counts/s")
+
+print("== Section 2: the instantaneous amplitude and frequency of the last window of the example record (CEEMDAN)")
+sig_ex, runs_ex = example_runs()
+e_ex, f_ex, a_ex, _ = runs_ex[-1]
+t_ex, f_true_ex = sig_ex[0], sig_ex[2]
+w_ex = int(round(WINDOW / DT))
+cyc = int(round(125.0 / DT))
+f_win = f_ex[: w_ex] * 1e3
+tr_win = f_true_ex[e_ex - w_ex : e_ex] * 1e3
+print(f"  amplitude: median {np.median(a_ex):.1f}, at the newest sample {a_ex[-1]:.1f}, at the oldest {a_ex[0]:.1f} counts/s")
+print(f"  frequency error (mHz): at the newest sample {f_win[-1] - tr_win[-1]:+.2f}; rms over the last cycle {np.sqrt(np.mean((f_win[-cyc:] - tr_win[-cyc:]) ** 2)):.2f}; "
+      f"rms over the rest of the window {np.sqrt(np.mean((f_win[:-cyc] - tr_win[:-cyc]) ** 2)):.2f}")
+n_late = sum(1 for e, fr, *_ in runs_ex if fr is not None)
+newest = np.array([fr[w_ex - 1] * 1e3 - f_true_ex[e - 1] * 1e3 for e, fr, *_ in runs_ex if fr is not None])
+print(f"  over the {n_late} windows: rms error at the newest sample {np.sqrt(np.mean(newest ** 2)):.2f} mHz")
 
 print(f"== Section 4: rms error (mHz) of the frequency at the lags {LAGS} s behind the newest sample (window {WINDOW:g} s, sigma/a = 1)")
 for m, r in method_table().items():
