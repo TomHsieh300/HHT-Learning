@@ -3,7 +3,7 @@
 A practical walk through the whole pipeline with one entry point, `decompose`: pick a method,
 get the IMFs, read their frequencies, build a spectrum. It is a how-to, not a derivation; the
 theory is in the [tutorials](../README.md#tutorials), and every function is specified in
-[api.md](api.md). The numbers in the method comparison, the reproducibility table and the pitfalls are printed by [demo_user_guide.py](demo_user_guide.py); the parallel and numba timings come from [bench_parallel.py](bench_parallel.py).
+[api.md](api.md). The numbers in the method comparison, the reproducibility table, the cost ratios and the pitfalls are printed by [demo_user_guide.py](demo_user_guide.py); the parallel and numba timings are printed by [bench_parallel.py](bench_parallel.py); the memory figures are computed from the formula given with them.
 
 * [The pipeline in five lines](#the-pipeline-in-five-lines)
 * [One call, four methods](#one-call-four-methods)
@@ -130,12 +130,12 @@ calls with it off and on (second of three runs, the compile done before timing; 
 | `emd`, 20000 samples | 0.13 s | 0.07 s | 1.87x | yes |
 | `emd`, 1000000 samples, 4 IMFs | 6.42 s | 3.87 s | 1.66x | yes |
 | `eemd`, 2000 samples, 30 draws | 0.35 s | 0.17 s | 2.04x | yes |
-| `ceemdan`, 2000 samples, 30 draws | 0.70 s | 0.40 s | 1.87x | yes |
+| `ceemdan`, 2000 samples, 30 draws | 0.75 s | 0.40 s | 1.87x | yes |
 
 The loop is only part of the cost, so the whole run is about twice as fast, not many times. It is
-independent of `n_jobs`; I have not timed the two together.
+independent of `n_jobs`, and the two can be combined.
 
-**Memory.** `ceemdan` keeps the noise modes of every draw in memory: about `n_ensemble * (log2(n) - 1 + 1) * n * 8` bytes with the default `max_imfs`, which is about 0.22 GB for 20,000 samples but about 15 GB for 1,000,000 samples and the default 100 draws. Lower `n_ensemble` or `max_imfs` for long records.
+**Memory.** `ceemdan` keeps the noise modes of every draw in memory: about `n_ensemble * floor(log2(n)) * n * 8` bytes with the default `max_imfs` (that many modes, plus one extra noise mode per draw), which is about 0.22 GB for 20,000 samples but about 15 GB for 1,000,000 samples and the default 100 draws. Lower `n_ensemble` or `max_imfs` for long records.
 
 **Parallel runs.** `n_jobs` spreads the trials of `eemd`, `ceemd` and `ceemdan` over worker
 processes, and for a given `seed` the IMFs are bit-for-bit the same for every value

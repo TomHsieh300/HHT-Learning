@@ -187,3 +187,23 @@ def test_rilling_thresholds_are_validated():
         with pytest.raises(ValueError):
             emd(x, stopping="rilling", **kw)
     emd(x, theta1=0.0)  # ignored unless stopping="rilling"
+
+
+# ---------- natural cubic spline: values and argument errors ----------
+
+def test_three_knot_natural_spline_has_the_hand_computed_values():
+    # Knots 0, 1, 2 with values 0, 1, 0 and unit spacing: the second derivative at the
+    # middle knot M solves 4 M = 6 (-1 - 1), so M = -3, and S(0.5) = 0.5 + 0.375 * 3 / 6.
+    out = natural_cubic_spline([0.0, 1.0, 2.0], [0.0, 1.0, 0.0], [0.5, 1.5])
+    np.testing.assert_allclose(out, [0.6875, 0.6875], atol=1e-14)
+
+
+def test_spline_argument_errors_say_what_is_wrong():
+    import pytest
+
+    with pytest.raises(ValueError, match="^need at least 2 knots and len\\(xk\\) == len\\(yk\\)$"):
+        natural_cubic_spline([0.0], [1.0], [0.0])
+    with pytest.raises(ValueError, match="^need at least 2 knots and len\\(xk\\) == len\\(yk\\)$"):
+        natural_cubic_spline([0.0, 1.0, 2.0], [1.0, 2.0], [0.5])
+    with pytest.raises(ValueError, match="^knot positions must be strictly increasing$"):
+        natural_cubic_spline([0.0, 1.0, 1.0], [0.0, 1.0, 2.0], [0.5])  # a repeated knot

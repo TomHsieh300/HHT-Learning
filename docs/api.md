@@ -189,7 +189,7 @@ Improved complete ensemble EMD with adaptive noise (Colominas et al. 2014). The 
 errors, including `n_jobs`, are those of `eemd`, minus `complementary`. The modes sum to `x` exactly by construction
 and their number does not depend on the noise draw. `imfs_std` is `None`.
 
-**Memory.** `ceemdan` keeps the noise modes of every draw in memory: about `n_ensemble * (log2(n) - 1 + 1) * n * 8` bytes with the default `max_imfs`, which is about 0.22 GB for 20,000 samples but about 15 GB for 1,000,000 samples and the default 100 draws. Lower `n_ensemble` or `max_imfs` for long records.
+**Memory.** `ceemdan` keeps the noise modes of every draw in memory: about `n_ensemble * floor(log2(n)) * n * 8` bytes with the default `max_imfs` (that many modes, plus one extra noise mode per draw), which is about 0.22 GB for 20,000 samples but about 15 GB for 1,000,000 samples and the default 100 draws. Lower `n_ensemble` or `max_imfs` for long records.
 
 ### `EnsembleResult`
 
@@ -308,7 +308,7 @@ strictly increasing.
 
 **Optional acceleration.** The tridiagonal solve is a Python loop and is the largest single cost on
 noisy signals. With numba installed (`pip install ".[fast]"`) and the environment variable
-`HHT_NUMBA=1`, the same function is compiled without `fastmath`, so floating-point operations are not reordered, and the results were identical in every comparison made (the tests, and the benchmark in [bench_parallel.py](bench_parallel.py)). That is a property of the compiler, not a guarantee of this package: `tests/test_spline_accel.py` compares the two paths with `array_equal`, so run it on a platform or numba version you rely on. It is off by
+`HHT_NUMBA=1`, the same function is compiled without `fastmath`, so floating-point operations keep their order. That is a property of the compiler, not a guarantee of this package: `tests/test_spline_accel.py` asserts `array_equal` between the two paths, and [bench_parallel.py](bench_parallel.py) `numba` prints the same comparison, so run one of them on a platform or numba version you rely on. It is off by
 default because importing numba and compiling take about a second, which is more than a short
 decomposition costs; with `HHT_NUMBA=1` and no numba installed, the first call raises `ImportError`
 instead of silently running the slow path. Worker processes of `n_jobs > 1` inherit the variable.

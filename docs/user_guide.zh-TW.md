@@ -1,6 +1,6 @@
 # 使用指南：從訊號到 Hilbert spectrum
 
-用單一入口 `decompose` 走完整條流程：選方法、取得 IMF、讀出頻率、建出頻譜。這是操作指南，不是推導；理論在[教材](../README.zh-TW.md#教材)，每個函式的規格在 [api.zh-TW.md](api.zh-TW.md)。方法比較、可重現性表與常見陷阱中的數字由 [demo_user_guide.py](demo_user_guide.py) 印出；平行與 numba 的計時則來自 [bench_parallel.py](bench_parallel.py)。
+用單一入口 `decompose` 走完整條流程：選方法、取得 IMF、讀出頻率、建出頻譜。這是操作指南，不是推導；理論在[教材](../README.zh-TW.md#教材)，每個函式的規格在 [api.zh-TW.md](api.zh-TW.md)。方法比較、可重現性表、成本倍數與常見陷阱中的數字由 [demo_user_guide.py](demo_user_guide.py) 印出；平行與 numba 的計時由 [bench_parallel.py](bench_parallel.py) 印出；記憶體的數字則由隨附的公式算出。
 
 * [五行完成整條流程](#五行完成整條流程)
 * [一個呼叫，四種方法](#一個呼叫四種方法)
@@ -98,11 +98,11 @@ h = marginal_spectrum(hs)                                         # 各頻率上
 | `emd`，20000 個樣本 | 0.13 s | 0.07 s | 1.87 倍 | 是 |
 | `emd`，1000000 個樣本、4 個 IMF | 6.42 s | 3.87 s | 1.66 倍 | 是 |
 | `eemd`，2000 個樣本、30 次 draw | 0.35 s | 0.17 s | 2.04 倍 | 是 |
-| `ceemdan`，2000 個樣本、30 次 draw | 0.70 s | 0.40 s | 1.87 倍 | 是 |
+| `ceemdan`，2000 個樣本、30 次 draw | 0.75 s | 0.40 s | 1.87 倍 | 是 |
 
-迴圈只是成本的一部分，所以整體約快一倍，而不是好幾倍。它與 `n_jobs` 互不相干；我沒有計時兩者合用的情況。
+迴圈只是成本的一部分，所以整體約快一倍，而不是好幾倍。它與 `n_jobs` 互不相干，兩者可以合用。
 
-**記憶體。** `ceemdan` 會把每次 draw 的雜訊 mode 全部留在記憶體裡：預設 `max_imfs` 時約為 `n_ensemble * (log2(n) - 1 + 1) * n * 8` bytes，2 萬個樣本約 0.22 GB，但 100 萬個樣本、預設 100 次 draw 時約 15 GB。紀錄很長時請降低 `n_ensemble` 或 `max_imfs`。
+**記憶體。** `ceemdan` 會把每次 draw 的雜訊 mode 全部留在記憶體裡：預設 `max_imfs` 時約為 `n_ensemble * floor(log2(n)) * n * 8` bytes，2 萬個樣本約 0.22 GB，但 100 萬個樣本、預設 100 次 draw 時約 15 GB。紀錄很長時請降低 `n_ensemble` 或 `max_imfs`。
 
 **平行執行。** `n_jobs` 會把 `eemd`、`ceemd` 與 `ceemdan` 的各個 trial 分散到 worker 行程，對同一個 `seed`，不論 `n_jobs` 為何，IMF 都 bit-for-bit 相同（`decompose(..., method="ceemdan", n_jobs=8)` 也一樣）。啟動行程池約需一秒，所以只有串列執行需要數秒以上時才划算。[bench_parallel.py](bench_parallel.py) 在 22 核心的機器上以 `n_ensemble=100` 計時：
 

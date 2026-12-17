@@ -247,18 +247,22 @@ sequenceDiagram
 
 ## Ensemble 方法細節
 
-`eemd` 與 `ceemdan` 重用分解的程式碼，並共用參數處理（`_setup`）。它們的差別在於平均發生的位置。
+`eemd` 與 `ceemdan` 重用分解的程式碼，並共用參數處理（`_setup`）。它們的差別在於平均發生的位置。`n_jobs > 1` 時，「workers」是一個行程池；`n_jobs=1` 時它就是呼叫端行程本身，沒有行程池。
 
 ```mermaid
 sequenceDiagram
     participant U as 呼叫者
     participant G as eemd
+    participant W as workers
     participant E as emd
-    U->>G: eemd(x, n_ensemble, noise_std, seed, emd_options)
+    U->>G: eemd(x, n_ensemble, noise_std, seed, emd_options, n_jobs)
     G->>G: _setup：驗證、EMDOptions.coerce、mode 數
-    loop n_ensemble 次 draw，complementary 時再加 +w 與 -w
-        G->>E: emd(x + 雜訊, max_imfs, 相同選項)
-        E-->>G: imfs、residue
+    loop 每次 n_jobs 個 draw
+        G->>G: 在這裡依序產生雜訊
+        G->>W: 每個 draw 的 x + 雜訊，complementary 時再加 x - 雜訊
+        W->>E: emd(x + 雜訊, max_imfs, 相同選項)
+        E-->>W: imfs、residue
+        W-->>G: 依提交順序回傳結果
     end
     G-->>U: EnsembleResult(平均 imfs、平均 residue、imfs_std、n_trials)
 ```
@@ -267,19 +271,21 @@ sequenceDiagram
 sequenceDiagram
     participant U as 呼叫者
     participant C as ceemdan
+    participant W as workers
     participant E as emd
     participant S as _sift
-    U->>C: ceemdan(x, n_ensemble, noise_std, seed, emd_options)
+    U->>C: ceemdan(x, n_ensemble, noise_std, seed, emd_options, n_jobs)
     C->>C: _setup：驗證、EMDOptions.coerce、mode 數
-    loop n_ensemble 次 draw，只做一次
-        C->>E: emd(白雜訊, max_imfs + 1)
-        E-->>C: 雜訊的 mode
-    end
+    C->>C: 在這裡依序產生所有白雜訊
+    C->>W: 每個 draw 一份白雜訊，只做一次
+    W->>E: emd(白雜訊, max_imfs + 1)
+    E-->>W: 雜訊的 mode
+    W-->>C: 依提交順序回傳雜訊 mode
     loop 每個 mode，直到耗盡
-        loop 每次 draw（_ceemdan_stage）
-            C->>S: _sift(residue + 縮放後的雜訊 mode)
-            S-->>C: sift 後的訊號，局部平均 = 輸入減去 sift 結果
-        end
+        C->>W: 每個 draw 的 residue 與該 mode 的雜訊（_ceemdan_stage）
+        W->>S: _sift(residue + 縮放後的雜訊 mode)
+        S-->>W: sift 後的訊號，局部平均 = 輸入減去 sift 結果
+        W-->>C: 依提交順序回傳局部平均
         C->>C: 新 residue = 局部平均的平均，mode = residue 減去新 residue
     end
     C-->>U: EnsembleResult(modes, residue, None, n_trials)
@@ -297,7 +303,7 @@ sequenceDiagram
 | 預設的邊界處理是 mirror 延伸。 | 不延伸、直接用原始極值的做法，在乾淨訊號上 end error 較小，但在有雜訊時非常大（見 [emd_algorithms.zh-TW.md](emd_algorithms.zh-TW.md)）。 |
 | 不用 SciPy。 | spline 與 Hilbert transform 本來就是教材要教的內容。 |
 | `n_jobs` 以整個 trial 為單位做平行化，雜訊在呼叫端行程產生，結果依提交順序合併。 | 加速不需要原生程式碼；對任何 `n_jobs`，輸出都 bit-for-bit 相同，因此不必另備 golden 檔。 |
-| 三對角求解器的 numba 路徑是選用的（`HHT_NUMBA=1`），在不開 `fastmath` 下編譯同一個 `_thomas` 函式。 | 參考實作仍是可讀的 Python，在所有做過的比對中結果都相同（`test_spline_accel.py` 會檢查），而且那一秒的 import 與編譯時間不會算在短的執行上。 |
+| 三對角求解器的 numba 路徑是選用的（`HHT_NUMBA=1`），在不開 `fastmath` 下編譯同一個 `_thomas` 函式。 | 參考實作仍是可讀的 Python，運算順序不變，`test_spline_accel.py` 斷言兩條路徑 `array_equal`，而且那一秒的 import 與編譯時間不會算在短的執行上。 |
 
 已知限制：spline 求解器是 Python 迴圈（profile 顯示它在噪訊訊號上占 40% 到 50% 的時間，在乾淨訊號上不到 10%；`HHT_NUMBA=1` 可去掉大部分）；這裡也沒有對 instantaneous frequency 估計不確定度（見 README）。`ceemdan` 會把每次 draw 的雜訊 mode 留在記憶體裡，一百萬個樣本、100 次 draw 約 15 GB；而在啟動方式是 spawn 或 forkserver 的地方（Windows、macOS，以及 Python 3.14 起的 Linux），`n_jobs > 1` 需要 `__main__` 保護。
 

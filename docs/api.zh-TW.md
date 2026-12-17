@@ -153,7 +153,7 @@ ceemdan(x, t=None, n_ensemble=100, noise_std=0.2, *, max_imfs=None, seed=None,
 
 Improved complete ensemble EMD with adaptive noise（Colominas et al. 2014）。參數與錯誤（含 `n_jobs`）同 `eemd`，只是沒有 `complementary`。各個 mode 依建構方式必然精確加總成 `x`，mode 的個數也不受雜訊 draw 影響。`imfs_std` 為 `None`。
 
-**記憶體。** `ceemdan` 會把每次 draw 的雜訊 mode 全部留在記憶體裡：預設 `max_imfs` 時約為 `n_ensemble * (log2(n) - 1 + 1) * n * 8` bytes，2 萬個樣本約 0.22 GB，但 100 萬個樣本、預設 100 次 draw 時約 15 GB。紀錄很長時請降低 `n_ensemble` 或 `max_imfs`。
+**記憶體。** `ceemdan` 會把每次 draw 的雜訊 mode 全部留在記憶體裡：預設 `max_imfs` 時約為 `n_ensemble * floor(log2(n)) * n * 8` bytes，2 萬個樣本約 0.22 GB，但 100 萬個樣本、預設 100 次 draw 時約 15 GB。紀錄很長時請降低 `n_ensemble` 或 `max_imfs`。
 
 ### `EnsembleResult`
 
@@ -257,7 +257,7 @@ natural_cubic_spline(xk, yk, xq) -> ndarray
 在查詢位置 `xq` 上計算通過節點 `(xk, yk)` 的 natural cubic spline（兩端節點的二階導數為零），以 Thomas algorithm 解三對角方程組。超出 `[xk[0], xk[-1]]` 的部分，會把兩端的區段延伸出去。
 **丟出** `ValueError`：節點少於 2 個、`len(xk) != len(yk)`，或 `xk` 不是嚴格遞增。
 
-**可選的加速。** 三對角求解是 Python 迴圈，也是噪訊訊號上最大的單一成本。安裝 numba（`pip install ".[fast]"`）並設定環境變數 `HHT_NUMBA=1`，就會把同一個函式在不開 `fastmath` 的情況下編譯，浮點運算不會被重排，而且在所有做過的比對中（測試與 [bench_parallel.py](bench_parallel.py) 的 benchmark）結果都完全相同。這是編譯器的性質，不是本套件的保證：`tests/test_spline_accel.py` 以 `array_equal` 比對兩條路徑，所以在你依賴的平台或 numba 版本上請執行它。預設關閉，因為 import numba 與編譯約需一秒，比一次短的分解還久；若設了 `HHT_NUMBA=1` 卻沒裝 numba，第一次呼叫會丟出 `ImportError`，而不是悄悄走慢的路徑。`n_jobs > 1` 的 worker 行程會繼承這個變數。
+**可選的加速。** 三對角求解是 Python 迴圈，也是噪訊訊號上最大的單一成本。安裝 numba（`pip install ".[fast]"`）並設定環境變數 `HHT_NUMBA=1`，就會把同一個函式在不開 `fastmath` 的情況下編譯，浮點運算會維持原本的順序。這是編譯器的性質，不是本套件的保證：`tests/test_spline_accel.py` 斷言兩條路徑 `array_equal`，[bench_parallel.py](bench_parallel.py) 的 `numba` 部分也會印出同樣的比對，所以在你依賴的平台或 numba 版本上請執行其中一個。預設關閉，因為 import numba 與編譯約需一秒，比一次短的分解還久；若設了 `HHT_NUMBA=1` 卻沒裝 numba，第一次呼叫會丟出 `ImportError`，而不是悄悄走慢的路徑。`n_jobs > 1` 的 worker 行程會繼承這個變數。
 
 ## 套件 metadata
 

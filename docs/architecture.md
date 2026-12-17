@@ -260,18 +260,22 @@ sequenceDiagram
 ## Ensemble methods in detail
 
 `eemd` and `ceemdan` reuse the decomposition code and share their argument handling (`_setup`).
-They differ in where the averaging happens.
+They differ in where the averaging happens. With `n_jobs > 1` the box "workers" is a pool of processes; with `n_jobs=1` it is the calling process itself and there is no pool.
 
 ```mermaid
 sequenceDiagram
     participant U as caller
     participant G as eemd
+    participant W as workers
     participant E as emd
-    U->>G: eemd(x, n_ensemble, noise_std, seed, emd_options)
+    U->>G: eemd(x, n_ensemble, noise_std, seed, emd_options, n_jobs)
     G->>G: _setup: validate, EMDOptions.coerce, mode count
-    loop n_ensemble draws, and +w / -w if complementary
-        G->>E: emd(x + noise, max_imfs, same options)
-        E-->>G: imfs, residue
+    loop n_jobs draws at a time
+        G->>G: draw the noise here, in order
+        G->>W: x + noise per draw, and x - noise if complementary
+        W->>E: emd(x + noise, max_imfs, same options)
+        E-->>W: imfs, residue
+        W-->>G: results in submission order
     end
     G-->>U: EnsembleResult(mean imfs, mean residue, imfs_std, n_trials)
 ```
@@ -280,19 +284,21 @@ sequenceDiagram
 sequenceDiagram
     participant U as caller
     participant C as ceemdan
+    participant W as workers
     participant E as emd
     participant S as _sift
-    U->>C: ceemdan(x, n_ensemble, noise_std, seed, emd_options)
+    U->>C: ceemdan(x, n_ensemble, noise_std, seed, emd_options, n_jobs)
     C->>C: _setup: validate, EMDOptions.coerce, mode count
-    loop n_ensemble draws, once
-        C->>E: emd(white noise, max_imfs + 1)
-        E-->>C: noise modes
-    end
+    C->>C: draw all the white noises here, in order
+    C->>W: one white noise per draw, once
+    W->>E: emd(white noise, max_imfs + 1)
+    E-->>W: noise modes
+    W-->>C: noise modes in submission order
     loop each mode, until exhausted
-        loop each draw (_ceemdan_stage)
-            C->>S: _sift(residue + scaled noise mode)
-            S-->>C: sifted signal, local mean = input minus sifted
-        end
+        C->>W: residue and the mode's noise, per draw (_ceemdan_stage)
+        W->>S: _sift(residue + scaled noise mode)
+        S-->>W: sifted signal, local mean = input minus sifted
+        W-->>C: local means in submission order
         C->>C: new residue = average of local means, mode = residue minus new residue
     end
     C-->>U: EnsembleResult(modes, residue, None, n_trials)
@@ -310,7 +316,7 @@ sequenceDiagram
 | Mirror extension is the default boundary treatment. | The raw-extrema alternative gave smaller end errors on clean signals but very large ones on noisy data (see [emd_algorithms.md](emd_algorithms.md)). |
 | No SciPy. | The spline and the Hilbert transform are part of what the tutorials teach. |
 | `n_jobs` parallelises over whole trials, with the noise drawn in the calling process and the results combined in submission order. | The speed-up needs no native code, and the output is bit-for-bit the same for every `n_jobs`, so it never needs a separate golden file. |
-| The numba path of the tridiagonal solver is opt-in (`HHT_NUMBA=1`) and compiles the same `_thomas` function without `fastmath`. | The reference stays readable Python, the results were identical in every comparison made (`test_spline_accel.py` checks it), and the second of import and compile time is not charged to short runs. |
+| The numba path of the tridiagonal solver is opt-in (`HHT_NUMBA=1`) and compiles the same `_thomas` function without `fastmath`. | The reference stays readable Python, operation order is kept and `test_spline_accel.py` asserts `array_equal` between the two paths, and the second of import and compile time is not charged to short runs. |
 
 Known limits: the spline solver is a Python loop (a profile shows it is 40 to 50% of the time on noisy
 signals and under 10% on clean ones; `HHT_NUMBA=1` removes most of it), and nothing here estimates uncertainty on an instantaneous

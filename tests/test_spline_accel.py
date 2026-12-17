@@ -41,7 +41,7 @@ def test_asking_for_numba_without_numba_is_an_error_not_a_silent_fallback(monkey
     monkeypatch.setenv("HHT_NUMBA", "1")
     monkeypatch.setattr(spline, "_compiled", None)
     monkeypatch.setitem(__import__("sys").modules, "numba", None)  # makes `import numba` fail
-    with pytest.raises(ImportError, match="HHT_NUMBA"):
+    with pytest.raises(ImportError, match="^HHT_NUMBA=1 needs numba: pip install numba$"):
         _solve_tridiagonal(*system(5))
 
 
