@@ -14,3 +14,6 @@ dist/
 # local copies of copyrighted papers
 docs/papers/
 mutants/
+
+# the optional compiled core (python -m hht._build_core)
+src/hht/_hhtcore.*
