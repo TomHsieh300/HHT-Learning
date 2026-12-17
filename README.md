@@ -28,6 +28,10 @@ ground truth.
 
 Python 3.10 or newer. The only runtime dependency is NumPy.
 
+To use it as a library, install it (`pip install .` from a checkout, or build a
+wheel with `python -m build`); `import hht` then works from any directory and
+`hht.__version__` reports the installed version. For development:
+
 ```powershell
 pip install -e ".[dev]"
 python -m pytest
@@ -74,7 +78,8 @@ see the tutorials below.
 | `instantaneous_frequency(x, fs=1.0)` | frequency, amplitude and phase (`InstantaneousFrequency`) |
 | `hilbert_spectrum(imfs, fs, n_freq=128, ...)` | energy (or amplitude) density on a time–frequency grid (`HilbertSpectrum`) |
 | `marginal_spectrum(hs)` | time-integral of the Hilbert spectrum |
-| `eemd(x, t, n_ensemble=100, noise_std=0.2, complementary=False, seed=None, emd_options=None)` | ensemble EMD; `complementary=True` gives CEEMD (`EnsembleResult`); `emd_options` forwards `stopping`, `boundary`, ... to the inner EMD |
+| `eemd(x, t, n_ensemble=100, noise_std=0.2, complementary=False, seed=None, emd_options=None)` | ensemble EMD; `complementary=True` gives CEEMD (`EnsembleResult`); `emd_options` (a dict or an `EMDOptions`) sets `stopping`, `boundary`, ... for the inner EMD |
+| `EMDOptions(stopping="sd", theta1=0.05, theta2=0.5, alpha=0.05, boundary="mirror", interpolation="cubic")` | frozen, self-validating bundle of the sifting options; the single place their defaults live. `EMDOptions.coerce(x)` accepts `None`, a dict or an instance |
 | `ceemdan(x, t, n_ensemble=100, noise_std=0.2, seed=None, emd_options=None)` | improved complete ensemble EMD with adaptive noise |
 
 ## Tutorials
