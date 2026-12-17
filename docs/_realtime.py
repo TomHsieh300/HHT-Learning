@@ -14,7 +14,7 @@ from hht import ceemdan, eemd, emd, instantaneous_frequency
 
 DT = 4 / 3  # s, the bin width of the light curves of the 4U 1636-53 paper
 BAND = (0.004, 0.014)  # Hz, where the ~8 mHz QPO is looked for
-START = 0.008  # Hz, the reference of the first window
+START = 0.008  # Hz, the nominal QPO frequency: the reference of the first window
 METHODS = ("EMD", "EEMD", "CEEMDAN")
 
 
@@ -57,11 +57,24 @@ def phase_rate(phase, dt, lag):
     return (phase[hi] - phase[lo]) / ((hi - lo) * dt) / (2 * np.pi)
 
 
+def fir_phase(x, taps):
+    """Phase of x from a causal-in-spirit FIR Hilbert transformer of 2 * taps + 1 coefficients (Hamming window).
+
+    The quadrature at sample n uses samples n - taps ... n + taps, so it is complete only up to `taps` samples
+    before the newest one: the latency is `taps` samples (hilbert_transform.md, Section 7). The last `taps`
+    samples see zeros beyond the window and must not be read.
+    """
+    k = np.arange(-taps, taps + 1)
+    h = np.where(k % 2 != 0, 2 / (np.pi * np.where(k == 0, 1, k)), 0.0) * np.hamming(2 * taps + 1)
+    quadrature = np.convolve(x - np.mean(x), h, mode="same")
+    return np.unwrap(np.arctan2(quadrature, x - np.mean(x)))
+
+
 def select_imf(imfs, dt, previous=None, band=BAND, rule="continuity"):
     """The IMF to follow: among those whose median frequency lies in the band, the one nearest to the previous estimate.
 
     Returns (index, its median frequency), or (None, None) when no IMF lies in the band. `previous` is the
-    median frequency tracked in the previous window; at the start the centre of the band stands in for it.
+    median frequency tracked in the previous window; for the first window the nominal QPO frequency START stands in.
     The rule uses only past windows, so it can be applied at every update, and it keeps the choice from
     hopping between the neighbouring IMFs among which a QPO is often split. The most energetic IMF of the band,
     the first rule one thinks of (rule="energy"), does hop (see docs/realtime_hht.md).
@@ -76,18 +89,22 @@ def select_imf(imfs, dt, previous=None, band=BAND, rule="continuity"):
     return best, best_median
 
 
-def track(x, t, method, lag=48, previous=None, rule="continuity", **kw):
-    """The frequency (Hz) of the QPO IMF over the window x, and its median; (None, None) when no IMF lies in the band."""
+def track(x, t, method, lag=48, previous=None, rule="continuity", taps=None, **kw):
+    """The frequency (Hz) of the QPO IMF over the window x, and its median; (None, None) when no IMF lies in the band.
+
+    The phase comes from the FFT analytic signal, or from the FIR transformer of fir_phase when `taps` is given.
+    """
     dt = t[1] - t[0]
     imfs = decompose(x, t, method, **kw)
     k, _ = select_imf(imfs, dt, previous, rule=rule)
     if k is None:
         return None, None
-    freq = phase_rate(instantaneous_frequency(imfs[k], 1 / dt).phase, dt, lag)
+    phase = instantaneous_frequency(imfs[k], 1 / dt).phase if taps is None else fir_phase(imfs[k], taps)
+    freq = phase_rate(phase, dt, lag)
     return freq, float(np.median(freq))
 
 
-def updates(sig, window_s, method, stride_s=300.0, lag=48, rule="continuity", **kw):
+def updates(sig, window_s, method, stride_s=300.0, lag=48, rule="continuity", taps=None, **kw):
     """Run the tracker over the record: a trailing window of window_s seconds ends at every stride_s seconds.
 
     Returns a list of (index of the newest sample, frequency over the window in Hz or None, seconds spent on the update).
@@ -99,7 +116,7 @@ def updates(sig, window_s, method, stride_s=300.0, lag=48, rule="continuity", **
     out, previous = [], None
     for e in range(w, len(t) + 1, int(round(stride_s / dt))):
         t0 = time.perf_counter()
-        freq, median = track(rate[e - w : e], t[e - w : e], method, lag=lag, previous=previous, rule=rule, **kw)
+        freq, median = track(rate[e - w : e], t[e - w : e], method, lag=lag, previous=previous, rule=rule, taps=taps, **kw)
         out.append((e, freq, time.perf_counter() - t0))
         if median is not None:
             previous = median
@@ -132,14 +149,14 @@ def pool(parts):
     return 1e3 * np.sqrt(sq / np.maximum(n, 1))
 
 
-def realtime_errors(signals, window_s, lags_s, method, stride_s=300.0, lag=48, rule="continuity", **kw):
+def realtime_errors(signals, window_s, lags_s, method, stride_s=300.0, lag=48, rule="continuity", taps=None, **kw):
     """rms error (mHz) of the tracked frequency at each lag behind the newest sample, pooled over the records `signals`.
 
     Returns {"rms": per lag, "failed": fraction of windows with no IMF in the band, "seconds": mean time of one update}.
     """
     parts, failed, total, spent = [], 0, 0, 0.0
     for sig in signals:
-        runs = updates(sig, window_s, method, stride_s, lag, rule, **kw)
+        runs = updates(sig, window_s, method, stride_s, lag, rule, taps, **kw)
         parts.append(lag_errors(sig, runs, lags_s))
         failed += sum(freq is None for _, freq, _ in runs)
         total += len(runs)
@@ -161,3 +178,23 @@ def offline_errors(signals, window_s, lags_s, method, stride_s=300.0, lag=48, ru
         runs = [(e, freq[e - w : e], 0.0) for e in ends]
         parts.append(lag_errors(sig, runs, lags_s))
     return pool(parts) if parts else np.full(len(lags_s), np.nan)
+
+
+def phase_only_errors(signals, window_s, lags_s, taps=None, lag=48, stride_s=300.0):
+    """rms error (mHz) of the frequency read from the noise-free signal sig[3] by the Hilbert transform alone, no EMD.
+
+    The same windows and lags as realtime_errors. With `taps` the phase comes from fir_phase, otherwise from the
+    FFT analytic signal. Used to separate the end effect of the transform from the effect of noise and of the EMD.
+    """
+    parts = []
+    for sig in signals:
+        t, f_true, x = sig[0], sig[2], sig[3]
+        dt = t[1] - t[0]
+        w = int(round(window_s / dt))
+        runs = []
+        for e in range(w, len(t) + 1, int(round(stride_s / dt))):
+            seg = x[e - w : e]
+            phase = instantaneous_frequency(seg - seg.mean(), 1 / dt).phase if taps is None else fir_phase(seg, taps)
+            runs.append((e, phase_rate(phase, dt, lag), 0.0))
+        parts.append(lag_errors(sig, runs, lags_s))
+    return pool(parts)

@@ -38,7 +38,7 @@ python -m pytest
 可選的加速：`pip install ".[fast]"` （從 checkout 安裝，如上；PyPI 上的 `hht` 是另一個專案）會安裝 numba，設定 `HHT_NUMBA=1` 就會編譯 spline 的三對角求解與求值：在 [docs/bench_parallel.py](docs/bench_parallel.py) 的執行上整體快 2.2 到 3.8 倍，而且該腳本會以 `array_equal` 比對 IMF（見 [docs/api.zh-TW.md](docs/api.zh-TW.md#natural_cubic_spline)）。
 
 教材的示範腳本（`docs/demo_*.py`）另有一個較慢的煙霧測試，確認它們仍能從頭跑到尾
-（約 20 分鐘；不會重寫圖檔）：
+（約 25 分鐘；不會重寫圖檔）：
 
 ```powershell
 python -m pytest -m slow

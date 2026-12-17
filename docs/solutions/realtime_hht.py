@@ -16,8 +16,8 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "docs"))
 
-from _realtime import DT, decompose, realtime_errors, simulate  # noqa: E402
-from demo_realtime import LAGS, STRIDE, WINDOW, method_table, records  # noqa: E402
+from _realtime import DT, decompose, phase_only_errors, realtime_errors, simulate  # noqa: E402
+from demo_realtime import LAGS, SEEDS, STRIDE, WINDOW, method_table, records  # noqa: E402
 from hht import emd, instantaneous_frequency  # noqa: E402
 
 print("== The simulated record: Poisson counts, frequency 9.5 mHz down to 6 mHz, harmonic 0.6 of the fundamental")
@@ -30,6 +30,27 @@ print(f"== Section 4: rms error (mHz) of the frequency at the lags {LAGS} s behi
 for m, r in method_table().items():
     print(f"  {m:8s} real time", np.round(r["rms"], 2), f"  whole record", np.round(r["offline"], 2),
           f"  windows without an IMF in the band: {r['failed']:.0%}   {1e3 * r['seconds']:.0f} ms per update")
+
+print("== Section 4, where the error at the newest sample comes from: records without harmonic")
+plain = [simulate(ratio=1.0, seed=s, harmonic=0.0) for s in SEEDS]
+clean = [(t, c, f, c) for t, _, f, c in plain]  # the noise-free rate as the signal
+print("  Hilbert transform alone on the noise-free rate (FFT)      ", np.round(phase_only_errors(plain, WINDOW, LAGS), 2))
+for m in ("EMD", "CEEMDAN"):
+    print(f"  {m:8s} on the noise-free rate                          ", np.round(realtime_errors(clean, WINDOW, LAGS, m, stride_s=STRIDE)["rms"], 2))
+for m in ("EMD", "CEEMDAN"):
+    print(f"  {m:8s} on the noisy rate, sigma/a = 1                  ", np.round(realtime_errors(plain, WINDOW, LAGS, m, stride_s=STRIDE)["rms"], 2))
+print("  FIR quadrature of 2 taps + 1 coefficients: latency taps samples; read at the lag (taps + 24) samples, 250 s and 500 s")
+for taps in (24, 47, 94):
+    lags = [round((taps + 24) * DT), 250.0, 500.0]
+    alone = phase_only_errors(plain, WINDOW, lags, taps=taps)
+    noisy = realtime_errors(plain, WINDOW, lags, "CEEMDAN", stride_s=STRIDE, taps=taps)["rms"]
+    print(f"  taps {taps:2d} ({taps * DT:3.0f} s), lags {lags}: noise-free rate alone {np.round(alone, 2)}, CEEMDAN on the noisy rate {np.round(noisy, 2)}")
+
+print("== Section 4, the spread between records: CEEMDAN, sigma/a = 1, lags", LAGS)
+for h in (0.6, 0.0):
+    for s in SEEDS:
+        r = realtime_errors([simulate(ratio=1.0, seed=s, harmonic=h)], WINDOW, LAGS, "CEEMDAN", stride_s=STRIDE)["rms"]
+        print(f"  harmonic {h}, seed {s}:", np.round(r, 2))
 
 print("== Section 5: CEEMDAN, noise and window length")
 for ratio in (0.5, 1.0, 2.0):

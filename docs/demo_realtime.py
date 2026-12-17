@@ -24,14 +24,14 @@ from _realtime import DT, METHODS, offline_errors, realtime_errors, simulate, up
 
 OUT = ROOT / "docs" / "figures"
 OUT.mkdir(parents=True, exist_ok=True)
-SEEDS = (0, 1)
+SEEDS = (0, 1, 2, 3)
 LAGS = (0.0, 31.0, 62.0, 125.0, 250.0, 500.0)  # seconds behind the newest sample; one QPO cycle at 8 mHz is 125 s
 WINDOW = 1125.0  # s, about the 1130 s window of the dynamic power spectra of the 4U 1636-53 paper
-STRIDE = 300.0
+STRIDE = 450.0  # s between the ends of two windows in the tables
 
 
 def records(ratio):
-    """Two simulated records (seeds 0 and 1) with the given noise ratio."""
+    """The simulated records (one per seed) with the given noise ratio."""
     return [simulate(ratio=ratio, seed=s) for s in SEEDS]
 
 

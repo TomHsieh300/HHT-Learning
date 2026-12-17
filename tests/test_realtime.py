@@ -13,7 +13,7 @@ import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "docs"))
 
-from _realtime import DT, lag_errors, phase_rate, pool, select_imf, simulate, track  # noqa: E402
+from _realtime import DT, fir_phase, lag_errors, phase_only_errors, phase_rate, pool, select_imf, simulate, track  # noqa: E402
 
 
 def test_simulated_noise_ratio_is_the_requested_one():
@@ -80,3 +80,22 @@ def test_lag_errors_and_pool_give_the_rms_of_the_requested_samples():
     sq, n = lag_errors(sig, runs, [0.0, 10 * DT])
     assert np.allclose(n, [1, 1])
     assert np.allclose(pool([(sq, n), (sq, n)]), 1.0)  # 1 mHz in both lags
+
+
+def test_hilbert_alone_has_a_large_error_at_the_window_end_even_without_noise_and_it_falls_with_the_lag():
+    """No noise, no EMD: the end effect of the transform and of the one-sided difference is the whole error."""
+    sigs = [simulate(ratio=1.0, harmonic=0.0, seed=0)]
+    err = phase_only_errors(sigs, 1125.0, [0.0, 125.0, 500.0])
+    assert err[0] > 2.0 and err[1] < 0.6 and err[2] < 0.4  # mHz
+
+
+def test_fir_phase_is_exact_away_from_the_ends_and_has_no_end_effect_beyond_its_latency():
+    n, taps = 1200, 94
+    t = np.arange(n) * DT
+    x = np.cos(2 * np.pi * 0.008 * t)
+    phase = fir_phase(x, taps)
+    inner = slice(2 * taps, n - 2 * taps)
+    assert np.allclose(np.diff(phase)[inner], 2 * np.pi * 0.008 * DT, rtol=0.05)
+    sigs = [simulate(ratio=1.0, harmonic=0.0, seed=0)]
+    err = phase_only_errors(sigs, 1125.0, [(94 + 24) * DT, 500.0], taps=94)
+    assert np.all(err < 0.3)  # mHz, from the latency (94 samples) plus half the difference on

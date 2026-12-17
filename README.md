@@ -41,7 +41,7 @@ python -m pytest
 Optional speed-up: `pip install ".[fast]"` (from a checkout, as above; the name `hht` on PyPI is a different project) installs numba, and setting `HHT_NUMBA=1` compiles the spline's tridiagonal solve and its evaluation: 2.2 to 3.8 times faster end to end on the runs in [docs/bench_parallel.py](docs/bench_parallel.py), and that script compares the IMFs with `array_equal` (see [docs/api.md](docs/api.md#natural_cubic_spline)).
 
 The tutorial demo scripts (`docs/demo_*.py`) have a slower smoke test that checks
-they still run end to end (about 20 minutes; figures are not rewritten):
+they still run end to end (about 25 minutes; figures are not rewritten):
 
 ```powershell
 python -m pytest -m slow
