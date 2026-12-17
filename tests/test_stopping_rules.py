@@ -150,9 +150,16 @@ def test_a_monotonic_signal_has_no_imfs_and_keeps_its_shape():
 
 @pytest.mark.parametrize("run", ["eemd", "ceemdan"])
 def test_without_noise_an_ensemble_method_reduces_to_emd(run):
-    t, x = _two_tones()
-    kw = dict(sd_threshold=0.3, max_sifts=3)
+    # Uneven sampling and a forced 1-sift cap make t, sd_threshold and max_sifts
+    # all visible in the result, so a dropped argument changes it.
+    n = 300
+    t = np.cumsum(1.0 + 0.5 * np.sin(np.arange(n) / 7.0)) / 40.0
+    x = np.sin(2 * np.pi * 5 * t) + 1.5 * np.sin(2 * np.pi * 0.6 * t)
+    kw = dict(sd_threshold=0.0, max_sifts=1)
     plain = emd(x, t=t, **kw)
+    assert plain.n_sifts[0] == 1
+    assert not np.allclose(plain.imfs[0], emd(x, t=t).imfs[0])  # the cap matters
+    assert not np.allclose(plain.imfs[0], emd(x, **kw).imfs[0])  # so does t
     fn = eemd if run == "eemd" else ceemdan
     ens = fn(x, t=t, n_ensemble=2, noise_std=0.0, seed=1, max_imfs=plain.imfs.shape[0], **kw)
     np.testing.assert_allclose(ens.imfs, plain.imfs, atol=1e-10)
