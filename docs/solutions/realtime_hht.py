@@ -94,7 +94,9 @@ for k, imf in enumerate(imfs):
 
 print("== Section 7: time of one EMD of a window of 1125 s against the bin width")
 for dt in (4 / 3, 0.1, 0.01, 0.001):
-    t, rate, _, _ = simulate(duration=1125.0, dt=dt, ratio=1.0)
+    n = int(round(1125.0 / dt))  # the window of the tracker: 844 samples at 1.333 s
+    t, rate, _, _ = simulate(duration=1125.0 + 2 * dt, dt=dt, ratio=1.0)
+    t, rate = t[:n], rate[:n]
     t0 = time.perf_counter()
     emd(rate, t=t)
     print(f"  bin {dt:.4g} s: {len(t)} samples, {time.perf_counter() - t0:.4f} s")

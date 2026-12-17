@@ -66,15 +66,16 @@ it), the second follows the drift.
 
 ![The last window, and the Hilbert spectrum three ways](figures/realtime_spectrum.png)
 
-The top row is one window, the last of the record. Its instantaneous amplitude (left) is 13.8 counts/s
-in the middle and rises to 58.0 counts/s at the newest sample and 59.8 counts/s at the oldest: the
+The top row is one window, the last of the record. Its instantaneous amplitude (left) has a median of
+13.8 counts/s and rises to 58.0 counts/s at the newest sample and 59.8 counts/s at the oldest: the
 envelope of the Hilbert transform is distorted at both ends of a window, not only the phase. The
 instantaneous frequency (right) is a continuous curve over the window. In this window the error at the
 newest sample is +0.72 mHz, a good case: over all 146 windows of the record the rms error at the newest
 sample is 5.90 mHz.
 
 The bottom row is the Hilbert spectrum, the amplitude of every (time, frequency) point added into
-time-frequency cells, built three ways from the same data. Left, the whole record decomposed once (the
+its time-frequency cell, each time column then divided by its number of points so that every column weighs
+the same, built three ways from the same data. Left, the whole record decomposed once (the
 offline spectrum, the one a published paper shows). Middle, what a real-time user holds: from every window
 only the newest 75 s are kept, and they scatter over 0 to 16 mHz. Right, the same windows read one cycle
 (125 s) later: the ridge along the drift is back. The spectrum of a real-time run is therefore the
@@ -82,7 +83,7 @@ middle panel at the moment of observation and the right panel one cycle later.
 
 ## 3. The tracker
 
-For every window (1125 s, 843 samples, one every 450 s in the tables):
+For every window (1125 s, 844 samples, one every 450 s in the tables):
 
 1. decompose it by EMD, EEMD or CEEMDAN (the ensembles use 30 members and noise of 0.2 of the standard
    deviation);
@@ -225,7 +226,7 @@ The cost of one EMD of a 1125 s window against the bin width:
 
 | bin | samples | EMD |
 |---|---|---|
-| 1.333 s | 843 | 0.006 s |
+| 1.333 s | 844 | 0.006 s |
 | 0.1 s | 11 250 | 0.06 s |
 | 0.01 s | 112 500 | 0.92 s |
 | 0.001 s | 1 125 000 | 14.1 s |
@@ -240,7 +241,7 @@ decomposition 1000 times, which is another matter (Section 8). At 1 kHz without 
 interval between two bins of the paper, and the window holds a million samples. The QPO sits at 8 mHz, so
 nothing in it needs the 1 kHz information: binning loses none of it.
 
-## 8. The pipeline of the papers: CEEMD repeated 1000 times
+## 8. The CEEMD repeated 1000 times of the papers, rebuilt here
 
 Hsieh & Chou (2020, Section 3) and Su et al. (2015, Section 3.3) do not decompose a window once. The CEEMD
 (complementary EEMD) with a post-processing EMD is repeated 10³ times with different white noise, which
@@ -249,18 +250,20 @@ and frequency, and their mean and standard deviation over the versions, sample b
 limits. A stretch of the record has a significant oscillation where the mean amplitude is above the time
 average of its 3σ lower limit (mean minus three standard deviations).
 
-[`repeat_ceemd`](_realtime.py) does this for a window, with [`postprocess`](_realtime.py) for the
+[`repeat_ceemd`](_realtime.py) rebuilds this for a window from the descriptions in the papers, with [`postprocess`](_realtime.py) for the
 post-processing EMD (from the fastest component to the slowest, the first IMF of the component plus what the
 faster ones left over is kept, and the rest is carried on; what remains after the last component is one more
 row, so nothing is lost). Every repeat chooses its IMF by continuity with the same previous median, and the
 noise of repeat $`r`$ is the $`r`$-th child of one `SeedSequence`, so a run is reproducible and no two
 repeats share a draw. [`realtime_ceemd.py`](solutions/realtime_ceemd.py) prints the numbers below.
 
-Three things are choices of this tutorial, not of the papers: the CEEMD uses 10 noise draws (20 EMDs) of 0.2
+Four things are choices of this tutorial, not of the papers: the CEEMD uses 10 noise draws (20 EMDs) of 0.2
 of the standard deviation, since the number of draws and the noise amplitude were not found in the two
 papers; the Hilbert transform is the FFT analytic signal, not the normalised Hilbert transform of the
-papers; and it is the plain CEEMD of this package, not the fast algorithm the papers cite. The 4 records of
-Section 2 are used, with 100 repeats per window in the tables.
+papers; it is the plain CEEMD of this package, not the fast algorithm the papers cite; and the time average
+of the 3σ lower limit is taken over one window of 1125 s, where the papers take it over the record. The 4
+records of Section 2 are used, with 100 repeats per window in the tables. What follows is therefore a
+reconstruction, and says nothing about how the pipeline of the papers behaves on the real light curves.
 
 ### Cost
 
@@ -308,10 +311,25 @@ rms error (mHz) of the mean frequency at the lags behind the newest sample, wind
   repeats. It does not remove the delay: the error is still 3.24 mHz at the newest sample, 3.2 times the
   1.01 mHz of the constant guess.
 * A single run of CEEMDAN is better from one cycle on (0.85 against 1.16 mHz at 125 s, 0.61 against 1.47 mHz
-  at 500 s) and worse at the newest sample (4.71 against 3.24 mHz). The pipeline of the papers is not
-  more accurate than the CEEMDAN of the tables once a cycle has passed.
+  at 500 s) and worse at the newest sample (4.71 against 3.24 mHz). With the harmonic, the repeated CEEMD
+  is not more accurate than the CEEMDAN of the tables once a cycle has passed; the next table shows what
+  happens without it.
 * The post-processing EMD lowers the error at 125 and 250 s (1.14 against 1.50, 0.64 against 1.04 mHz) and
   raises it at 500 s (1.47 against 1.01 mHz). The 500 s value is not explained here.
+
+The records above have the harmonic of Section 2. The same comparison without it (harmonic 0, the other
+parameters unchanged), 30 repeats, rms error in mHz:
+
+| | harmonic | lag 0 s | 31 s | 62 s | 125 s | 250 s | 500 s | each record at 125 s |
+|---|---|---|---|---|---|---|---|---|
+| CEEMD + post-processing, 30 repeats | 0.6 | 3.31 | 2.67 | 2.15 | 1.14 | 0.64 | 1.47 | 1.43, 0.83, 0.62, 1.43 |
+| CEEMDAN, one run | 0.6 | 4.71 | 3.52 | 2.45 | 0.85 | 0.60 | 0.61 | 1.11, 0.68, 0.53, 0.98 |
+| CEEMD + post-processing, 30 repeats | 0 | 3.84 | 3.42 | 3.55 | 2.41 | 3.05 | 2.16 | 1.60, 1.84, 2.91, 2.95 |
+| CEEMDAN, one run | 0 | 5.01 | 3.65 | 2.83 | 2.66 | 2.97 | 1.98 | 2.82, 3.20, 2.37, 2.14 |
+
+With the harmonic CEEMDAN is better at 125 s in all four records. Without it neither is better beyond the
+scatter (each wins in two records), and both are at 2 to 3 mHz after a cycle: repeating the CEEMD does not
+remove the dependence on the signal that Section 9 lists.
 
 ### What the spread says
 
@@ -327,18 +345,19 @@ Whatever the repeats share, the end effect and the mode that was followed, it do
 | 250 s | 0.61 | 0.19 | 72% | 92% | 0.58 / 0.93 |
 | 500 s | 1.47 | 0.17 | 70% | 92% | 0.90 / 4.20 |
 
-* The error is 2.8 to 8.6 times the median spread, and the error lies within the 3σ band in 44% to 74% of the
+* The error is 2.8 to 8.4 times the median spread, and the error lies within the 3σ band in 44% to 74% of the
   windows, not in 99.7%. The band is a statement about the noise draw, not about the distance to the true
   frequency.
 * The significance rule of the papers answers another question: is there an oscillation here. From a lag of
   125 s on, the samples it does not flag are the worse ones (1.79 against 1.04, 0.93 against 0.58, 4.20
   against 0.90 mHz). At the newest 62 s it hardly separates (3.84 against 3.21 mHz at lag 0), and it flags
-  81% to 96% of the samples there: the amplitude of the QPO IMF rises at the ends of a window (Section 2), so
-  the rule does not catch the end effect.
+  81% to 96% of the samples there. The amplitude of the QPO IMF rises at the end of a window (Section 2): the
+  mean amplitude at the newest sample is 1.86 times its median in the window (quartiles 1.24 to 2.49, above
+  1.5 in 64% of the 100 windows), so the rule does not catch the end effect.
 
 In short, 10³ repeats buy confidence limits for the amplitude and frequency of the IMF that was found; for
-the accuracy of the mean, 30 to 100 repeats are as good, and neither beats a single CEEMDAN run after one
-cycle.
+the accuracy of the mean, 30 to 100 repeats are as good, and with the harmonic neither beats a single
+CEEMDAN run after one cycle (without it neither is better).
 
 ## 9. What to take from this
 
@@ -348,8 +367,8 @@ cycle.
   the phase estimate, which a causal FIR transformer trades for a latency of its own.
 * The ensemble methods (CEEMDAN best) are needed once the noise of a bin is comparable to the QPO. The time
   they need, a third of a second, fits in the 1.33 s of a bin. Repeating the CEEMD 1000 times, as the papers
-  do for confidence limits, does not: 136 s on one core, and its mean is not more accurate than one CEEMDAN
-  after a cycle (Section 8).
+  do for confidence limits, does not: 136 s on one core, and in this reconstruction its mean is not more
+  accurate than one CEEMDAN after a cycle (Section 8).
 * The IMF that holds the QPO has to be chosen by continuity with the previous window. The most energetic IMF
   of the band does not give a stable answer.
 * Bin the events first. The window length (about ten cycles) matters less than the lag.
@@ -374,7 +393,7 @@ its last IMFs), and four records per entry.
 3. Why does a longer window not shorten the delay?
 4. Section 6 compares two selection rules. Give a situation in which the continuity rule is worse than the
    energy rule.
-5. A window holds 843 samples at 1.333 s. How many samples would it hold at 1 kHz, and how long would one
+5. A window holds 844 samples at 1.333 s. How many samples would it hold at 1 kHz, and how long would one
    EMD take compared with the interval between two bins of the paper?
 6. Change the tracker to read the frequency at lag 125 s instead of lag 0 and say what the user of the
    result gives up.
