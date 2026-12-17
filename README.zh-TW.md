@@ -18,7 +18,7 @@
 | Analytic signal、Hilbert transform | 完成，有測試 |
 | Instantaneous frequency（phase gradient） | 完成，有測試 |
 | Hilbert spectrum、marginal spectrum | 完成，有測試 |
-| EEMD / CEEMDAN | 尚未 |
+| EEMD、CEEMD、CEEMDAN | 完成，有測試 |
 | 與 MATLAB `emd` 比對 | 尚未 |
 | 編譯式／real-time（sliding window）核心 | 尚未 |
 
@@ -63,6 +63,8 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 | `instantaneous_frequency(x, fs=1.0)` | 頻率、振幅與相位（`InstantaneousFrequency`） |
 | `hilbert_spectrum(imfs, fs, n_freq=128, ...)` | 時頻網格上的能量（或振幅）密度（`HilbertSpectrum`） |
 | `marginal_spectrum(hs)` | Hilbert spectrum 對時間的積分 |
+| `eemd(x, t, n_ensemble=100, noise_std=0.2, complementary=False, seed=None)` | ensemble EMD；`complementary=True` 即 CEEMD（`EnsembleResult`） |
+| `ceemdan(x, t, n_ensemble=100, noise_std=0.2, seed=None)` | improved complete ensemble EMD with adaptive noise |
 
 ## 教材
 
@@ -76,8 +78,9 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 | Instantaneous frequency | [instantaneous_frequency.md](docs/instantaneous_frequency.md) | [繁中](docs/instantaneous_frequency.zh-TW.md) | `demo_hilbert_if.py` |
 | Bedrosian 定理（analytic signal 何時精確） | [bedrosian.md](docs/bedrosian.md) | [繁中](docs/bedrosian.zh-TW.md) | `demo_bedrosian.py` |
 | Hilbert spectrum 與 marginal spectrum | [hilbert_spectrum.md](docs/hilbert_spectrum.md) | [繁中](docs/hilbert_spectrum.zh-TW.md) | `demo_hilbert_spectrum.py` |
+| EEMD、CEEMD 與 CEEMDAN | [ensemble_emd.md](docs/ensemble_emd.md) | [繁中](docs/ensemble_emd.zh-TW.md) | `demo_ensemble.py` |
 
-建議閱讀順序：*為什麼 EMD* → *IMF* → *Hilbert transform* → *Bedrosian* → *instantaneous frequency* → *Hilbert spectrum*。
+建議閱讀順序：*為什麼 EMD* → *IMF* → *Hilbert transform* → *Bedrosian* → *instantaneous frequency* → *Hilbert spectrum* → *EEMD / CEEMDAN*。
 
 重新產生全部內容（圖會存到 `docs/figures/`）：
 
