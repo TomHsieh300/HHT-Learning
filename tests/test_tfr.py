@@ -1,0 +1,77 @@
+"""Pins for the teaching helpers of docs/_tfr.py, from which three tutorials take their numbers."""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "docs"))
+
+from _tfr import cwt, ridge, stft  # noqa: E402
+
+FS = 100.0
+T = np.arange(0, 30, 1 / FS)
+COSINE_GAIN = np.sqrt(2) * np.pi**0.25 / 2  # |W| of a unit cosine at its own frequency
+
+
+def direct_coefficient(x, t, tau, f, w0=6.0):
+    """W(s, tau) = int x(t) conj(psi((t - tau)/s)) / s dt, summed over the samples."""
+    s = w0 / (2 * np.pi * f)
+    u = (t - tau) / s
+    psi = np.pi**-0.25 * np.exp(1j * w0 * u) * np.exp(-0.5 * u**2)
+    return abs(np.sum(x * np.conj(psi)) / s / FS)
+
+
+def test_cwt_of_a_cosine_at_its_own_frequency_is_the_closed_form():
+    x = np.cos(2 * np.pi * T)
+    w = cwt(x, FS, [1.0], edge=1000)
+    assert w[0, 1500] == pytest.approx(COSINE_GAIN, abs=1e-4)
+
+
+@pytest.mark.parametrize("f", [1.0, 2.0])
+def test_cwt_equals_the_integral_that_defines_it(f):
+    x = np.cos(2 * np.pi * T)
+    w = cwt(x, FS, [f], edge=1000)
+    assert w[0, 1500] == pytest.approx(direct_coefficient(x, T, T[1500], f), abs=1e-5)
+
+
+def test_cwt_ignores_a_tone_far_from_the_wavelet_frequency():
+    x = np.cos(2 * np.pi * T)
+    assert cwt(x, FS, [0.5], edge=1000)[0, 1500] < 1e-6
+
+
+def test_cwt_is_linear_in_the_signal():
+    x = np.cos(2 * np.pi * T)
+    freqs = [0.8, 1.0, 1.3]
+    assert np.allclose(cwt(3 * x, FS, freqs), 3 * cwt(x, FS, freqs))
+
+
+def test_cwt_ridge_of_an_off_grid_tone_sits_at_its_frequency():
+    f0 = 1.73
+    freqs = np.arange(0.5, 4.0, 0.1)
+    r = ridge(freqs, cwt(np.cos(2 * np.pi * f0 * T), FS, freqs))
+    assert np.max(np.abs(r[1000:-1000] - f0)) < 0.005
+
+
+def test_cwt_zero_padding_makes_the_start_of_the_record_weaker():
+    w = cwt(np.cos(2 * np.pi * T), FS, [1.0], edge=1000)[0]
+    assert w[0] < 0.6 * w[1500]
+
+
+def test_ridge_recovers_the_vertex_of_a_sampled_parabola_exactly():
+    freq = np.arange(0.0, 5.0, 0.5)
+    power = (-((freq - 2.37) ** 2) + 10)[:, None]
+    assert ridge(freq, power)[0] == pytest.approx(2.37, abs=1e-9)
+
+
+def test_stft_peak_is_at_the_tone_with_the_hann_window_gain():
+    f0, win = 3.0, 4.0
+    x = np.cos(2 * np.pi * f0 * T)
+    freq, time, s = stft(x, FS, win)
+    col = s.shape[1] // 2
+    assert freq[np.argmax(s[:, col])] == pytest.approx(f0, abs=0.01)
+    assert s[:, col].max() == pytest.approx(np.sum(np.hanning(int(win * FS))) / 2, rel=1e-3)
+    assert time[0] == pytest.approx(win / 2)
