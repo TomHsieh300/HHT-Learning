@@ -13,7 +13,24 @@ import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "docs"))
 
-from _realtime import DT, fir_phase, follow, lag_errors, phase_only_errors, phase_rate, pool, select_imf, simulate, track  # noqa: E402
+from _realtime import (  # noqa: E402
+    DT,
+    Repeats,
+    decompose,
+    fir_phase,
+    follow,
+    lag_errors,
+    phase_only_errors,
+    phase_rate,
+    pool,
+    postprocess,
+    repeat_ceemd,
+    repeat_stats,
+    repeat_updates,
+    select_imf,
+    simulate,
+    track,
+)
 
 
 def test_simulated_noise_ratio_is_the_requested_one():
@@ -109,3 +126,85 @@ def test_fir_phase_is_exact_away_from_the_ends_and_has_no_end_effect_beyond_its_
     sigs = [simulate(ratio=1.0, harmonic=0.0, seed=0)]
     err = phase_only_errors(sigs, 1125.0, [(94 + 24) * DT, 500.0], taps=94)
     assert np.all(err < 0.3)  # mHz, from the latency (94 samples) plus half the difference on
+
+
+def _window(n=400, seed=1):
+    t, rate, f, clean = simulate(ratio=1.0, seed=seed)
+    return t[:n], rate[:n], f[:n]
+
+
+def test_decompose_ceemd_differs_from_eemd_and_reconstructs_the_window():
+    t, x, _ = _window()
+    ceemd = decompose(x, t, "CEEMD", n_ensemble=4, seed=0)
+    eemd_ = decompose(x, t, "EEMD", n_ensemble=4, seed=0)
+    assert ceemd.shape[1] == len(x) and not np.allclose(ceemd[0], eemd_[0])
+    assert np.allclose(decompose(x, t, "CEEMD", n_ensemble=4, seed=0), ceemd)  # same seed, same result
+
+
+def test_postprocess_leaves_true_imfs_alone_and_keeps_the_shape():
+    t = np.arange(600) * DT
+    fast, slow = np.cos(2 * np.pi * 0.02 * t), np.cos(2 * np.pi * 0.004 * t)
+    imfs = np.array([fast, slow])
+    out = postprocess(imfs, t)
+    assert out.shape == (3, 600)  # the leftover after the last component is one more row
+    assert np.allclose(out.sum(0), imfs.sum(0))  # nothing is lost
+    inner = slice(60, -60)  # the ends of an EMD are the least certain
+    assert np.max(np.abs(out[0][inner] - fast[inner])) < 0.15
+    assert np.max(np.abs(out[1][inner] - slow[inner])) < 0.3
+    assert np.max(np.abs(out[2][inner])) < 0.3
+
+
+def test_postprocess_gives_a_leak_of_the_fast_mode_its_own_row():
+    t = np.arange(600) * DT
+    fast, slow = np.cos(2 * np.pi * 0.02 * t), np.cos(2 * np.pi * 0.004 * t)
+    leaky = np.array([0.7 * fast, slow + 0.3 * fast])  # an average that is not made of IMFs
+    out = postprocess(leaky, t)
+    inner = slice(60, -60)
+    assert np.allclose(out.sum(0), leaky.sum(0))
+    assert np.max(np.abs(out[1][inner] - 0.3 * fast[inner])) < 0.15  # the leak is a component of its own
+    assert np.max(np.abs(out[2][inner] - slow[inner])) < 0.3  # the slow mode is left alone, one row down
+
+
+def test_repeat_ceemd_is_reproducible_and_the_repeats_differ():
+    t, x, _ = _window()
+    a = repeat_ceemd(x, t, repeats=4, n_ensemble=3, previous=0.008, seed=7)
+    b = repeat_ceemd(x, t, repeats=4, n_ensemble=3, previous=0.008, seed=7)
+    c = repeat_ceemd(x, t, repeats=4, n_ensemble=3, previous=0.008, seed=8)
+    assert np.array_equal(a.freq, b.freq)
+    assert not np.array_equal(a.freq, c.freq)
+    assert len(a.freq) + a.failed == 4
+    assert len(a.freq) > 1 and a.freq.std(0).min() > 0  # no two repeats share a noise draw
+    assert a.freq.shape == a.amp.shape and len(a.indices) == len(a.medians) == len(a.freq)
+
+
+def test_mean_std_head_and_significance_of_a_known_set_of_repeats():
+    amp = np.array([[10.0, 10.0, 1.0, 1.0], [12.0, 12.0, 3.0, 3.0]])
+    r = Repeats(np.array([[1.0, 2, 3, 4], [3.0, 2, 3, 6]]), amp, np.array([0.0, 0.0]), np.array([0, 0]), 0)
+    m, sd = r.mean_std("freq")
+    assert np.allclose(m, [2, 2, 3, 5]) and np.allclose(sd, np.std([[1, 2, 3, 4], [3, 2, 3, 6]], axis=0, ddof=1))
+    assert r.head(1).freq.shape == (1, 4)
+    assert np.array_equal(r.mean_std("freq")[1] * 0, np.zeros(4))
+    # mean amplitude 11, 11, 2, 2; sigma sqrt(2); the time average of mean - 3 sigma is 6.5 - 3 sqrt(2) = 2.26
+    assert r.significant().tolist() == [True, True, False, False]
+    assert r.head(1).mean_std("freq")[1].tolist() == [0, 0, 0, 0]  # one repeat: no spread to speak of
+
+
+def test_repeat_updates_and_stats_return_one_entry_per_window_and_lag():
+    sig = simulate(duration=1800.0, ratio=1.0, seed=2)
+    runs = repeat_updates(sig, window_s=600.0, repeats=3, stride_s=600.0, n_ensemble=3)
+    assert len(runs) == 3 and all(len(r) == 3 for r in runs)
+    stats = repeat_stats(sig, runs, [0.0, 125.0])
+    for err, sd, flag in stats.values():
+        assert len(err) == len(sd) == len(flag) == sum(r is not None for _, r, _ in runs)
+    assert len(repeat_stats(sig, runs, [0.0], n=2)[0.0][0]) == len(stats[0.0][0])
+
+
+def test_run_parallel_returns_results_in_job_order_like_a_serial_run():
+    from _realtime import run_parallel
+
+    t, x, _ = _window(300)
+    jobs = [(repeat_ceemd, (x, t, 2, 3), {"previous": 0.008, "seed": s}) for s in (1, 2)]
+    serial = [fn(*a, **k) for fn, a, k in jobs]
+    parallel = run_parallel(jobs, processes=2)
+    for s, p in zip(serial, parallel):
+        assert np.array_equal(s.freq, p.freq)

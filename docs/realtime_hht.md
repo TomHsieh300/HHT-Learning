@@ -234,33 +234,138 @@ The cost of one EMD of a 1125 s window against the bin width:
 number of samples multiplies the cost by about 15.
 
 At the 1.33 s of the paper the whole update takes 7 ms for EMD, 176 ms for EEMD and 335 ms for CEEMDAN (30
-members, one process), against a new bin every 1.33 s. **The time is not the constraint**, even for CEEMDAN,
-and neither is a compiled core. At 1 kHz without binning one EMD alone takes about ten times the
+members, one process), against a new bin every 1.33 s. **For one decomposition the time is not the
+constraint**, even for CEEMDAN, and neither is a compiled core. The pipeline of the papers repeats the
+decomposition 1000 times, which is another matter (Section 8). At 1 kHz without binning one EMD alone takes about ten times the
 interval between two bins of the paper, and the window holds a million samples. The QPO sits at 8 mHz, so
 nothing in it needs the 1 kHz information: binning loses none of it.
 
-## 8. What to take from this
+## 8. The pipeline of the papers: CEEMD repeated 1000 times
+
+Hsieh & Chou (2020, Section 3) and Su et al. (2015, Section 3.3) do not decompose a window once. The CEEMD
+(complementary EEMD) with a post-processing EMD is repeated 10³ times with different white noise, which
+gives 10³ versions of the QPO IMF. The Hilbert transform of every version gives an instantaneous amplitude
+and frequency, and their mean and standard deviation over the versions, sample by sample, are the confidence
+limits. A stretch of the record has a significant oscillation where the mean amplitude is above the time
+average of its 3σ lower limit (mean minus three standard deviations).
+
+[`repeat_ceemd`](_realtime.py) does this for a window, with [`postprocess`](_realtime.py) for the
+post-processing EMD (from the fastest component to the slowest, the first IMF of the component plus what the
+faster ones left over is kept, and the rest is carried on; what remains after the last component is one more
+row, so nothing is lost). Every repeat chooses its IMF by continuity with the same previous median, and the
+noise of repeat $`r`$ is the $`r`$-th child of one `SeedSequence`, so a run is reproducible and no two
+repeats share a draw. [`realtime_ceemd.py`](solutions/realtime_ceemd.py) prints the numbers below.
+
+Three things are choices of this tutorial, not of the papers: the CEEMD uses 10 noise draws (20 EMDs) of 0.2
+of the standard deviation, since the number of draws and the noise amplitude were not found in the two
+papers; the Hilbert transform is the FFT analytic signal, not the normalised Hilbert transform of the
+papers; and it is the plain CEEMD of this package, not the fast algorithm the papers cite. The 4 records of
+Section 2 are used, with 100 repeats per window in the tables.
+
+### Cost
+
+One repeat of a window of 1125 s takes 0.136 s, so 1000 repeats take 136 s in one process: 102 bins of
+1.33 s, about one QPO cycle. The repeats are independent of each other, so they distribute over processes:
+two windows of 1000 repeats in two processes took 129 s. One core keeps up with the stream only at 9 repeats
+per bin (1.33 s / 0.136 s); 1000 repeats at every bin would take about 100 cores.
+
+### How many repeats the mean needs
+
+Two windows (ending at samples 4500 and 8800 of the first record) were decomposed 1000 times. The table
+compares the mean of the first $`n`$ repeats with the mean of all 1000:
+
+| repeats $`n`$ | window 1: change of the mean (mHz) | window 2: change of the mean (mHz) | window 1: σ at the newest sample (mHz) | window 2: σ at the newest sample (mHz) |
+|---|---|---|---|---|
+| 1 | 0.169 | 0.334 | 0 | 0 |
+| 10 | 0.083 | 0.244 | 0.23 | 0.42 |
+| 30 | 0.019 | 0.048 | 0.19 | 0.59 |
+| 100 | 0.011 | 0.053 | 0.22 | 0.61 |
+| 300 | 0.006 | 0.017 | 0.24 | 0.61 |
+| 1000 | 0 | 0 | 0.23 | 0.62 |
+
+(rms over the window of the difference of the means; a single repeat has no spread.) The mean has settled to
+about 0.05 mHz by 30 to 100 repeats, and so has the spread. The error of the mean at the newest sample is
++0.96 mHz with one repeat and +1.07 mHz with 1000 in window 1, and -1.64 and -1.62 mHz in window 2: the
+extra 900 repeats change it by 0.05 mHz. All 1000 repeats of each window found the QPO in the same IMF (the
+fifth, index 4), and none found no IMF in the band. The same holds over the 10 000 repeats of the four
+records.
+
+### What the repeats do to the error
+
+rms error (mHz) of the mean frequency at the lags behind the newest sample, window 1125 s, four records,
+100 windows each of 100 repeats at most:
+
+| | 0 s | 31 s | 62 s | 125 s | 250 s | 500 s |
+|---|---|---|---|---|---|---|
+| CEEMD + post-processing, 1 repeat | 4.26 | 2.99 | 2.26 | 1.25 | 0.90 | 1.57 |
+| 10 repeats | 3.40 | 2.69 | 2.14 | 1.10 | 0.67 | 1.56 |
+| 30 repeats | 3.31 | 2.67 | 2.15 | 1.14 | 0.64 | 1.47 |
+| 100 repeats | 3.24 | 2.65 | 2.19 | 1.16 | 0.61 | 1.47 |
+| CEEMD without post-processing, 30 repeats | 3.41 | 2.68 | 2.23 | 1.50 | 1.04 | 1.01 |
+| CEEMDAN, one run (Section 4) | 4.71 | 3.52 | 2.45 | 0.85 | 0.60 | 0.61 |
+
+* Repeating helps in the first minute (4.26 to 3.24 mHz at lag 0) and most of it is there at 10 to 30
+  repeats. It does not remove the delay: the error is still 3.24 mHz at the newest sample, 3.2 times the
+  1.01 mHz of the constant guess.
+* A single run of CEEMDAN is better from one cycle on (0.85 against 1.16 mHz at 125 s, 0.61 against 1.47 mHz
+  at 500 s) and worse at the newest sample (4.71 against 3.24 mHz). The pipeline of the papers is not
+  more accurate than the CEEMDAN of the tables once a cycle has passed.
+* The post-processing EMD lowers the error at 125 and 250 s (1.14 against 1.50, 0.64 against 1.04 mHz) and
+  raises it at 500 s (1.47 against 1.01 mHz). The 500 s value is not explained here.
+
+### What the spread says
+
+The standard deviation over the repeats measures only how much the result depends on the draw of the noise.
+Whatever the repeats share, the end effect and the mode that was followed, it does not see.
+
+| lag | rms error (mHz) | median σ (mHz) | with the error within 3σ | samples flagged significant | rms error where flagged / not flagged (mHz) |
+|---|---|---|---|---|---|
+| 0 s | 3.24 | 1.17 | 72% | 96% | 3.21 / 3.84 |
+| 31 s | 2.65 | 0.73 | 65% | 81% | 2.51 / 3.18 |
+| 62 s | 2.19 | 0.41 | 44% | 88% | 2.15 / 2.41 |
+| 125 s | 1.16 | 0.30 | 74% | 87% | 1.04 / 1.79 |
+| 250 s | 0.61 | 0.19 | 72% | 92% | 0.58 / 0.93 |
+| 500 s | 1.47 | 0.17 | 70% | 92% | 0.90 / 4.20 |
+
+* The error is 2.8 to 8.6 times the median spread, and the error lies within the 3σ band in 44% to 74% of the
+  windows, not in 99.7%. The band is a statement about the noise draw, not about the distance to the true
+  frequency.
+* The significance rule of the papers answers another question: is there an oscillation here. From a lag of
+  125 s on, the samples it does not flag are the worse ones (1.79 against 1.04, 0.93 against 0.58, 4.20
+  against 0.90 mHz). At the newest 62 s it hardly separates (3.84 against 3.21 mHz at lag 0), and it flags
+  81% to 96% of the samples there: the amplitude of the QPO IMF rises at the ends of a window (Section 2), so
+  the rule does not catch the end effect.
+
+In short, 10³ repeats buy confidence limits for the amplitude and frequency of the IMF that was found; for
+the accuracy of the mean, 30 to 100 repeats are as good, and neither beats a single CEEMDAN run after one
+cycle.
+
+## 9. What to take from this
 
 * A sliding-window HHT, as built here, delivers its frequency **about one QPO cycle late**. Within a cycle of
   the newest sample the error is larger than that of a constant guess. After that it is of the order of the
   error of the whole-record decomposition. Most of the first part is the end treatment of
   the phase estimate, which a causal FIR transformer trades for a latency of its own.
 * The ensemble methods (CEEMDAN best) are needed once the noise of a bin is comparable to the QPO. The time
-  they need, a third of a second, fits in the 1.33 s of a bin.
+  they need, a third of a second, fits in the 1.33 s of a bin. Repeating the CEEMD 1000 times, as the papers
+  do for confidence limits, does not: 136 s on one core, and its mean is not more accurate than one CEEMDAN
+  after a cycle (Section 8).
 * The IMF that holds the QPO has to be chosen by continuity with the previous window. The most energetic IMF
   of the band does not give a stable answer.
 * Bin the events first. The window length (about ten cycles) matters less than the lag.
 * The result depends on the signal: with a harmonic the plateau is near 0.6 to 0.9 mHz, without it 2 to
   3 mHz in these records, and the tracker can lock onto the wrong half of a split mode.
 
-Limits of these numbers: the tracker is not the pipeline of the paper (which repeats CEEMD 10³ times for
-confidence limits, applies a post-processing EMD and a normalised Hilbert transform); which of the three
+Limits of these numbers: the tracker is not the pipeline of the paper. Section 8 adds the CEEMD repeated
+1000 times and the post-processing EMD, but not the normalised Hilbert transform, nor the fast CEEMD
+algorithm, nor the decomposition of the whole record that the papers do instead of a trailing window; the
+number of noise draws per CEEMD and their amplitude are choices made here. Which of the three
 $`\sigma/a`$ rows matches the real light curves is not established here, since the count rate was not taken
 from the paper; one noise model (Poisson on a sinusoid and its harmonic), a linear drift, no gaps, no red
 noise or low-frequency trend in the light curve (the real record has them, and an EMD absorbs a trend into
 its last IMFs), and four records per entry.
 
-## 9. Exercises
+## 10. Exercises
 
 1. Guessing the mean frequency of the record gives an rms error of 1.01 mHz. Compare it with each method at
    lag 0 and at lag 125 s, and say at which lag each method starts to beat it.
@@ -276,8 +381,14 @@ its last IMFs), and four records per entry.
 7. The Hilbert transform alone is 4.37 mHz wrong at the newest sample of a noise-free drifting cosine. Does
    that number show noise, the EMD or the end treatment of the phase estimate, and what does a causal FIR
    transformer change?
+8. A bin arrives every 1.333 s and one repeat of the CEEMD takes 0.136 s. How many repeats can one core
+   afford per bin? How many cores does 1000 repeats at every bin need? How many repeats can one core afford
+   if an update is wanted once per QPO cycle (125 s)?
+9. Over the repeats the frequency has a standard deviation of 0.30 mHz at lag 125 s, yet the rms error there
+   is 1.16 mHz. Give two reasons why the 3σ band does not contain the true frequency in 99.7% of the
+   windows.
 
-## 10. Solutions
+## 11. Solutions
 
 **Exercise 1.** At lag 0 the errors are 4.96 (EMD), 4.98 (EEMD) and 4.71 mHz (CEEMDAN), 4.7 to 4.9 times the
 1.01 mHz of the constant guess. Only CEEMDAN gets below it, from a lag of 125 s on (0.85, 0.60 and 0.61 mHz at
@@ -311,7 +422,19 @@ and the difference over 48 samples is one-sided at the last sample. This tutoria
 EMD has no part in it, since the number is the same with and without EMD. A causal FIR transformer has no such joint, but it needs M future samples, so its
 value is complete only M samples back: 0.07 mHz at 157 s for M=94 on the noise-free rate.
 
-## 11. References
+**Exercise 8.** 1.333 s / 0.136 s = 9.8, so 9 repeats per bin on one core. 1000 repeats cost 136 s, and
+136 s / 1.333 s = 102 bins, so about 100 cores (more exactly 102, if the repeats distribute perfectly). With
+an update once per 125 s one core affords 125 s / 0.136 s = 919 repeats, close to the 1000 of the papers;
+since 30 to 100 repeats give the mean (Section 8), the confidence limits are what the rest pays for.
+
+**Exercise 9.** The spread over the repeats comes only from the draw of the noise. (1) Every repeat shares
+the same window, and so the same end effect and the same missing future: the error that is common to all
+repeats is not in the spread (at lag 0 the error is 3.24 mHz and the spread 1.17 mHz). (2) Every repeat is a
+decomposition of the same data with a mode followed by the same continuity rule, so a bias of the method
+(the post-processing, the choice of the IMF) is common to them. The mean converges to the expectation of the
+method, not to the true frequency.
+
+## 12. References
 
 * Hsieh, H.-E. & Chou, Y. (2020), *Phase-resolved analyses of mHz quasi-periodic oscillations in 4U
   1636-53 using Hilbert-Huang transform*, ApJ, [arXiv:2008.09321](https://arxiv.org/abs/2008.09321).
@@ -319,3 +442,8 @@ value is complete only M samples back: 0.07 mHz at 157 s for M=94 on the noise-f
 * Torres, M. E., Colominas, M. A., Schlotthauer, G. & Flandrin, P. (2011), *A complete ensemble empirical mode
   decomposition with adaptive noise*, ICASSP. The CEEMDAN used here.
 * Wu, Z. & Huang, N. E. (2009), *Ensemble empirical mode decomposition*, Adv. Adapt. Data Anal. 1, 1.
+* Yeh, J.-R., Shieh, J.-S. & Huang, N. E. (2010), *Complementary ensemble empirical mode decomposition: a
+  novel noise enhanced data analysis method*, Adv. Adapt. Data Anal. 2, 135. The CEEMD of Section 8.
+* Su, Y.-H., Chou, Y., Hu, C.-P. & Yang, T.-C. (2015), *Characterizing intermittency of 4-Hz quasi-periodic
+  oscillation in XTE J1550-564 using Hilbert-Huang transform*, ApJ 815, 74,
+  [arXiv:1510.09122](https://arxiv.org/abs/1510.09122). The confidence limits of Section 8.

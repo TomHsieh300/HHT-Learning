@@ -193,28 +193,118 @@ IMF*，它會在不同 window 之間切換，頻率就會跳動。若追蹤*中�
 （一台 Windows 機器、單一 process；時間會隨機器而異。）樣本數每增加十倍，成本約乘上 15。
 
 在論文的 1.33 s，一次完整更新 EMD 要 7 ms，EEMD 176 ms，CEEMDAN 335 ms（30 個成員、單一 process），而每
-1.33 s 才來一個新 bin。**時間不是限制**，即使是 CEEMDAN，也不需要 compiled core。在 1 kHz 不 bin 的情況下，
+1.33 s 才來一個新 bin。**對一次分解而言時間不是限制**，即使是 CEEMDAN，也不需要 compiled core。論文的流程把分解重複 1000 次，那是另一回事（第 8 節）。在 1 kHz 不 bin 的情況下，
 單單一次 EMD 就要論文兩個 bin 間隔的約十倍，而且 window 裡有一百萬個樣本。QPO 在 8 mHz，沒有任何東西需要
 1 kHz 的資訊：bin 並不會損失它。
 
-## 8. 帶走什麼
+## 8. 論文的流程：CEEMD 重複 1000 次
+
+Hsieh & Chou（2020，第 3 節）與 Su et al.（2015，第 3.3 節）並不只分解一次 window。把 CEEMD（complementary
+EEMD）加上 post-processing EMD，用不同的 white noise 重複 10³ 次，得到 QPO IMF 的 10³ 個版本。每個版本做
+Hilbert transform 得到瞬時 amplitude 與頻率，它們在各版本之間逐點的 mean 與 standard deviation 就是信賴界。
+mean amplitude 高於其 3σ 下限（mean 減三個 standard deviation）的時間平均時，那一段 record 才算有顯著的振盪。
+
+[`repeat_ceemd`](_realtime.py) 對一個 window 做這件事，[`postprocess`](_realtime.py) 負責 post-processing EMD
+（從最快的 component 到最慢的，保留「該 component 加上較快者留下的部分」的第一個 IMF，其餘往下一個 component
+帶；最後剩下的多放成一列，所以沒有東西遺失）。每次 repeat 都用與同一個上一個 median 的連續性來選 IMF，第 $`r`$
+次 repeat 的雜訊是同一個 `SeedSequence` 的第 $`r`$ 個子序列，所以一次執行可以重現，也沒有兩次 repeat 共用同一組抽樣。
+下面的數字由 [`realtime_ceemd.py`](solutions/realtime_ceemd.py) 印出。
+
+有三件事是本教材的選擇，不是論文的：CEEMD 用 10 組雜訊抽樣（20 次 EMD），雜訊為 standard deviation 的 0.2，因為
+兩篇論文中沒有找到抽樣組數與雜訊幅度；Hilbert transform 用 FFT analytic signal，不是論文的 normalized Hilbert
+transform；用的是本 package 的一般 CEEMD，不是論文引用的 fast algorithm。用第 2 節的 4 條 record，表中每個
+window 做 100 次 repeat。
+
+### 成本
+
+對 1125 s 的 window，一次 repeat 要 0.136 s，所以 1000 次 repeat 在單一 process 要 136 s：102 個 1.33 s 的
+bin，約一個 QPO 週期。各次 repeat 彼此獨立，所以可以分到多個 process：兩個 window、各 1000 次 repeat，用兩個
+process 花了 129 s。一顆核心只有在每個 bin 做 9 次 repeat（1.33 s / 0.136 s）時才跟得上串流；每個 bin 都做
+1000 次 repeat 約需 100 顆核心。
+
+### 平均需要幾次 repeat
+
+對兩個 window（第一條 record 的第 4500 與 8800 個樣本結束）各分解 1000 次。表中比較前 $`n`$ 次 repeat 的 mean 與
+全部 1000 次的 mean：
+
+| repeat 次數 $`n`$ | window 1：mean 的變化（mHz） | window 2：mean 的變化（mHz） | window 1：最新樣本處的 σ（mHz） | window 2：最新樣本處的 σ（mHz） |
+|---|---|---|---|---|
+| 1 | 0.169 | 0.334 | 0 | 0 |
+| 10 | 0.083 | 0.244 | 0.23 | 0.42 |
+| 30 | 0.019 | 0.048 | 0.19 | 0.59 |
+| 100 | 0.011 | 0.053 | 0.22 | 0.61 |
+| 300 | 0.006 | 0.017 | 0.24 | 0.61 |
+| 1000 | 0 | 0 | 0.23 | 0.62 |
+
+（mean 之差在 window 上的 rms；單一次 repeat 沒有散布。）mean 在 30 到 100 次 repeat 就穩定到約 0.05 mHz，散布也是。
+mean 在最新樣本處的誤差，window 1 在 1 次 repeat 是 +0.96 mHz、1000 次是 +1.07 mHz，window 2 是 -1.64 與
+-1.62 mHz：多出來的 900 次 repeat 只讓它變 0.05 mHz。每個 window 的 1000 次 repeat 都把 QPO 找在同一個 IMF
+（第五個，index 4），沒有任何一次在頻帶內找不到 IMF。四條 record 的 10 000 次 repeat 也是如此。
+
+### repeat 對誤差做了什麼
+
+mean 頻率在最新樣本之後各 lag 的 rms 誤差（mHz），window 1125 s，四條 record，共 100 個 window，每個至多 100 次
+repeat：
+
+| | 0 s | 31 s | 62 s | 125 s | 250 s | 500 s |
+|---|---|---|---|---|---|---|
+| CEEMD + post-processing，1 次 repeat | 4.26 | 2.99 | 2.26 | 1.25 | 0.90 | 1.57 |
+| 10 次 repeat | 3.40 | 2.69 | 2.14 | 1.10 | 0.67 | 1.56 |
+| 30 次 repeat | 3.31 | 2.67 | 2.15 | 1.14 | 0.64 | 1.47 |
+| 100 次 repeat | 3.24 | 2.65 | 2.19 | 1.16 | 0.61 | 1.47 |
+| CEEMD 不做 post-processing，30 次 repeat | 3.41 | 2.68 | 2.23 | 1.50 | 1.04 | 1.01 |
+| CEEMDAN，一次執行（第 4 節） | 4.71 | 3.52 | 2.45 | 0.85 | 0.60 | 0.61 |
+
+* repeat 在第一分鐘有幫助（lag 0 從 4.26 降到 3.24 mHz），而且大部分在 10 到 30 次 repeat 就達到了。它沒有消除
+  延遲：最新樣本處的誤差仍是 3.24 mHz，是常數猜測 1.01 mHz 的 3.2 倍。
+* 單次 CEEMDAN 從一個週期起更好（125 s 處 0.85 對 1.16 mHz，500 s 處 0.61 對 1.47 mHz），在最新樣本處較差
+  （4.71 對 3.24 mHz）。一個週期過後，論文的流程並不比表中的 CEEMDAN 更準。
+* post-processing EMD 讓 125 與 250 s 處的誤差變小（1.14 對 1.50、0.64 對 1.04 mHz），讓 500 s 處變大
+  （1.47 對 1.01 mHz）。500 s 處的值這裡沒有解釋。
+
+### 散布告訴了什麼
+
+各次 repeat 之間的 standard deviation 只衡量結果有多依賴雜訊的抽樣。各次 repeat 共有的東西，端點效應與被追蹤的
+那個模態，它看不到。
+
+| lag | rms 誤差（mHz） | σ 的中位數（mHz） | 誤差落在 3σ 內 | 被標為顯著的樣本 | 被標 / 未被標處的 rms 誤差（mHz） |
+|---|---|---|---|---|---|
+| 0 s | 3.24 | 1.17 | 72% | 96% | 3.21 / 3.84 |
+| 31 s | 2.65 | 0.73 | 65% | 81% | 2.51 / 3.18 |
+| 62 s | 2.19 | 0.41 | 44% | 88% | 2.15 / 2.41 |
+| 125 s | 1.16 | 0.30 | 74% | 87% | 1.04 / 1.79 |
+| 250 s | 0.61 | 0.19 | 72% | 92% | 0.58 / 0.93 |
+| 500 s | 1.47 | 0.17 | 70% | 92% | 0.90 / 4.20 |
+
+* 誤差是散布（中位數）的 2.8 到 8.6 倍，誤差落在 3σ 帶內的 window 是 44% 到 74%，不是 99.7%。這個帶描述的是雜訊抽樣，
+  不是與真實頻率的距離。
+* 論文的顯著性規則回答的是另一個問題：這裡有沒有振盪。從 lag 125 s 起，它沒標出的樣本是較差的那些（1.79 對
+  1.04、0.93 對 0.58、4.20 對 0.90 mHz）。在最新的 62 s 它幾乎分不開（lag 0 是 3.84 對 3.21 mHz），而且那裡
+  81% 到 96% 的樣本都被標為顯著：QPO IMF 的 amplitude 在 window 兩端會升高（第 2 節），所以這個規則抓不到端點效應。
+
+簡言之，10³ 次 repeat 買到的是「所找到的那個 IMF 的 amplitude 與頻率」的信賴界；以 mean 的準確度而言，30 到 100
+次 repeat 一樣好，而且一個週期之後兩者都沒有勝過單次 CEEMDAN。
+
+## 9. 帶走什麼
 
 * 照這裡的做法，sliding-window HHT 給出的頻率**晚約一個 QPO 週期**。在離最新樣本一個週期內，誤差比常數猜測
   還大；之後與整條 record 分解的誤差同一個量級。前一段的大部分是 phase 估計的端點處理，因果的 FIR
   transformer 把它換成自己的延遲。
 * 當單一 bin 的雜訊與 QPO 相當時，需要 ensemble 方法（CEEMDAN 最好）。它們需要的時間，三分之一秒，
-  放得進一個 bin 的 1.33 s。
+  放得進一個 bin 的 1.33 s。論文為了信賴界而把 CEEMD 重複 1000 次就放不進：單核 136 s，而且它的 mean 在一個
+  週期之後並不比單次 CEEMDAN 更準（第 8 節）。
 * 承載 QPO 的 IMF 必須用與上一個 window 的連續性來選。頻帶內能量最大的 IMF 給不出穩定的答案。
 * 先把事件 bin 起來。window 長度（約十個週期）比 lag 次要。
 * 結果取決於訊號：有諧波時平穩段在 0.6 到 0.9 mHz，沒有諧波時在這些 record 中是 2 到 3 mHz，而且 tracker
   可能追到分裂模態的錯誤那一半。
 
-這些數字的限制：這個 tracker 不是論文的流程（論文重複 CEEMD 10³ 次以取得信賴界，並做 post-processing EMD
-與 normalized Hilbert transform）；三列 $`\sigma/a`$ 中哪一列與真實 light curve 相符，這裡並未確定，因為計數率
+這些數字的限制：這個 tracker 不是論文的流程。第 8 節加進了重複 1000 次的 CEEMD 與 post-processing EMD，但沒有
+normalized Hilbert transform、沒有 fast CEEMD algorithm，也沒有論文對整條 record 做的分解（這裡是 trailing
+window）；每個 CEEMD 的雜訊抽樣組數與幅度是這裡的選擇。三列 $`\sigma/a`$ 中哪一列與真實 light curve 相符，這裡並未確定，因為計數率
 並未取自論文；單一雜訊模型（正弦加諧波上的 Poisson 雜訊）、線性漂移、沒有缺口、light curve 中沒有 red noise
 或低頻趨勢（真實 record 有，EMD 會把趨勢吸收到最後幾個 IMF），以及每個項目只有四條 record。
 
-## 9. 習題
+## 10. 習題
 
 1. 猜整條 record 的平均頻率，rms 誤差是 1.01 mHz。把它與各方法在 lag 0 與 lag 125 s 比較，並說明各方法
    從哪個 lag 起才勝過它。
@@ -226,8 +316,12 @@ IMF*，它會在不同 window 之間切換，頻率就會跳動。若追蹤*中�
 6. 把 tracker 改成讀 lag 125 s 而不是 lag 0 的頻率，並說明結果的使用者放棄了什麼。
 7. 只用 Hilbert transform，在無雜訊、漂移的 cosine 的最新樣本處就差 4.37 mHz。這個數字顯示的是雜訊、EMD，
    還是 phase 估計的端點處理？因果的 FIR transformer 改變了什麼？
+8. 每 1.333 s 來一個 bin，CEEMD 的一次 repeat 要 0.136 s。一顆核心每個 bin 負擔得起幾次 repeat？每個 bin 都做 1000
+   次 repeat 需要幾顆核心？如果每個 QPO 週期（125 s）更新一次，一顆核心負擔得起幾次 repeat？
+9. 各次 repeat 的頻率在 lag 125 s 的 standard deviation 是 0.30 mHz，但那裡的 rms 誤差是 1.16 mHz。給出兩個理由，
+   說明為什麼 3σ 帶沒有在 99.7% 的 window 中包含真實頻率。
 
-## 10. 解答
+## 11. 解答
 
 **習題 1。** 在 lag 0，誤差為 4.96（EMD）、4.98（EEMD）與 4.71 mHz（CEEMDAN），是常數猜測 1.01 mHz 的
 4.7 到 4.9 倍。只有 CEEMDAN 從 lag 125 s 起低於它（125、250、500 s 分別為 0.85、0.60、0.61 mHz）。EEMD
@@ -255,7 +349,16 @@ lag 停在 1.2 到 1.8 mHz，EMD 停在 2.8 到 3.2 mHz。
 沒有參與，因為有沒有 EMD 數字都一樣。因果的 FIR transformer 沒有這個接點，但需要 M 個未來樣本，所以它的值
 要往回 M 個樣本才完整：對無雜訊速率，M=94 在 157 s 處為 0.07 mHz。
 
-## 11. 參考文獻
+**習題 8。** 1.333 s / 0.136 s = 9.8，所以一顆核心每個 bin 做 9 次 repeat。1000 次 repeat 花 136 s，136 s / 1.333 s =
+102 個 bin，所以約需 100 顆核心（repeat 若分配得完美，精確地說是 102 顆）。若每 125 s 更新一次，一顆核心負擔得起
+125 s / 0.136 s = 919 次 repeat，接近論文的 1000 次；既然 mean 只需 30 到 100 次 repeat（第 8 節），其餘是為信賴界付的。
+
+**習題 9。** 各次 repeat 之間的散布只來自雜訊的抽樣。（1）每次 repeat 共用同一個 window，因此共用同一個端點效應與同一段
+缺少的未來：各次 repeat 共有的誤差不在散布裡（lag 0 的誤差是 3.24 mHz，散布是 1.17 mHz）。（2）每次 repeat 都是對同一份
+資料的分解，並用同一個連續性規則追蹤一個模態，所以方法的偏差（post-processing、IMF 的選擇）是共有的。mean 收斂到
+方法的期望值，不是真實頻率。
+
+## 12. 參考文獻
 
 * Hsieh, H.-E. & Chou, Y. (2020), *Phase-resolved analyses of mHz quasi-periodic oscillations in 4U
   1636-53 using Hilbert-Huang transform*, ApJ, [arXiv:2008.09321](https://arxiv.org/abs/2008.09321)。
@@ -263,3 +366,8 @@ lag 停在 1.2 到 1.8 mHz，EMD 停在 2.8 到 3.2 mHz。
 * Torres, M. E., Colominas, M. A., Schlotthauer, G. & Flandrin, P. (2011), *A complete ensemble empirical mode
   decomposition with adaptive noise*, ICASSP。此處使用的 CEEMDAN。
 * Wu, Z. & Huang, N. E. (2009), *Ensemble empirical mode decomposition*, Adv. Adapt. Data Anal. 1, 1。
+* Yeh, J.-R., Shieh, J.-S. & Huang, N. E. (2010), *Complementary ensemble empirical mode decomposition: a
+  novel noise enhanced data analysis method*, Adv. Adapt. Data Anal. 2, 135。第 8 節的 CEEMD。
+* Su, Y.-H., Chou, Y., Hu, C.-P. & Yang, T.-C. (2015), *Characterizing intermittency of 4-Hz quasi-periodic
+  oscillation in XTE J1550-564 using Hilbert-Huang transform*, ApJ 815, 74,
+  [arXiv:1510.09122](https://arxiv.org/abs/1510.09122)。第 8 節的信賴界。

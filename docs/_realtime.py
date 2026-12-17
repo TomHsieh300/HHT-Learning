@@ -7,6 +7,7 @@ at the newest sample costs, not to offer a streaming API.
 from __future__ import annotations
 
 import time
+from typing import NamedTuple
 
 import numpy as np
 
@@ -15,7 +16,7 @@ from hht import ceemdan, eemd, emd, instantaneous_frequency
 DT = 4 / 3  # s, the bin width of the light curves of the 4U 1636-53 paper
 BAND = (0.004, 0.014)  # Hz, where the ~8 mHz QPO is looked for
 START = 0.008  # Hz, the nominal QPO frequency: the reference of the first window
-METHODS = ("EMD", "EEMD", "CEEMDAN")
+METHODS = ("EMD", "EEMD", "CEEMDAN")  # the three compared in the tables; "CEEMD" is the pipeline of the papers (see repeat_ceemd)
 
 
 def simulate(duration=12000.0, dt=DT, amplitude=0.05, ratio=1.0, f_start=0.0095, f_end=0.0060, harmonic=0.6, seed=0):
@@ -37,11 +38,32 @@ def simulate(duration=12000.0, dt=DT, amplitude=0.05, ratio=1.0, f_start=0.0095,
 
 
 def decompose(x, t, method, n_ensemble=30, seed=0, n_jobs=1):
-    """The IMFs of x by EMD, EEMD or CEEMDAN (n_ensemble members, noise 0.2 of the standard deviation)."""
+    """The IMFs of x by EMD, EEMD, CEEMD (complementary EEMD) or CEEMDAN (n_ensemble members, noise 0.2 of the standard deviation)."""
     if method == "EMD":
         return emd(x, t=t).imfs
+    if method == "CEEMD":
+        return eemd(x, t=t, n_ensemble=n_ensemble, noise_std=0.2, complementary=True, seed=seed, n_jobs=n_jobs).imfs
     f = {"EEMD": eemd, "CEEMDAN": ceemdan}[method]
     return f(x, t=t, n_ensemble=n_ensemble, noise_std=0.2, seed=seed, n_jobs=n_jobs).imfs
+
+
+def postprocess(imfs, t):
+    """Post-processing EMD of the ensemble averages: make every component an IMF again.
+
+    An average of IMFs need not be an IMF. Going from the fastest component to the slowest, the first IMF of
+    (component + what the previous ones left over) is kept as the component, and the rest is carried to the next one.
+    What is left after the last component is returned as one more row, so the rows still add up to the sum of the input.
+    A component that held a leak of a faster mode therefore gives two rows, and the later modes move one row down.
+    """
+    out, carry = [], np.zeros(len(imfs[0]))
+    for c in imfs:
+        y = c + carry
+        found = emd(y, t=t).imfs
+        first = found[0] if len(found) else np.zeros_like(y)
+        out.append(first)
+        carry = y - first
+    out.append(carry)
+    return np.array(out)
 
 
 def phase_rate(phase, dt, lag):
@@ -208,3 +230,119 @@ def phase_only_errors(signals, window_s, lags_s, taps=None, lag=48, stride_s=300
             runs.append((e, phase_rate(phase, dt, lag), 0.0))
         parts.append(lag_errors(sig, runs, lags_s))
     return pool(parts)
+
+
+class Repeats(NamedTuple):
+    """The QPO IMF of one window over many CEEMDs with different noise: per-sample mean and standard deviation, and what was found."""
+
+    freq: np.ndarray  # (used, n) Hz, one row per CEEMD that found an IMF in the band
+    amp: np.ndarray  # (used, n)
+    medians: np.ndarray  # (used,) median frequency of the chosen IMF of every CEEMD
+    indices: np.ndarray  # (used,) which IMF was chosen, 0 = fastest
+    failed: int  # CEEMDs with no IMF in the band
+
+    def head(self, n):
+        """The first n repeats (the repeats are independent, so this is a run with fewer of them)."""
+        return Repeats(self.freq[:n], self.amp[:n], self.medians[:n], self.indices[:n], self.failed)
+
+    def mean_std(self, what="freq"):
+        """Per-sample mean and standard deviation over the repeats of "freq" or "amp"."""
+        a = getattr(self, what)
+        return a.mean(0), a.std(0, ddof=1) if len(a) > 1 else np.zeros(a.shape[1])
+
+    def significant(self):
+        """The paper's rule (Su et al. 2015, sec. 3.3): amplitude mean above the time average of its 3-sigma lower limit.
+
+        The lower limit is mean - 3 sigma of the instantaneous amplitude over the repeats; returns the boolean mask over the window.
+        """
+        m, sd = self.mean_std("amp")
+        return m > np.mean(m - 3 * sd)
+
+
+def repeat_ceemd(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule="continuity", post=True, seed=0):
+    """Repeat the CEEMD of the window `repeats` times with different white noise, and follow the QPO IMF in each (Hsieh & Chou 2020, sec. 3).
+
+    Every repeat is a complete CEEMD (n_ensemble noise draws, each used as +w and -w) followed, if `post`, by the
+    post-processing EMD, then the IMF nearest to `previous` is chosen (select_imf, the same `previous` for every repeat)
+    and its instantaneous amplitude and frequency are read. The noise of repeat r comes from the r-th child of
+    SeedSequence(seed), so a run is reproducible and no two repeats share a draw.
+    """
+    dt = t[1] - t[0]
+    freqs, amps, medians, indices, failed = [], [], [], [], 0
+    for child in np.random.SeedSequence(seed).spawn(repeats):
+        imfs = decompose(x, t, "CEEMD", n_ensemble=n_ensemble, seed=child)
+        if post:
+            imfs = postprocess(imfs, t)
+        k, _ = select_imf(imfs, dt, previous, rule=rule)
+        if k is None:
+            failed += 1
+            continue
+        inst = instantaneous_frequency(imfs[k], 1 / dt)
+        f = phase_rate(inst.phase, dt, lag)
+        freqs.append(f)
+        amps.append(inst.amplitude)
+        medians.append(float(np.median(f)))
+        indices.append(k)
+    n = len(x)
+    return Repeats(
+        np.array(freqs).reshape(-1, n), np.array(amps).reshape(-1, n), np.array(medians), np.array(indices, dtype=int), failed
+    )
+
+
+def repeat_updates(sig, window_s, repeats, stride_s=450.0, lag=48, post=True, n_ensemble=10, seed=0):
+    """Run repeat_ceemd over the record: a trailing window of window_s ends every stride_s seconds.
+
+    Returns [(index of the newest sample, Repeats or None, seconds spent)]. The IMF is chosen with the median of the
+    previous window's repeats (None for the first window, see select_imf).
+    """
+    t, rate = sig[0], sig[1]
+    dt = t[1] - t[0]
+    w = int(round(window_s / dt))
+    out, previous = [], None
+    for e in range(w, len(t) + 1, int(round(stride_s / dt))):
+        t0 = time.perf_counter()
+        r = repeat_ceemd(rate[e - w : e], t[e - w : e], repeats, n_ensemble, lag, previous, post=post, seed=[seed, e])
+        spent = time.perf_counter() - t0
+        if len(r.freq) == 0:
+            out.append((e, None, spent))
+            continue
+        out.append((e, r, spent))
+        previous = float(np.median(r.medians))
+    return out
+
+
+def repeat_stats(sig, runs, lags_s, n=None):
+    """For each lag behind the newest sample, over the windows: the error of the mean frequency, its standard deviation over the repeats, and the paper's significance flag.
+
+    Returns {lag: (error in Hz, standard deviation in Hz, significant)} with three arrays of one entry per window
+    that found an IMF. n uses only the first n repeats.
+    """
+    f_true = sig[2]
+    dt = sig[0][1] - sig[0][0]
+    out = {s: ([], [], []) for s in lags_s}
+    for e, r, _ in runs:
+        if r is None:
+            continue
+        r = r if n is None else r.head(n)
+        m, sd = r.mean_std("freq")
+        flag = r.significant()
+        for s in lags_s:
+            i = len(m) - 1 - int(round(s / dt))
+            out[s][0].append(m[i] - f_true[e - 1 - int(round(s / dt))])
+            out[s][1].append(sd[i])
+            out[s][2].append(bool(flag[i]))
+    return {s: tuple(np.array(a) for a in v) for s, v in out.items()}
+
+
+def run_parallel(jobs, processes=None):
+    """Run independent jobs [(function, args, kwargs)] in worker processes and return the results in the order of the jobs.
+
+    The function must be importable (a top-level function of a module such as this one), not defined in a script:
+    on Windows the workers start by importing, and cannot find a function that only the script knows. The repeats of
+    a CEEMD, the windows of a record and the records are independent of each other, so this is the whole of the parallelism.
+    """
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor(max_workers=processes or len(jobs)) as pool_:
+        futures = [pool_.submit(fn, *args, **kwargs) for fn, args, kwargs in jobs]
+        return [f.result() for f in futures]
