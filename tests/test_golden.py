@@ -10,22 +10,25 @@ import os
 import numpy as np
 import pytest
 
-from golden_cases import GOLDEN, cases
+from golden_cases import GOLDEN, GROUPS
 
 EXACT = os.environ.get("HHT_GOLDEN_EXACT") == "1"
 PINNED = np.load(GOLDEN)
-CURRENT = cases()
 
 
-def test_same_set_of_cases():
-    assert sorted(CURRENT) == sorted(PINNED.files)
+@pytest.mark.parametrize("group", sorted(GROUPS))
+def test_outputs_are_unchanged(group):
+    got = dict(GROUPS[group]())
+    assert got, group
+    for name, arr in got.items():
+        want = PINNED[name]
+        assert arr.shape == want.shape, name
+        if EXACT:
+            assert np.array_equal(arr, want), name
+        else:
+            np.testing.assert_allclose(arr, want, rtol=1e-10, atol=1e-12, err_msg=name)
 
 
-@pytest.mark.parametrize("name", sorted(PINNED.files))
-def test_output_is_unchanged(name):
-    want, got = PINNED[name], CURRENT[name]
-    assert got.shape == want.shape
-    if EXACT:
-        assert np.array_equal(got, want)
-    else:
-        np.testing.assert_allclose(got, want, rtol=1e-10, atol=1e-12)
+def test_every_pinned_array_is_checked_by_some_group():
+    names = {name for gen in GROUPS.values() for name, _ in gen()}
+    assert names == set(PINNED.files)

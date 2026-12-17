@@ -94,11 +94,18 @@ def _spectrum_cases():
         yield name + "_marginal", hht.marginal_spectrum(hs)
 
 
+# Each group is computed inside its own test, so that a mutation-testing tool
+# can attribute the library functions to the golden test that exercises them.
+GROUPS = {
+    "emd": _emd_cases,
+    "ensemble": _ensemble_cases,
+    "transform": _transform_cases,
+    "spectrum": _spectrum_cases,
+}
+
+
 def cases() -> dict[str, np.ndarray]:
-    out: dict[str, np.ndarray] = {}
-    for gen in (_emd_cases, _ensemble_cases, _transform_cases, _spectrum_cases):
-        out.update(gen())
-    return out
+    return {name: arr for gen in GROUPS.values() for name, arr in gen()}
 
 
 if __name__ == "__main__":
