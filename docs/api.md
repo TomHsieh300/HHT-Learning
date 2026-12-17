@@ -174,8 +174,7 @@ key or an invalid value.
 
 **Parallel runs.** The result for a given `seed` is bit-for-bit the same for every `n_jobs`: the noise
 is drawn in the calling process in the same order, and the trials are combined in the same order.
-On Windows and macOS, where worker processes are started by importing the main module, a script
-that uses `n_jobs > 1` must protect its entry point with `if __name__ == "__main__":`. Starting
+A script that uses `n_jobs > 1` must protect its entry point with `if __name__ == "__main__":` whenever the start method is "spawn" or "forkserver": the default on Windows and macOS, and on Linux from Python 3.14 (it was "fork" before). Starting
 the pool costs about a second, so it pays only for runs that take several seconds; see the
 measurements in [user_guide.md](user_guide.md#reproducibility-and-cost).
 
@@ -189,6 +188,8 @@ ceemdan(x, t=None, n_ensemble=100, noise_std=0.2, *, max_imfs=None, seed=None,
 Improved complete ensemble EMD with adaptive noise (Colominas et al. 2014). The arguments and the
 errors, including `n_jobs`, are those of `eemd`, minus `complementary`. The modes sum to `x` exactly by construction
 and their number does not depend on the noise draw. `imfs_std` is `None`.
+
+**Memory.** `ceemdan` keeps the noise modes of every draw in memory: about `n_ensemble * (log2(n) - 1 + 1) * n * 8` bytes with the default `max_imfs`, which is about 0.22 GB for 20,000 samples but about 15 GB for 1,000,000 samples and the default 100 draws. Lower `n_ensemble` or `max_imfs` for long records.
 
 ### `EnsembleResult`
 
@@ -306,8 +307,8 @@ Outside `[xk[0], xk[-1]]` the end segments are extended.
 strictly increasing.
 
 **Optional acceleration.** The tridiagonal solve is a Python loop and is the largest single cost on
-noisy signals. With numba installed (`pip install "hht[fast]"`) and the environment variable
-`HHT_NUMBA=1`, the same function is compiled; the results are bit-for-bit identical. It is off by
+noisy signals. With numba installed (`pip install ".[fast]"`) and the environment variable
+`HHT_NUMBA=1`, the same function is compiled without `fastmath`, so floating-point operations are not reordered, and the results were identical in every comparison made (the tests, and the benchmark in [bench_parallel.py](bench_parallel.py)). That is a property of the compiler, not a guarantee of this package: `tests/test_spline_accel.py` compares the two paths with `array_equal`, so run it on a platform or numba version you rely on. It is off by
 default because importing numba and compiling take about a second, which is more than a short
 decomposition costs; with `HHT_NUMBA=1` and no numba installed, the first call raises `ImportError`
 instead of silently running the slow path. Worker processes of `n_jobs > 1` inherit the variable.

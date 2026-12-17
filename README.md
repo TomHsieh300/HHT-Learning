@@ -37,7 +37,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-Optional speed-up: `pip install "hht[fast]"` installs numba, and setting `HHT_NUMBA=1` compiles the spline's tridiagonal solver (about 1.6 to 2.2 times faster end to end on the runs measured, identical results; see [docs/api.md](docs/api.md#natural_cubic_spline)).
+Optional speed-up: `pip install ".[fast]"` (from a checkout, as above; the name `hht` on PyPI is a different project) installs numba, and setting `HHT_NUMBA=1` compiles the spline's tridiagonal solver: 1.6 to 2.0 times faster end to end on the runs in [docs/bench_parallel.py](docs/bench_parallel.py), with identical results there (see [docs/api.md](docs/api.md#natural_cubic_spline)).
 
 The tutorial demo scripts (`docs/demo_*.py`) have a slower smoke test that checks
 they still run end to end (about 6 minutes; figures are not rewritten):
@@ -141,7 +141,7 @@ python docs/demo_user_guide.py
 
 ## Known limitations
 
-* The spline solver is a pure Python loop, but one decomposition is linear in the record length (about 6 s for a million samples and 4 IMFs on the machine used). The ensemble methods multiply that by `n_ensemble`; `n_jobs` spreads it over processes (see [docs/user_guide.md](docs/user_guide.md#reproducibility-and-cost)).
+* The spline solver is a pure Python loop, but one decomposition is linear in the record length (about 6 s for a million samples and 4 IMFs on the machine used). The ensemble methods multiply that by `n_ensemble`, and `ceemdan` also keeps every draw's noise modes in memory (about 15 GB for a million samples and 100 draws); `n_jobs` spreads it over processes (see [docs/user_guide.md](docs/user_guide.md#reproducibility-and-cost)).
 * No uncertainty estimate on the instantaneous frequency. Judge significance by simulation.
 * EMD suffers from mode mixing, end effects and noise sensitivity; the tutorials
   document these with measurements, including a case where plain EMD fails.

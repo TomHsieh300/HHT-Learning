@@ -1,10 +1,14 @@
-"""Timing of eemd and ceemdan against n_jobs, quoted in docs/user_guide.md.
+"""Timings quoted in docs/user_guide.md: n_jobs for the ensemble methods, and HHT_NUMBA.
 
-Run:  python docs/bench_parallel.py        (about 5 minutes; the numbers depend on the machine)
+Run:  python docs/bench_parallel.py            both parts (about 6 minutes)
+      python docs/bench_parallel.py jobs       only the n_jobs table
+      python docs/bench_parallel.py numba      only the numba on/off table (needs numba)
 
-Not named demo_*.py on purpose: it is a benchmark, not a tutorial experiment, so
-the slow smoke test does not run it. The ``__main__`` guard is required on
-Windows and macOS, where worker processes re-import this file.
+The numbers depend on the machine. Not named demo_*.py on purpose: it is a
+benchmark, not a tutorial experiment, so the slow smoke test does not run it.
+The ``__main__`` guard is required whenever n_jobs > 1 is used with the "spawn"
+or "forkserver" start methods, which are the defaults on Windows and macOS and,
+from Python 3.14, on Linux: the worker processes re-import this file.
 """
 
 from __future__ import annotations
@@ -38,8 +42,8 @@ def signal(n: int) -> np.ndarray:
     return np.sin(2 * np.pi * 5 * t) + 1.5 * np.sin(2 * np.pi * 0.7 * t) + noise
 
 
-def main() -> None:
-    print(f"logical cores: {os.cpu_count()}, n_ensemble={N_ENSEMBLE}, seed=0")
+def bench_jobs() -> None:
+    print(f"== n_jobs: logical cores {os.cpu_count()}, n_ensemble={N_ENSEMBLE}, seed=0")
     for (name, n), jobs in GRID.items():
         x = signal(n)
         base = ref = None
@@ -53,5 +57,47 @@ def main() -> None:
             print(f"n={n:6d} {name:8s} n_jobs={j:3d}: {dt:6.2f} s  speed-up {base / dt:5.2f}x  identical to serial: {same}", flush=True)
 
 
+def _timed(fn):
+    t0 = time.perf_counter()
+    r = fn()
+    return time.perf_counter() - t0, r
+
+
+def bench_numba() -> None:
+    """The same calls with HHT_NUMBA unset and set to 1; the IMFs must be identical."""
+    try:
+        import numba  # noqa: F401
+    except ImportError:
+        print("== numba: not installed, skipped")
+        return
+    from hht import emd
+
+    cases = {
+        "emd, 20000 samples": lambda: emd(signal(20000)).imfs,
+        "emd, 1000000 samples, 4 IMFs": lambda: emd(signal(1000000), max_imfs=4).imfs,
+        "eemd, 2000 samples, 30 draws": lambda: eemd(signal(2000), n_ensemble=30, seed=0).imfs,
+        "ceemdan, 2000 samples, 30 draws": lambda: ceemdan(signal(2000), n_ensemble=30, seed=0).imfs,
+    }
+    print(f"== numba {numba.__version__}: HHT_NUMBA unset vs 1 (compiled once before timing)")
+    os.environ["HHT_NUMBA"] = "1"
+    emd(signal(2000))  # compile
+    for name, run in cases.items():
+        out = {}
+        for flag in ("0", "1"):
+            os.environ["HHT_NUMBA"] = flag
+            out[flag] = _timed(run)
+        (t0, a), (t1, b) = out["0"], out["1"]
+        print(f"{name:34s} {t0:7.2f} s -> {t1:6.2f} s  speed-up {t0 / t1:4.2f}x  identical: {np.array_equal(a, b)}", flush=True)
+    os.environ.pop("HHT_NUMBA", None)
+
+
+def main(argv: list[str]) -> None:
+    part = argv[1] if len(argv) > 1 else "all"
+    if part in ("all", "jobs"):
+        bench_jobs()
+    if part in ("all", "numba"):
+        bench_numba()
+
+
 if __name__ == "__main__":
-    main()
+    main(sys.argv)

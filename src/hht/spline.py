@@ -5,9 +5,11 @@ cubic spline. SciPy is deliberately not used so that every step is visible.
 
 The one Python loop that dominates the cost on noisy signals, the tridiagonal
 solve, can optionally be compiled with numba: set the environment variable
-HHT_NUMBA=1. The compiled function is the same code, so the result is
-bit-for-bit the same; it is opt-in because importing numba and compiling take
-about a second, which is more than a short decomposition costs.
+HHT_NUMBA=1. The compiled function is the same code, compiled without
+fastmath so floating-point operations are not reordered; the results were
+identical in every comparison made (tests/test_spline_accel.py checks it, and
+should be run on a platform you rely on). It is opt-in because importing numba
+and compiling take about a second, which is more than a short decomposition costs.
 """
 
 from __future__ import annotations

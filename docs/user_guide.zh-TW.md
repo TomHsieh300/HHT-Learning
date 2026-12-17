@@ -1,6 +1,6 @@
 # 使用指南：從訊號到 Hilbert spectrum
 
-用單一入口 `decompose` 走完整條流程：選方法、取得 IMF、讀出頻率、建出頻譜。這是操作指南，不是推導；理論在[教材](../README.zh-TW.md#教材)，每個函式的規格在 [api.zh-TW.md](api.zh-TW.md)。下面所有數字都由 [demo_user_guide.py](demo_user_guide.py) 印出。
+用單一入口 `decompose` 走完整條流程：選方法、取得 IMF、讀出頻率、建出頻譜。這是操作指南，不是推導；理論在[教材](../README.zh-TW.md#教材)，每個函式的規格在 [api.zh-TW.md](api.zh-TW.md)。方法比較、可重現性表與常見陷阱中的數字由 [demo_user_guide.py](demo_user_guide.py) 印出；平行與 numba 的計時則來自 [bench_parallel.py](bench_parallel.py)。
 
 * [五行完成整條流程](#五行完成整條流程)
 * [一個呼叫，四種方法](#一個呼叫四種方法)
@@ -89,7 +89,20 @@ h = marginal_spectrum(hs)                                         # 各頻率上
 
 結果要被引用時一定要給 `seed`，並同時報告 `n_ensemble` 與 `noise_std`。在只有幾秒的訊號上，不同 seed 之間出現這種大小的差異，表示雜訊輔助的方法對 draw 很敏感，所以要增加 `n_ensemble`，直到你在意的量不再變動為止。
 
-成本：ensemble 執行就是 `n_ensemble` 次分解（`ceemd` 是 draw 數的兩倍）。在這個 2000 個樣本、`n_ensemble=30` 的訊號上，`eemd` 與 `ceemd` 約為 `emd` 的 36 倍與 37 倍時間，`ceemdan` 約 63 倍（印出這些數字的那台機器上分別是 0.01 秒、0.37 秒、0.38 秒與 0.65 秒；倍數可作參考，秒數不能）。spline 求解器是 Python 迴圈，所以成本隨紀錄長度增加。安裝 numba 後，`HHT_NUMBA=1` 會把這個迴圈編譯起來（見 [api.zh-TW.md](api.zh-TW.md#natural_cubic_spline)）；在量測過的執行上，一百萬個樣本的噪訊紀錄做 `emd` 快 1.6 到 1.8 倍（兩次分別是 8.6 秒到 5.3 秒、9.6 秒到 5.4 秒），2000 個樣本的 `eemd` 與 `ceemdan` 約快 1.7 倍，IMF 完全相同。它與 `n_jobs` 互不相干，可以合用。
+成本：ensemble 執行就是 `n_ensemble` 次分解（`ceemd` 是 draw 數的兩倍）。在這個 2000 個樣本、`n_ensemble=30` 的訊號上，`eemd` 與 `ceemd` 約為 `emd` 的 36 倍與 37 倍時間，`ceemdan` 約 63 倍（印出這些數字的那台機器上分別是 0.01 秒、0.37 秒、0.38 秒與 0.65 秒；倍數可作參考，秒數不能）。spline 求解器是 Python 迴圈，所以成本隨紀錄長度增加。
+
+安裝 numba 後，`HHT_NUMBA=1` 會把這個迴圈編譯起來（見 [api.zh-TW.md](api.zh-TW.md#natural_cubic_spline)）。[bench_parallel.py](bench_parallel.py) 的 `numba` 部分用同樣的呼叫比較關閉與開啟（三次執行中的第二次，編譯在計時前完成；每次的加速都在 1.6 到 2.0 倍之間），並檢查 IMF 是否相同：
+
+| 呼叫 | `HHT_NUMBA` 未設 | `HHT_NUMBA=1` | 加速 | IMF 相同 |
+|---|---|---|---|---|
+| `emd`，20000 個樣本 | 0.13 s | 0.07 s | 1.87 倍 | 是 |
+| `emd`，1000000 個樣本、4 個 IMF | 6.42 s | 3.87 s | 1.66 倍 | 是 |
+| `eemd`，2000 個樣本、30 次 draw | 0.35 s | 0.17 s | 2.04 倍 | 是 |
+| `ceemdan`，2000 個樣本、30 次 draw | 0.70 s | 0.40 s | 1.87 倍 | 是 |
+
+迴圈只是成本的一部分，所以整體約快一倍，而不是好幾倍。它與 `n_jobs` 互不相干；我沒有計時兩者合用的情況。
+
+**記憶體。** `ceemdan` 會把每次 draw 的雜訊 mode 全部留在記憶體裡：預設 `max_imfs` 時約為 `n_ensemble * (log2(n) - 1 + 1) * n * 8` bytes，2 萬個樣本約 0.22 GB，但 100 萬個樣本、預設 100 次 draw 時約 15 GB。紀錄很長時請降低 `n_ensemble` 或 `max_imfs`。
 
 **平行執行。** `n_jobs` 會把 `eemd`、`ceemd` 與 `ceemdan` 的各個 trial 分散到 worker 行程，對同一個 `seed`，不論 `n_jobs` 為何，IMF 都 bit-for-bit 相同（`decompose(..., method="ceemdan", n_jobs=8)` 也一樣）。啟動行程池約需一秒，所以只有串列執行需要數秒以上時才划算。[bench_parallel.py](bench_parallel.py) 在 22 核心的機器上以 `n_ensemble=100` 計時：
 
@@ -100,7 +113,7 @@ h = marginal_spectrum(hs)                                         # 各頻率上
 | `eemd` | 20000 | 26.4 s | 11.6 s | 5.3 s | 3.2 s | 3.2 s | 3.9 s |
 | `ceemdan` | 20000 | 49.0 s | - | - | 6.4 s | - | - |
 
-在較短的 `eemd` 執行上，行程池不划算：2 到 4 個 worker 不比單一行程快，用全部核心反而更慢。在需要數十秒的執行上，8 個 worker 可得到 8.4 倍（`eemd`）與 7.7 倍（`ceemdan`），再多的 worker 並無幫助（16 個與全部核心都沒有更快）。預設請用 4 到 8 這類適中的數字，而不是 `-1`。秒數與機器有關，倍數可作參考。在 Windows 與 macOS 上，設定 `n_jobs > 1` 的腳本需要常見的 `if __name__ == "__main__":` 保護。
+在較短的 `eemd` 執行上，行程池不划算：2 到 4 個 worker 不比單一行程快，用全部核心反而更慢。在需要數十秒的執行上，8 個 worker 可得到 8.4 倍（`eemd`）與 7.7 倍（`ceemdan`），再多的 worker 並無幫助（16 個與全部核心都沒有更快）。預設請用 4 到 8 這類適中的數字，而不是 `-1`。秒數與機器有關，倍數可作參考。只要啟動方式是 "spawn" 或 "forkserver"（Windows 與 macOS 的預設，Linux 則從 Python 3.14 起），設定 `n_jobs > 1` 的腳本就需要常見的 `if __name__ == "__main__":` 保護。
 
 ## 常見陷阱
 

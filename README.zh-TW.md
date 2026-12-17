@@ -34,7 +34,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-可選的加速：`pip install "hht[fast]"` 會安裝 numba，設定 `HHT_NUMBA=1` 就會編譯 spline 的三對角求解器（在量測過的執行上整體約快 1.6 到 2.2 倍，結果完全相同；見 [docs/api.zh-TW.md](docs/api.zh-TW.md#natural_cubic_spline)）。
+可選的加速：`pip install ".[fast]"` （從 checkout 安裝，如上；PyPI 上的 `hht` 是另一個專案）會安裝 numba，設定 `HHT_NUMBA=1` 就會編譯 spline 的三對角求解器：在 [docs/bench_parallel.py](docs/bench_parallel.py) 的執行上整體快 1.6 到 2.0 倍，且在那些執行中結果完全相同（見 [docs/api.zh-TW.md](docs/api.zh-TW.md#natural_cubic_spline)）。
 
 教材的示範腳本（`docs/demo_*.py`）另有一個較慢的煙霧測試，確認它們仍能從頭跑到尾
 （約 6 分鐘；不會重寫圖檔）：
@@ -136,7 +136,7 @@ python docs/demo_user_guide.py
 
 ## 已知限制
 
-* Spline 求解器是純 Python 迴圈，但單次分解的時間與紀錄長度成線性（在使用的機器上，一百萬個樣本、4 個 IMF 約 6 秒）。ensemble 方法會把它乘上 `n_ensemble`；`n_jobs` 可把工作分散到多個行程（見 [docs/user_guide.zh-TW.md](docs/user_guide.zh-TW.md#可重現性與成本)）。
+* Spline 求解器是純 Python 迴圈，但單次分解的時間與紀錄長度成線性（在使用的機器上，一百萬個樣本、4 個 IMF 約 6 秒）。ensemble 方法會把它乘上 `n_ensemble`，而且 `ceemdan` 還會把每次 draw 的雜訊 mode 留在記憶體裡（一百萬個樣本、100 次 draw 約 15 GB）；`n_jobs` 可把工作分散到多個行程（見 [docs/user_guide.zh-TW.md](docs/user_guide.zh-TW.md#可重現性與成本)）。
 * Instantaneous frequency 沒有不確定度估計。請以模擬判斷顯著性。
 * EMD 有 mode mixing、end effect 與對雜訊敏感的問題；教材以實測記錄了這些，
   包括一個純 EMD 失敗的案例。

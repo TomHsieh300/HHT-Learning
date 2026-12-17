@@ -3,7 +3,7 @@
 A practical walk through the whole pipeline with one entry point, `decompose`: pick a method,
 get the IMFs, read their frequencies, build a spectrum. It is a how-to, not a derivation; the
 theory is in the [tutorials](../README.md#tutorials), and every function is specified in
-[api.md](api.md). Every number below is printed by [demo_user_guide.py](demo_user_guide.py).
+[api.md](api.md). The numbers in the method comparison, the reproducibility table and the pitfalls are printed by [demo_user_guide.py](demo_user_guide.py); the parallel and numba timings come from [bench_parallel.py](bench_parallel.py).
 
 * [The pipeline in five lines](#the-pipeline-in-five-lines)
 * [One call, four methods](#one-call-four-methods)
@@ -119,11 +119,23 @@ Cost: an ensemble run is `n_ensemble` decompositions (`ceemd`: twice the number 
 On this 2000-sample signal with `n_ensemble=30`, `eemd` and `ceemd` took about 36 and 37 times as
 long as `emd`, and `ceemdan` about 63 times (0.01 s, 0.37 s, 0.38 s and 0.65 s on the machine that
 printed these numbers; the ratios are indicative, the seconds are not). The spline solver is a
-Python loop, so the cost grows with the record length. With numba installed, `HHT_NUMBA=1` compiles
-that loop (see [api.md](api.md#natural_cubic_spline)); on the runs below it made `emd` on a noisy
-million-sample record 1.6 to 1.8 times faster (8.6 s to 5.3 s and 9.6 s to 5.4 s in two runs),
-`eemd` and `ceemdan` on 2000 samples about 1.7 times faster, and returned identical IMFs. It is
-independent of `n_jobs`, and the two can be combined.
+Python loop, so the cost grows with the record length. 
+With numba installed, `HHT_NUMBA=1` compiles that loop (see
+[api.md](api.md#natural_cubic_spline)). [bench_parallel.py](bench_parallel.py) `numba` times the same
+calls with it off and on (second of three runs, the compile done before timing; the speed-up was
+1.6 to 2.0 times in every run) and checks that the IMFs are identical:
+
+| call | `HHT_NUMBA` unset | `HHT_NUMBA=1` | speed-up | identical IMFs |
+|---|---|---|---|---|
+| `emd`, 20000 samples | 0.13 s | 0.07 s | 1.87x | yes |
+| `emd`, 1000000 samples, 4 IMFs | 6.42 s | 3.87 s | 1.66x | yes |
+| `eemd`, 2000 samples, 30 draws | 0.35 s | 0.17 s | 2.04x | yes |
+| `ceemdan`, 2000 samples, 30 draws | 0.70 s | 0.40 s | 1.87x | yes |
+
+The loop is only part of the cost, so the whole run is about twice as fast, not many times. It is
+independent of `n_jobs`; I have not timed the two together.
+
+**Memory.** `ceemdan` keeps the noise modes of every draw in memory: about `n_ensemble * (log2(n) - 1 + 1) * n * 8` bytes with the default `max_imfs`, which is about 0.22 GB for 20,000 samples but about 15 GB for 1,000,000 samples and the default 100 draws. Lower `n_ensemble` or `max_imfs` for long records.
 
 **Parallel runs.** `n_jobs` spreads the trials of `eemd`, `ceemd` and `ceemdan` over worker
 processes, and for a given `seed` the IMFs are bit-for-bit the same for every value
@@ -142,8 +154,9 @@ On the short `eemd` run the pool does not pay: 2 to 4 workers are no faster than
 all cores is slower. On the runs that take tens of seconds it gives 8.4x (`eemd`) and 7.7x
 (`ceemdan`) with 8 workers, and more workers than that do not help (16 and all-cores are no
 faster). Use a moderate number such as 4 to 8, not `-1` by default. The seconds depend on the
-machine; the ratios are indicative. On Windows and macOS a script that sets `n_jobs > 1` needs
-the usual `if __name__ == "__main__":` guard.
+machine; the ratios are indicative. A script that sets `n_jobs > 1` needs the usual
+`if __name__ == "__main__":` guard whenever the start method is "spawn" or "forkserver": the default on
+Windows and macOS, and on Linux from Python 3.14.
 
 ## Pitfalls
 
