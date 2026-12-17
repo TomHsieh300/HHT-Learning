@@ -11,17 +11,26 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["numpy"]
+keywords = ["hilbert-huang transform", "empirical mode decomposition", "EMD", "EEMD", "CEEMDAN", "signal processing"]
+authors = [{ name = "Tom Hsieh" }]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
 ]
+
+[project.urls]
+Source = "https://github.com/TomHsieh300/HHT-Learning"
 
 [project.optional-dependencies]
 dev = ["pytest", "matplotlib"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+hht = ["py.typed"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

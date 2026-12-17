@@ -18,3 +18,13 @@ def test_every_public_name_is_importable_from_the_top_level():
 def test_every_submodule_imports_on_its_own():
     for m in pkgutil.iter_modules(hht.__path__):
         importlib.import_module(f"hht.{m.name}")
+
+
+def test_version_is_a_nonempty_string():
+    assert isinstance(hht.__version__, str) and hht.__version__
+
+
+def test_package_is_marked_as_typed():
+    from importlib.resources import files
+
+    assert files("hht").joinpath("py.typed").is_file()

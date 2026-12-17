@@ -1,18 +1,26 @@
 """Hilbert-Huang Transform from scratch."""
 
-from .decomposition import EMDResult, emd, find_extrema
-from .ensemble import EnsembleResult, ceemdan, eemd
+from importlib.metadata import PackageNotFoundError, version
+
 from .analytic import (
     InstantaneousFrequency,
     analytic_signal,
     hilbert,
     instantaneous_frequency,
 )
+from .decomposition import EMDResult, emd, find_extrema
+from .ensemble import EnsembleResult, ceemdan, eemd
 from .options import EMDOptions
 from .spectrum import HilbertSpectrum, hilbert_spectrum, marginal_spectrum
 from .spline import natural_cubic_spline
 
+try:
+    __version__ = version("hht")
+except PackageNotFoundError:  # running from a source tree that is not installed
+    __version__ = "0+unknown"
+
 __all__ = [
+    "__version__",
     "EnsembleResult",
     "ceemdan",
     "eemd",
