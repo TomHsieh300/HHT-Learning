@@ -21,8 +21,9 @@ ground truth.
 | Instantaneous frequency (phase gradient) | done, tested |
 | Hilbert spectrum, marginal spectrum | done, tested |
 | EEMD, CEEMD, CEEMDAN | done, tested |
-| Comparison against MATLAB `emd` | not yet |
-| Compiled / real-time (sliding window) core | not yet |
+| Compiled core | partial: opt-in numba path for the spline (`HHT_NUMBA=1`) |
+| Comparison against MATLAB `emd` | not done: the defaults differ, so the IMFs do not match value for value |
+| Real-time (sliding window) core | not planned |
 
 ## Install and test
 
