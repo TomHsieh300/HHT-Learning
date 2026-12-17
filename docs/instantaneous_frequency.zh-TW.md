@@ -40,7 +40,7 @@ IF 回答的是「相位此刻前進得多快？」對於純粹的穩態 tone，
 所以 $`\bar z\dot z=a\dot a+i\,a^2\dot\theta`$ ，因此
 
 ```math
-\boxed{\ \dot\theta=\frac{\operatorname{Im}(\bar z\,\dot z)}{|z|^2}
+\boxed{\ \dot\theta=\frac{\mathrm{Im}(\bar z\,\dot z)}{|z|^2}
 =\frac{x\,\dot y-y\,\dot x}{x^2+y^2}\ },\qquad y=\mathcal H[x].
 ```
 
@@ -148,7 +148,7 @@ Spike 恰好落在振幅約為典型值 10 % 的地方。這就是為什麼 **Hi
 ```math
 \hat f_L[n]=\frac{f_s}{2\pi}\,\frac{\theta[n+L]-\theta[n-L]}{2L}
 \ \Longrightarrow\
-\operatorname{std}(\hat f_L)\approx\frac{f_s\,\sigma\sqrt2}{4\pi\,a\,L}.
+\mathrm{std}(\hat f_L)\approx\frac{f_s\,\sigma\sqrt2}{4\pi\,a\,L}.
 ```
 
 （ $`L=1`$ 基本上就是 `instantaneous_frequency()` 做的事。）這個公式有兩點值得看：
