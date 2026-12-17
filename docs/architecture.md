@@ -50,8 +50,8 @@ src/hht/
 | `methods` | Thin dispatcher from a `method` name to `emd`, `eemd` or `ceemdan`. | `decompose` |
 | `ensemble` | Noise-assisted averaging of many decompositions. | `eemd`, `ceemdan`, `EnsembleResult` |
 | `analytic` | Fourier-domain analytic signal and the instantaneous quantities. | `analytic_signal`, `hilbert`, `instantaneous_frequency`, `InstantaneousFrequency` |
-| `spectrum` | Binning instantaneous frequency and amplitude into a time-frequency density. | `hilbert_spectrum`, `marginal_spectrum`, `HilbertSpectrum` |
-| `spline` | Natural cubic spline via the Thomas algorithm. | `natural_cubic_spline` |
+| `spectrum` | Binning instantaneous frequency and amplitude into a time-frequency density; a grid with many cells per sample is filled sparsely. | `hilbert_spectrum`, `marginal_spectrum`, `HilbertSpectrum` |
+| `spline` | Natural cubic spline via the Thomas algorithm; the solve and the evaluation can be compiled with numba. | `natural_cubic_spline` |
 | `_input` | The one place where outside signals and time axes are checked. | none (private) |
 
 No public name equals a submodule name, so `import hht.decomposition` always returns the module and
@@ -316,7 +316,7 @@ sequenceDiagram
 | Mirror extension is the default boundary treatment. | The raw-extrema alternative gave smaller end errors on clean signals but very large ones on noisy data (see [emd_algorithms.md](emd_algorithms.md)). |
 | No SciPy. | The spline and the Hilbert transform are part of what the tutorials teach. |
 | `n_jobs` parallelises over whole trials, with the noise drawn in the calling process and the results combined in submission order. | The speed-up needs no native code, and the output is bit-for-bit the same for every `n_jobs`, so it never needs a separate golden file. |
-| The numba path of the tridiagonal solver is opt-in (`HHT_NUMBA=1`) and compiles the same `_thomas` function without `fastmath`. | The reference stays readable Python, operation order is kept and `test_spline_accel.py` asserts `array_equal` between the two paths, and the second of import and compile time is not charged to short runs. |
+| The numba path is opt-in (`HHT_NUMBA=1`) and compiles the same `_thomas` and `_eval_sorted` functions without `fastmath`; the evaluation computes `a**3` as `math.pow`, because `a*a*a` rounds differently from NumPy. | The reference stays readable Python, operation order is kept and `test_spline_accel.py` asserts `array_equal` between the two paths, and the second of import and compile time is not charged to short runs. |
 
 Known limits: the spline solver is a Python loop (a profile shows it is 40 to 50% of the time on noisy
 signals and under 10% on clean ones; `HHT_NUMBA=1` removes most of it), and nothing here estimates uncertainty on an instantaneous

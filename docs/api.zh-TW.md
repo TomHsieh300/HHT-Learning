@@ -219,7 +219,7 @@ hilbert_spectrum(imfs, fs=1.0, *, n_freq=128, fmin=0.0, fmax=None,
 | `fs` | 取樣率（必須為正）。 |
 | `n_freq` | 涵蓋 `[fmin, fmax)` 的線性頻率 bin 數（至少 1）。 |
 | `fmin`、`fmax` | 頻率範圍；`fmax` 預設為 Nyquist 頻率 `fs / 2`，且必須大於 `fmin`。 |
-| `n_time` | 時間 bin 數；`None` 表示每個樣本一個 bin。介於 1 與 `N` 之間。 |
+| `n_time` | 時間 bin 數；`None` 表示每個樣本一個 bin。介於 1 與 `N` 之間。每個樣本一個 bin 時，格子有 `n_freq * N` 個格，填格子時只動到有收到權重的格；結果與整個格子密集填入相同。 |
 | `power` | 振幅權重的指數（`2` 為能量，`1` 為振幅）；必須為正。 |
 | `trim` | 每個 IMF 兩端各排除的樣本數（end effect）；需 `0 <= trim` 且 `2 * trim < N`。 |
 | `t0` | 第一個樣本的時間。 |
@@ -257,7 +257,7 @@ natural_cubic_spline(xk, yk, xq) -> ndarray
 在查詢位置 `xq` 上計算通過節點 `(xk, yk)` 的 natural cubic spline（兩端節點的二階導數為零），以 Thomas algorithm 解三對角方程組。超出 `[xk[0], xk[-1]]` 的部分，會把兩端的區段延伸出去。
 **丟出** `ValueError`：節點少於 2 個、`len(xk) != len(yk)`，或 `xk` 不是嚴格遞增。
 
-**可選的加速。** 三對角求解是 Python 迴圈，也是噪訊訊號上最大的單一成本。安裝 numba（`pip install ".[fast]"`）並設定環境變數 `HHT_NUMBA=1`，就會把同一個函式在不開 `fastmath` 的情況下編譯，浮點運算會維持原本的順序。這是編譯器的性質，不是本套件的保證：`tests/test_spline_accel.py` 斷言兩條路徑 `array_equal`，[bench_parallel.py](bench_parallel.py) 的 `numba` 部分也會印出同樣的比對，所以在你依賴的平台或 numba 版本上請執行其中一個。預設關閉，因為 import numba 與編譯約需一秒，比一次短的分解還久；若設了 `HHT_NUMBA=1` 卻沒裝 numba，第一次呼叫會丟出 `ImportError`，而不是悄悄走慢的路徑。`n_jobs > 1` 的 worker 行程會繼承這個變數。
+**可選的加速。** 三對角求解（一個 Python 迴圈）與在每個查詢點上對 spline 求值，是 `emd` 最大的兩項成本。安裝 numba（`pip install ".[fast]"`）並設定環境變數 `HHT_NUMBA=1`，就會把這兩者編譯起來，用的是同樣的程式碼、不開 `fastmath`，浮點運算會維持原本的順序。這是編譯器的性質，不是本套件的保證：`tests/test_spline_accel.py` 斷言兩條路徑 `array_equal`，[bench_parallel.py](bench_parallel.py) 的 `numba` 部分也會印出同樣的比對，所以在你依賴的平台或 numba 版本上請執行其中一個。預設關閉，因為 import numba 與編譯約需一秒，比一次短的分解還久；若設了 `HHT_NUMBA=1` 卻沒裝 numba，第一次呼叫會丟出 `ImportError`，而不是悄悄走慢的路徑。`n_jobs > 1` 的 worker 行程會繼承這個變數。編譯後的求值只接受遞增排列的查詢點（EMD 傳入的就是這種）；其他的 `xq`（未排序、含 NaN，或不是 1 維）會像沒設 `HHT_NUMBA` 時一樣由 NumPy 求值。
 
 ## 套件 metadata
 

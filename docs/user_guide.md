@@ -120,20 +120,35 @@ On this 2000-sample signal with `n_ensemble=30`, `eemd` and `ceemd` took about 3
 long as `emd`, and `ceemdan` about 63 times (0.01 s, 0.37 s, 0.38 s and 0.65 s on the machine that
 printed these numbers; the ratios are indicative, the seconds are not). The spline solver is a
 Python loop, so the cost grows with the record length. 
-With numba installed, `HHT_NUMBA=1` compiles that loop (see
+With numba installed, `HHT_NUMBA=1` compiles that loop and the evaluation of the spline (see
 [api.md](api.md#natural_cubic_spline)). [bench_parallel.py](bench_parallel.py) `numba` times the same
 calls with it off and on (second of three runs, the compile done before timing; the speed-up was
-1.6 to 2.0 times in every run) and checks that the IMFs are identical:
+2.2 to 3.8 times in every run) and checks that the IMFs are identical:
 
 | call | `HHT_NUMBA` unset | `HHT_NUMBA=1` | speed-up | identical IMFs |
 |---|---|---|---|---|
-| `emd`, 20000 samples | 0.13 s | 0.07 s | 1.87x | yes |
-| `emd`, 1000000 samples, 4 IMFs | 6.42 s | 3.87 s | 1.66x | yes |
-| `eemd`, 2000 samples, 30 draws | 0.35 s | 0.17 s | 2.04x | yes |
-| `ceemdan`, 2000 samples, 30 draws | 0.75 s | 0.40 s | 1.87x | yes |
+| `emd`, 20000 samples | 0.12 s | 0.04 s | 3.09x | yes |
+| `emd`, 1000000 samples, 4 IMFs | 6.38 s | 1.75 s | 3.64x | yes |
+| `eemd`, 2000 samples, 30 draws | 0.40 s | 0.16 s | 2.55x | yes |
+| `ceemdan`, 2000 samples, 30 draws | 0.83 s | 0.34 s | 2.42x | yes |
+| `eemd`, 20000 samples, 30 draws | 3.80 s | 1.31 s | 2.90x | yes |
+| `ceemdan`, 20000 samples, 30 draws | 8.03 s | 2.88 s | 2.79x | yes |
 
-The loop is only part of the cost, so the whole run is about twice as fast, not many times. It is
-independent of `n_jobs`, and the two can be combined.
+Only those two steps are compiled and the rest stays NumPy, so a whole run is 2 to 4 times faster,
+not tens of times. It is independent of `n_jobs`, and the two can be combined.
+
+**The spectrum grid.** With the default `n_time=None`, `hilbert_spectrum` builds a grid with
+`n_freq * N` cells, and filling it densely once per IMF used to be most of its time. The package
+now touches only the cells that receive weight whenever the grid has more than 16 cells per sample,
+with no change to the result; this needs no numba. `bench_parallel.py spectrum` times it against
+the dense fill (10 and 12 IMFs of a noisy record, `fmax=25`):
+
+| samples | dense fill | default | speed-up | identical fields |
+|---|---|---|---|---|
+| 20000 | 0.108 s | 0.043 s | 2.48x | yes |
+| 200000 | 1.435 s | 0.614 s | 2.34x | yes |
+
+With a coarse `n_time` the grid is small and the dense fill is used.
 
 **Memory.** `ceemdan` keeps the noise modes of every draw in memory: about `n_ensemble * floor(log2(n)) * n * 8` bytes with the default `max_imfs` (that many modes, plus one extra noise mode per draw), which is about 0.22 GB for 20,000 samples but about 15 GB for 1,000,000 samples and the default 100 draws. Lower `n_ensemble` or `max_imfs` for long records.
 

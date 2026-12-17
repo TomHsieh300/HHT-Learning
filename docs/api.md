@@ -261,7 +261,7 @@ IMFs onto a grid, returned as a density in both frequency and time.
 | `fs` | Sampling rate (must be positive). |
 | `n_freq` | Number of linear frequency bins over `[fmin, fmax)` (at least 1). |
 | `fmin`, `fmax` | Frequency range; `fmax` defaults to the Nyquist frequency `fs / 2` and must exceed `fmin`. |
-| `n_time` | Number of time bins; `None` keeps one per sample. Between 1 and `N`. |
+| `n_time` | Number of time bins; `None` keeps one per sample. Between 1 and `N`. With one bin per sample the grid has `n_freq * N` cells, and only the cells that receive weight are touched when filling it; the result is the same as filling it densely. |
 | `power` | Exponent of the amplitude weight (`2` energy, `1` amplitude); positive. |
 | `trim` | Samples excluded at each end of every IMF (end effect); `0 <= trim` and `2 * trim < N`. |
 | `t0` | Time of the first sample. |
@@ -306,12 +306,14 @@ Outside `[xk[0], xk[-1]]` the end segments are extended.
 **Raises** `ValueError` if there are fewer than 2 knots, `len(xk) != len(yk)`, or `xk` is not
 strictly increasing.
 
-**Optional acceleration.** The tridiagonal solve is a Python loop and is the largest single cost on
-noisy signals. With numba installed (`pip install ".[fast]"`) and the environment variable
-`HHT_NUMBA=1`, the same function is compiled without `fastmath`, so floating-point operations keep their order. That is a property of the compiler, not a guarantee of this package: `tests/test_spline_accel.py` asserts `array_equal` between the two paths, and [bench_parallel.py](bench_parallel.py) `numba` prints the same comparison, so run one of them on a platform or numba version you rely on. It is off by
+**Optional acceleration.** The tridiagonal solve (a Python loop) and the evaluation of the spline at
+every query point are the two largest costs of `emd`. With numba installed (`pip install ".[fast]"`)
+and the environment variable `HHT_NUMBA=1`, both are compiled, the same code without `fastmath`, so floating-point operations keep their order. That is a property of the compiler, not a guarantee of this package: `tests/test_spline_accel.py` asserts `array_equal` between the two paths, and [bench_parallel.py](bench_parallel.py) `numba` prints the same comparison, so run one of them on a platform or numba version you rely on. It is off by
 default because importing numba and compiling take about a second, which is more than a short
 decomposition costs; with `HHT_NUMBA=1` and no numba installed, the first call raises `ImportError`
-instead of silently running the slow path. Worker processes of `n_jobs > 1` inherit the variable.
+instead of silently running the slow path. Worker processes of `n_jobs > 1` inherit the variable. The compiled evaluation takes queries that are
+in increasing order (what EMD passes); any other `xq` (unsorted, with NaN, or not 1-D) is evaluated
+by NumPy as without `HHT_NUMBA`.
 
 ## Package metadata
 

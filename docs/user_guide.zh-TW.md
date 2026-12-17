@@ -91,16 +91,27 @@ h = marginal_spectrum(hs)                                         # 各頻率上
 
 成本：ensemble 執行就是 `n_ensemble` 次分解（`ceemd` 是 draw 數的兩倍）。在這個 2000 個樣本、`n_ensemble=30` 的訊號上，`eemd` 與 `ceemd` 約為 `emd` 的 36 倍與 37 倍時間，`ceemdan` 約 63 倍（印出這些數字的那台機器上分別是 0.01 秒、0.37 秒、0.38 秒與 0.65 秒；倍數可作參考，秒數不能）。spline 求解器是 Python 迴圈，所以成本隨紀錄長度增加。
 
-安裝 numba 後，`HHT_NUMBA=1` 會把這個迴圈編譯起來（見 [api.zh-TW.md](api.zh-TW.md#natural_cubic_spline)）。[bench_parallel.py](bench_parallel.py) 的 `numba` 部分用同樣的呼叫比較關閉與開啟（三次執行中的第二次，編譯在計時前完成；每次的加速都在 1.6 到 2.0 倍之間），並檢查 IMF 是否相同：
+安裝 numba 後，`HHT_NUMBA=1` 會把這個迴圈與 spline 的求值編譯起來（見 [api.zh-TW.md](api.zh-TW.md#natural_cubic_spline)）。[bench_parallel.py](bench_parallel.py) 的 `numba` 部分用同樣的呼叫比較關閉與開啟（三次執行中的第二次，編譯在計時前完成；每次的加速都在 2.2 到 3.8 倍之間），並檢查 IMF 是否相同：
 
 | 呼叫 | `HHT_NUMBA` 未設 | `HHT_NUMBA=1` | 加速 | IMF 相同 |
 |---|---|---|---|---|
-| `emd`，20000 個樣本 | 0.13 s | 0.07 s | 1.87 倍 | 是 |
-| `emd`，1000000 個樣本、4 個 IMF | 6.42 s | 3.87 s | 1.66 倍 | 是 |
-| `eemd`，2000 個樣本、30 次 draw | 0.35 s | 0.17 s | 2.04 倍 | 是 |
-| `ceemdan`，2000 個樣本、30 次 draw | 0.75 s | 0.40 s | 1.87 倍 | 是 |
+| `emd`，20000 個樣本 | 0.12 s | 0.04 s | 3.09 倍 | 是 |
+| `emd`，1000000 個樣本、4 個 IMF | 6.38 s | 1.75 s | 3.64 倍 | 是 |
+| `eemd`，2000 個樣本、30 次 draw | 0.40 s | 0.16 s | 2.55 倍 | 是 |
+| `ceemdan`，2000 個樣本、30 次 draw | 0.83 s | 0.34 s | 2.42 倍 | 是 |
+| `eemd`，20000 個樣本、30 次 draw | 3.80 s | 1.31 s | 2.90 倍 | 是 |
+| `ceemdan`，20000 個樣本、30 次 draw | 8.03 s | 2.88 s | 2.79 倍 | 是 |
 
-迴圈只是成本的一部分，所以整體約快一倍，而不是好幾倍。它與 `n_jobs` 互不相干，兩者可以合用。
+只有這兩個步驟被編譯，其餘仍是 NumPy，所以整體快 2 到 4 倍，而不是幾十倍。它與 `n_jobs` 互不相干，兩者可以合用。
+
+**頻譜格子。** 預設 `n_time=None` 時，`hilbert_spectrum` 會建出有 `n_freq * N` 個格的格子，過去每個 IMF 都密集地填一次，是它大部分的時間。現在只要格子每個樣本對應超過 16 個格，套件就只動到有收到權重的格，結果不變；這不需要 numba。`bench_parallel.py spectrum` 把它和密集填入相比（噪訊紀錄的 10 個與 12 個 IMF，`fmax=25`）：
+
+| 樣本數 | 密集填入 | 預設 | 加速 | 各欄位相同 |
+|---|---|---|---|---|
+| 20000 | 0.108 s | 0.043 s | 2.48 倍 | 是 |
+| 200000 | 1.435 s | 0.614 s | 2.34 倍 | 是 |
+
+`n_time` 較粗時格子很小，就用密集填入。
 
 **記憶體。** `ceemdan` 會把每次 draw 的雜訊 mode 全部留在記憶體裡：預設 `max_imfs` 時約為 `n_ensemble * floor(log2(n)) * n * 8` bytes，2 萬個樣本約 0.22 GB，但 100 萬個樣本、預設 100 次 draw 時約 15 GB。紀錄很長時請降低 `n_ensemble` 或 `max_imfs`。
 
