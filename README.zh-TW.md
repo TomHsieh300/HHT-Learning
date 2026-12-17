@@ -58,7 +58,7 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 | `emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100)` | 分解成 IMF 與 residue（`EMDResult`） |
 | `find_extrema(x)` | 內部極大值與極小值的索引 |
 | `natural_cubic_spline(xk, yk, xq)` | natural cubic spline 內插 |
-| `analytic_signal(x)` | 複數 analytic signal $x + i\mathcal H[x]$ |
+| `analytic_signal(x)` | 複數 analytic signal $`x + i\mathcal H[x]`$ |
 | `hilbert(x)` | Hilbert transform（analytic signal 的虛部） |
 | `instantaneous_frequency(x, fs=1.0)` | 頻率、振幅與相位（`InstantaneousFrequency`） |
 
@@ -87,7 +87,7 @@ python docs/demo_hilbert_if.py
 
 * **極值：** plateau 算一個極值，位置在最後一個樣本；端點永遠不是極值。
 * **Envelope：** 通過極值的 natural cubic spline，並對兩端做鏡射延拓以減輕 end effect。
-* **Sifting 停止條件：** $\sum m^2/\sum h^2$ < `sd_threshold`（預設 0.05，比 MATLAB `emd` 的 0.2 嚴格，
+* **Sifting 停止條件：** $`\sum m^2/\sum h^2`$ < `sd_threshold`（預設 0.05，比 MATLAB `emd` 的 0.2 嚴格，
   所以結果不會與它完全一致），或達到 `max_sifts`。
 * **分解停止條件：** residue 的極值少於 3 個、取出的 IMF 只帶有 residue 能量中可忽略的一小部分，
   或達到 `max_imfs`。

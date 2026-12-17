@@ -62,7 +62,7 @@ see the tutorials below.
 | `emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100)` | decompose into IMFs plus a residue (`EMDResult`) |
 | `find_extrema(x)` | indices of interior maxima and minima |
 | `natural_cubic_spline(xk, yk, xq)` | natural cubic spline interpolation |
-| `analytic_signal(x)` | complex analytic signal $x + i\mathcal H[x]$ |
+| `analytic_signal(x)` | complex analytic signal $`x + i\mathcal H[x]`$ |
 | `hilbert(x)` | Hilbert transform (imaginary part of the analytic signal) |
 | `instantaneous_frequency(x, fs=1.0)` | frequency, amplitude and phase (`InstantaneousFrequency`) |
 
@@ -92,7 +92,7 @@ python docs/demo_hilbert_if.py
 
 * **Extrema:** a plateau counts as one extremum at its last sample; endpoints are never extrema.
 * **Envelopes:** natural cubic spline through the extrema, mirror-extended about both ends to soften the end effect.
-* **Sifting stops** when $\sum m^2/\sum h^2$ < `sd_threshold` (default 0.05, stricter than the 0.2 used by MATLAB's `emd`, so results will not match it exactly) or after `max_sifts`.
+* **Sifting stops** when $`\sum m^2/\sum h^2`$ < `sd_threshold` (default 0.05, stricter than the 0.2 used by MATLAB's `emd`, so results will not match it exactly) or after `max_sifts`.
 * **Decomposition stops** when the residue has fewer than 3 extrema, when an extracted IMF carries a negligible fraction of the residue energy, or at `max_imfs`.
 * **Uneven sampling** is accepted by `emd(x, t=...)`, but the FFT-based Hilbert transform requires uniform samples.
 

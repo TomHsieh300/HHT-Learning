@@ -81,8 +81,8 @@ geometrically.
 Be careful to separate two claims.
 
 **Claim 1 (trivial): the pieces add back up.** The decomposition is *defined* by
-subtraction. After extracting IMF₁, the remainder is $x-\mathrm{IMF}_1$; and so on.
-So $x=\sum_k \mathrm{IMF}_k+r$ must hold, and it does to $9\times10^{-16}$. This says
+subtraction. After extracting IMF₁, the remainder is $`x-\mathrm{IMF}_1`$; and so on.
+So $`x=\sum_k \mathrm{IMF}_k+r`$ must hold, and it does to $`9\times10^{-16}`$. This says
 nothing about whether the pieces are meaningful.
 
 **Claim 2 (non-trivial): each piece is an IMF.** This is what the sifting
@@ -117,9 +117,9 @@ makes no progress").
 
 Build a signal from three known parts (Exp E2; 40 s at 100 Hz):
 
-* component 1: an **amplitude-modulated 8 Hz** tone, $(1+0.3\cos2\pi\,0.25t)\cos 2\pi\,8t$;
+* component 1: an **amplitude-modulated 8 Hz** tone, $`(1+0.3\cos2\pi\,0.25t)\cos 2\pi\,8t`$;
 * component 2: a **chirp** sweeping from 1 Hz to 2.6 Hz, amplitude 1.5;
-* component 3: a **linear trend** $0.05\,t$.
+* component 3: a **linear trend** $`0.05\,t`$.
 
 Their sum looks like a messy wave on a ramp. Run `emd`:
 
@@ -187,16 +187,16 @@ noise is present, which is when you must report the setting.
 ## 6. Why an IMF, and only an IMF, can be Hilbert-transformed into a frequency
 
 [The instantaneous-frequency tutorial](instantaneous_frequency.md) defines
-frequency as the rotation rate of the analytic signal $z=x+i\mathcal H[x]$:
-$f=\dot\theta/2\pi$. That definition only produces a sensible number if the
-point $z(t)$ does the right thing in the complex plane. Plot $z$ for three of the
+frequency as the rotation rate of the analytic signal $`z=x+i\mathcal H[x]`$:
+$`f=\dot\theta/2\pi`$. That definition only produces a sensible number if the
+point $`z(t)`$ does the right thing in the complex plane. Plot $`z`$ for three of the
 signals of Section 2 (Exp E3), with the red plus marking the origin:
 
 ![Complex plane](figures/imf_complex_plane.png)
 
 * **A (IMF): a circle around the origin.** The point rotates once per cycle,
-  always counter-clockwise. Its angle $\theta$ increases steadily, so
-  $\dot\theta>0$ is a real frequency. Net phase advance: 17.97 cycles in 6 s,
+  always counter-clockwise. Its angle $`\theta`$ increases steadily, so
+  $`\dot\theta>0`$ is a real frequency. Net phase advance: 17.97 cycles in 6 s,
   i.e. 3.00 Hz, which is the right answer.
 * **B (offset): a circle that does not contain the origin.** The point still
   moves around a circle, but the circle is centred at +1.5, so the *angle seen
@@ -211,7 +211,7 @@ signals of Section 2 (Exp E3), with the red plus marking the origin:
   (one extremum between zero crossings): **it forbids the small loops.**
 
 So the two IMF conditions are not bookkeeping; they are the **geometric
-requirement that $z(t)$ circles the origin once per oscillation without back-tracking**.
+requirement that $`z(t)`$ circles the origin once per oscillation without back-tracking**.
 When that holds, the phase is monotone, and its derivative is a legitimate
 instantaneous frequency. It also gives a clean consistency check: the number of
 cycles the phase advances equals the number of zero crossings divided by two
@@ -229,9 +229,9 @@ f1 = instantaneous_frequency(res.imfs[0], fs=100.0)   # .frequency, .amplitude
 
 | Hilbert applied to | result (interior, 4 s trimmed at each end) |
 |---|---|
-| the raw sum $x$ | IF between −20.0 and +28.8 Hz, **negative 21 % of the time**: nonsense |
-| IMF1 | median **8.006 Hz** (truth 8), IQR 7.98 to 8.03, never negative; amplitude matches the true envelope $1+0.3\cos$ to RMS 0.008 |
-| IMF2 | tracks the true chirp $1+0.04t$ with RMS error **0.015 Hz** (max 0.070), corr 0.9992 |
+| the raw sum $`x`$ | IF between −20.0 and +28.8 Hz, **negative 21 % of the time**: nonsense |
+| IMF1 | median **8.006 Hz** (truth 8), IQR 7.98 to 8.03, never negative; amplitude matches the true envelope $`1+0.3\cos`$ to RMS 0.008 |
+| IMF2 | tracks the true chirp $`1+0.04t`$ with RMS error **0.015 Hz** (max 0.070), corr 0.9992 |
 
 Same data, same transform. The only difference is that the IMFs satisfy the two
 conditions. **That is the entire reason HHT is "EMD, then Hilbert".**
@@ -255,7 +255,7 @@ conditions. **That is the entire reason HHT is "EMD, then Hilbert".**
 1. **Energy:** is it a meaningful fraction of the variance, or debris (≈ 0 %)?
 2. **Counting:** |extrema − zero crossings| ≤ 1 (or small).
 3. **Local mean** ≈ 0 relative to the amplitude (ratio near 0.00x).
-4. **Instantaneous frequency**: no negative values, within $[0,f_s/2]$.
+4. **Instantaneous frequency**: no negative values, within $`[0,f_s/2]`$.
 5. **Agreement** with the zero-crossing frequency (half-cycle spacing).
 6. **Trim the ends** by several cycles.
 7. **Report settings** (stopping threshold, end treatment).
@@ -265,10 +265,10 @@ conditions. **That is the entire reason HHT is "EMD, then Hilbert".**
 1. Extend Exp E6 and find the upper chirp frequency at which the correlation of
    IMF1 with component 1 first drops below 0.99. How does it depend on the amplitudes?
 2. Construct a signal that satisfies condition 1 but not condition 2, and one that
-   satisfies condition 2 on average but not condition 1. Plot $z$ for each.
+   satisfies condition 2 on average but not condition 1. Plot $`z`$ for each.
 3. Take IMF1 from Section 4 and compute the Fourier spectrum. How many
    significant lines does an amplitude-modulated IMF have?
-4. Add white noise ($\sigma=0.3$) to the Section 4 signal. How do the energies of
+4. Add white noise ($`\sigma=0.3`$) to the Section 4 signal. How do the energies of
    the IMFs and the IF of IMF2 change? (This previews the noise-assisted methods.)
 5. Prove that for an IMF with a monotone phase, the number of cycles equals
    half the number of zero crossings.
