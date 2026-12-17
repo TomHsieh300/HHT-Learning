@@ -1,6 +1,7 @@
 """Hilbert-Huang Transform from scratch."""
 
 from .emd import EMDResult, emd, find_extrema
+from .ensemble import EnsembleResult, ceemdan, eemd
 from .hilbert import (
     InstantaneousFrequency,
     analytic_signal,
@@ -11,6 +12,9 @@ from .spectrum import HilbertSpectrum, hilbert_spectrum, marginal_spectrum
 from .spline import natural_cubic_spline
 
 __all__ = [
+    "EnsembleResult",
+    "ceemdan",
+    "eemd",
     "EMDResult",
     "HilbertSpectrum",
     "InstantaneousFrequency",
