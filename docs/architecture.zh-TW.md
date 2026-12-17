@@ -17,7 +17,7 @@
 
 * **從頭寫起、可讀。** 執行期只依賴 NumPy；spline、sifting 與 Hilbert transform 都明寫出來，每一步都能檢視、也能在教材中引用。
 * **數字穩定。** 教材引用的是這份程式碼的結果，所以重構不能改變任何輸出；golden test 把它們固定下來。
-* **公開介面小。** `hht.__all__` 只有十五個公開名稱（外加 `__version__`），其餘都是內部的。
+* **公開介面小。** `hht.__all__` 只有十六個公開名稱（外加 `__version__`），其餘都是內部的。
 * **早失敗，內部信任。** 輸入只在公開邊界驗證一次；內部函式假設資料有效。
 
 ## 套件與模組
@@ -27,6 +27,7 @@ src/hht/
 ├── __init__.py       公開 API：re-export、__version__
 ├── options.py        EMDOptions：sifting 選項，只驗證一次
 ├── decomposition.py  emd、find_extrema、EMDResult；sifting 與停止規則
+├── methods.py        decompose：四種方法的單一入口
 ├── ensemble.py       eemd、ceemdan、EnsembleResult
 ├── analytic.py       analytic_signal、hilbert、instantaneous_frequency
 ├── spectrum.py       hilbert_spectrum、marginal_spectrum、HilbertSpectrum
@@ -39,6 +40,7 @@ src/hht/
 |---|---|---|
 | `options` | 六個 sifting 選項、它們的預設值與驗證，放在一個 frozen 值裡。 | `EMDOptions` |
 | `decomposition` | 極值、envelope、sifting、兩種停止規則、EMD 主迴圈。 | `emd`、`find_extrema`、`EMDResult` |
+| `methods` | 依 `method` 名稱分派到 `emd`、`eemd`、`ceemdan` 的薄函式。 | `decompose` |
 | `ensemble` | 對許多分解做雜訊輔助的平均。 | `eemd`、`ceemdan`、`EnsembleResult` |
 | `analytic` | 頻域的 analytic signal 與瞬時量。 | `analytic_signal`、`hilbert`、`instantaneous_frequency`、`InstantaneousFrequency` |
 | `spectrum` | 把 instantaneous frequency 與振幅分箱成時間–頻率密度。 | `hilbert_spectrum`、`marginal_spectrum`、`HilbertSpectrum` |
@@ -57,6 +59,7 @@ flowchart TB
         init["__init__"]
     end
     subgraph high["高階"]
+        methods["methods"]
         ensemble["ensemble"]
         spectrum["spectrum"]
     end
@@ -69,7 +72,9 @@ flowchart TB
         spline["spline"]
         input["_input"]
     end
-    init --> ensemble & spectrum & decomposition & analytic & options & spline
+    init --> methods & ensemble & spectrum & decomposition & analytic & options & spline
+    methods --> decomposition
+    methods --> ensemble
     ensemble --> decomposition
     ensemble --> options
     ensemble --> input
@@ -128,6 +133,9 @@ classDiagram
         +dt: ndarray
         +dropped: float
     }
+    class decompose {
+        <<function>>
+    }
     class emd {
         <<function>>
     }
@@ -146,6 +154,9 @@ classDiagram
     class marginal_spectrum {
         <<function>>
     }
+    decompose ..> emd : method emd
+    decompose ..> eemd : method eemd 與 ceemd
+    decompose ..> ceemdan : method ceemdan
     emd ..> EMDOptions : 由關鍵字參數建立
     emd ..> EMDResult : 回傳
     eemd ..> EMDOptions : 轉換 emd_options
@@ -164,7 +175,7 @@ classDiagram
 
 ```mermaid
 flowchart LR
-    x["訊號 x（與時間 t）"] -->|emd / eemd / ceemdan| imfs["IMF + residue"]
+    x["訊號 x（與時間 t）"] -->|decompose，或直接呼叫 emd / eemd / ceemdan| imfs["IMF + residue"]
     imfs -->|對每個 IMF 做 instantaneous_frequency| inst["頻率、振幅、相位"]
     inst -->|hilbert_spectrum 分箱| hs["Hilbert spectrum H(f, t)"]
     hs -->|marginal_spectrum| marg["marginal spectrum h(f)"]
@@ -316,4 +327,4 @@ flowchart LR
     inst --> smoke["import hht，hht.__version__"]
 ```
 
-版本只在 `pyproject.toml` 宣告一次；`hht.__version__` 從已安裝 distribution 的 metadata 讀取。wheel 內含八個模組與 `py.typed`。
+版本只在 `pyproject.toml` 宣告一次；`hht.__version__` 從已安裝 distribution 的 metadata 讀取。wheel 內含九個模組與 `py.typed`。

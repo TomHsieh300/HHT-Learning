@@ -74,6 +74,7 @@ built (modules, dependencies, UML and flow diagrams): [docs/architecture.md](doc
 | Function | Purpose |
 |---|---|
 | `emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100, stopping="sd", boundary="mirror", interpolation="cubic")` (plus `theta1`, `theta2`, `alpha` for `stopping="rilling"`) | decompose into IMFs plus a residue (`EMDResult`) |
+| `decompose(x, t=None, *, method="emd", **options)` | one entry point: `method` is `"emd"`, `"eemd"`, `"ceemd"` or `"ceemdan"`; returns that method's result |
 | `find_extrema(x)` | indices of interior maxima and minima |
 | `natural_cubic_spline(xk, yk, xq)` | natural cubic spline interpolation |
 | `analytic_signal(x)` | complex analytic signal $`x + i\mathcal H[x]`$ |

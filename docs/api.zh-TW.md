@@ -3,6 +3,7 @@
 這裡列出的名稱都能從最上層套件匯入（`from hht import ...`），也是支援的公開介面。以底線開頭的模組與名稱屬於內部實作，可能不經通知就改動。各部分如何組合，見 [architecture.zh-TW.md](architecture.zh-TW.md)。
 
 * [慣例](#慣例)
+* [選擇方法](#選擇方法)：`decompose`
 * [分解](#分解)：`emd`、`EMDOptions`、`EMDResult`、`find_extrema`
 * [Ensemble 方法](#ensemble-方法)：`eemd`、`ceemdan`、`EnsembleResult`
 * [Hilbert transform 與 instantaneous frequency](#hilbert-transform-與-instantaneous-frequency)：`analytic_signal`、`hilbert`、`instantaneous_frequency`、`InstantaneousFrequency`
@@ -19,6 +20,31 @@
 * **結果**是 `NamedTuple`，可以解包（`imfs, residue, n_sifts = emd(x)`）或用欄位名稱讀取（`res.imfs`）。
 * **隨機性**只來自 `eemd` 與 `ceemdan` 的 `seed` 參數；seed 相同，輸出就能重現。`emd` 與其他函式都是確定性的。
 * **輸入只在進入處驗證一次**（也就是公開函式）；其後的程式碼信任收到的資料。
+
+## 選擇方法
+
+### `decompose`
+
+```python
+decompose(x, t=None, *, method="emd", **options) -> EMDResult | EnsembleResult
+```
+
+四種方法的單一入口。它只是一個薄的分派函式：用 `x`、`t` 和 `options` 呼叫同名函式，並原封不動回傳其結果。
+
+| `method` | 呼叫 | 回傳 |
+|---|---|---|
+| `"emd"`（預設） | `emd(x, t, **options)` | [`EMDResult`](#emdresult) |
+| `"eemd"` | `eemd(x, t, **options)` | [`EnsembleResult`](#ensembleresult) |
+| `"ceemd"` | `eemd(x, t, complementary=True, **options)` | `EnsembleResult` |
+| `"ceemdan"` | `ceemdan(x, t, **options)` | `EnsembleResult` |
+
+**丟出** `ValueError`：`method` 未知（訊息會列出可選的值），或同時給了 `"ceemd"` 與 `complementary`（`"ceemd"` 已經蘊含它）。所選方法不接受的選項（`"emd"` 搭配 `n_ensemble`、`"ceemdan"` 搭配 `complementary`）會丟 `TypeError`，與直接呼叫該方法的行為相同。回傳型別取決於方法；若需要區分，可用 `isinstance` 判斷，或用你傳入的方法名稱。
+
+```python
+from hht import decompose
+
+res = decompose(x, t, method="ceemdan", n_ensemble=50, seed=0)
+```
 
 ## 分解
 

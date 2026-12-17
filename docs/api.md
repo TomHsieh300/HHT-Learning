@@ -5,6 +5,7 @@ the supported public surface. Modules and names that start with an underscore ar
 may change without notice. How the pieces fit together is in [architecture.md](architecture.md).
 
 * [Conventions](#conventions)
+* [Choosing a method](#choosing-a-method): `decompose`
 * [Decomposition](#decomposition): `emd`, `EMDOptions`, `EMDResult`, `find_extrema`
 * [Ensemble methods](#ensemble-methods): `eemd`, `ceemdan`, `EnsembleResult`
 * [Hilbert transform and instantaneous frequency](#hilbert-transform-and-instantaneous-frequency): `analytic_signal`, `hilbert`, `instantaneous_frequency`, `InstantaneousFrequency`
@@ -27,6 +28,36 @@ may change without notice. How the pieces fit together is in [architecture.md](a
   seed the output is reproducible. `emd` and everything else is deterministic.
 * **Inputs are validated once, where they enter** (the public functions). Code behind them trusts
   what it receives.
+
+## Choosing a method
+
+### `decompose`
+
+```python
+decompose(x, t=None, *, method="emd", **options) -> EMDResult | EnsembleResult
+```
+
+One entry point for the four methods. It is a thin dispatcher: it calls the function of that
+name with `x`, `t` and `options`, and returns its result unchanged.
+
+| `method` | Calls | Returns |
+|---|---|---|
+| `"emd"` (default) | `emd(x, t, **options)` | [`EMDResult`](#emdresult) |
+| `"eemd"` | `eemd(x, t, **options)` | [`EnsembleResult`](#ensembleresult) |
+| `"ceemd"` | `eemd(x, t, complementary=True, **options)` | `EnsembleResult` |
+| `"ceemdan"` | `ceemdan(x, t, **options)` | `EnsembleResult` |
+
+**Raises** `ValueError` for an unknown `method` (the message lists the choices) and for passing
+`complementary` together with `"ceemd"`, which already implies it. An option the chosen method
+does not take (`n_ensemble` with `"emd"`, `complementary` with `"ceemdan"`) raises `TypeError`,
+exactly as calling that method directly would. The result type depends on the method; use the
+`isinstance` check or the method name you passed if you need to tell them apart.
+
+```python
+from hht import decompose
+
+res = decompose(x, t, method="ceemdan", n_ensemble=50, seed=0)
+```
 
 ## Decomposition
 

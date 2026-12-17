@@ -69,6 +69,7 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 | 函式 | 用途 |
 |---|---|
 | `emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100, stopping="sd", boundary="mirror", interpolation="cubic")`（`stopping="rilling"` 另有 `theta1`、`theta2`、`alpha`） | 分解成 IMF 與 residue（`EMDResult`） |
+| `decompose(x, t=None, *, method="emd", **options)` | 單一入口：`method` 可為 `"emd"`、`"eemd"`、`"ceemd"`、`"ceemdan"`；回傳該方法的結果 |
 | `find_extrema(x)` | 內部極大值與極小值的索引 |
 | `natural_cubic_spline(xk, yk, xq)` | natural cubic spline 內插 |
 | `analytic_signal(x)` | 複數 analytic signal $`x + i\mathcal H[x]`$ |

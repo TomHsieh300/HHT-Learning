@@ -23,7 +23,7 @@ render on GitHub.
   Hilbert transform are written out so every step can be inspected and quoted in a tutorial.
 * **Stable numbers.** The tutorials quote results of the code, so refactoring must not change any
   output; a golden test pins them.
-* **Small public surface.** Fifteen public names (plus `__version__`) in `hht.__all__`; everything else is private.
+* **Small public surface.** Sixteen public names (plus `__version__`) in `hht.__all__`; everything else is private.
 * **Fail early, trust inside.** Inputs are validated once at the public boundary; internal
   functions assume valid data.
 
@@ -34,6 +34,7 @@ src/hht/
 ├── __init__.py       public API: re-exports, __version__
 ├── options.py        EMDOptions: the sifting options, validated once
 ├── decomposition.py  emd, find_extrema, EMDResult; sifting and stopping rules
+├── methods.py        decompose: one entry point for the four methods
 ├── ensemble.py       eemd, ceemdan, EnsembleResult
 ├── analytic.py       analytic_signal, hilbert, instantaneous_frequency
 ├── spectrum.py       hilbert_spectrum, marginal_spectrum, HilbertSpectrum
@@ -46,6 +47,7 @@ src/hht/
 |---|---|---|
 | `options` | The six sifting options, their defaults and their validation, in one frozen value. | `EMDOptions` |
 | `decomposition` | Extrema, envelopes, sifting, the two stopping rules, the EMD loop. | `emd`, `find_extrema`, `EMDResult` |
+| `methods` | Thin dispatcher from a `method` name to `emd`, `eemd` or `ceemdan`. | `decompose` |
 | `ensemble` | Noise-assisted averaging of many decompositions. | `eemd`, `ceemdan`, `EnsembleResult` |
 | `analytic` | Fourier-domain analytic signal and the instantaneous quantities. | `analytic_signal`, `hilbert`, `instantaneous_frequency`, `InstantaneousFrequency` |
 | `spectrum` | Binning instantaneous frequency and amplitude into a time-frequency density. | `hilbert_spectrum`, `marginal_spectrum`, `HilbertSpectrum` |
@@ -66,6 +68,7 @@ flowchart TB
         init["__init__"]
     end
     subgraph high["high level"]
+        methods["methods"]
         ensemble["ensemble"]
         spectrum["spectrum"]
     end
@@ -78,7 +81,9 @@ flowchart TB
         spline["spline"]
         input["_input"]
     end
-    init --> ensemble & spectrum & decomposition & analytic & options & spline
+    init --> methods & ensemble & spectrum & decomposition & analytic & options & spline
+    methods --> decomposition
+    methods --> ensemble
     ensemble --> decomposition
     ensemble --> options
     ensemble --> input
@@ -137,6 +142,9 @@ classDiagram
         +dt: ndarray
         +dropped: float
     }
+    class decompose {
+        <<function>>
+    }
     class emd {
         <<function>>
     }
@@ -155,6 +163,9 @@ classDiagram
     class marginal_spectrum {
         <<function>>
     }
+    decompose ..> emd : method emd
+    decompose ..> eemd : method eemd and ceemd
+    decompose ..> ceemdan : method ceemdan
     emd ..> EMDOptions : builds from its keywords
     emd ..> EMDResult : returns
     eemd ..> EMDOptions : coerces emd_options
@@ -174,7 +185,7 @@ arrows are the data that move between them.
 
 ```mermaid
 flowchart LR
-    x["signal x (and times t)"] -->|emd / eemd / ceemdan| imfs["IMFs + residue"]
+    x["signal x (and times t)"] -->|decompose, or emd / eemd / ceemdan directly| imfs["IMFs + residue"]
     imfs -->|instantaneous_frequency per IMF| inst["frequency, amplitude, phase"]
     inst -->|hilbert_spectrum bins them| hs["Hilbert spectrum H(f, t)"]
     hs -->|marginal_spectrum| marg["marginal spectrum h(f)"]
@@ -331,4 +342,4 @@ flowchart LR
 ```
 
 The version is declared once, in `pyproject.toml`; `hht.__version__` reads it from the installed
-distribution's metadata. The wheel contains the eight modules and `py.typed`.
+distribution's metadata. The wheel contains the nine modules and `py.typed`.
