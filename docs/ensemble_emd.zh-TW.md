@@ -149,7 +149,7 @@ r_k&=\bigl\langle M\bigl(r_{k-1}+\beta_{k-1}\,E_k(w_i)\bigr)\bigr\rangle, & d_k&
   $`\beta_{k-1}=\epsilon\,\mathrm{std}(r_{k-1})/\mathrm{std}(E_k(w_i))`$，
   使注入的雜訊標準差永遠是 $`\epsilon\,\mathrm{std}(r_{k-1})`$。
   因此小的高頻階段不會被針對整個訊號縮放的雜訊淹沒。
-  這個正規化是我們對 Colominas 等人的理解；尚未逐行與他們的參考程式碼比對。
+  這個正規化是對 Colominas 等人的一種解讀；尚未逐行與他們的參考程式碼比對。
 
 成本：先做 $`n`$ 次雜訊的完整 EMD，再每個 mode 做 $`n`$ 次 sift。
 E1 中同樣的 $`n`$ 下約為 EEMD 時間的兩倍（2.4 秒對 1.2 秒）。

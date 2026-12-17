@@ -110,7 +110,7 @@ it has fewer than 3 extrema (it is monotone): that is the **residue**, the trend
 *A caution about "can't go on forever":* this is a property you observe, not
 a theorem. A smooth remainder whose envelopes coincide with itself can make the
 sifting return ~0 every time; an implementation without a guard loops forever.
-We hit exactly this and fixed it (the `emd` commit "stop decomposing when sifting
+The `emd` function had this problem and it was fixed (the commit "stop decomposing when sifting
 makes no progress").
 
 ---
@@ -153,8 +153,8 @@ Their sum looks like a messy wave on a ramp. Run `emd`:
    still 0.998 (IMF1) and 0.999 (IMF2); with 1 → 5 Hz it falls to 0.92 and 0.96;
    with 1 → 6 Hz to 0.80 and 0.86. Separation degrades gradually as the scales approach.
 
-**What you cannot conclude from this.** We know the truth only because we built
-it. With real data there is no truth, and the decomposition is *one valid answer
+**What you cannot conclude from this.** The truth is known only because the signal was
+built for the test. With real data there is no truth, and the decomposition is *one valid answer
 of an empirical procedure*, not the unique answer.
 
 Is the answer sensitive to the stopping threshold? Exp E5 repeats the run with

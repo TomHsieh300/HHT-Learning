@@ -277,8 +277,8 @@ cycle):
   than about an octave **cannot be separated by EMD**; they come out as one
   amplitude-modulated IMF. Rilling & Flandrin (2008, Fig. 3) report a critical
   frequency ratio $`f_c\approx0.67`$ (with $`n=10`$ sifting iterations) above
-  which the tones cannot be separated whatever the amplitude ratio. Our stricter
-  stopping threshold and error criterion give a more conservative boundary,
+  which the tones cannot be separated whatever the amplitude ratio. The stricter
+  stopping threshold here and error criterion give a more conservative boundary,
   which again shows the limit depends on algorithm settings.
 * **A dominant slow tone defeats it.** If the slow tone is large enough
   ($`a`$ = slow/fast amplitude ratio; Rilling & Flandrin's transition lies between

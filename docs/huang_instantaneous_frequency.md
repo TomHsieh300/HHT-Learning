@@ -32,15 +32,15 @@ recipe, and of what they propose instead. It does three things:
    the **generalized zero-crossing (GZC)** and **Teager energy operator (TEO)**
    methods.
 
-This tutorial summarises the argument in our own words, states each algorithm as
+This tutorial summarises the argument in plain words, states each algorithm as
 the paper gives it, **implements every method from scratch in the demo script**
 (NumPy only; nothing in `src/` is changed), and runs them on test signals next
 to `hht.instantaneous_frequency`.
 
 **How claims are labelled.** *Paper:* marks something the paper states. *Here:*
 marks a number produced by `demo_huang_if.py`. Where the two disagree or the
-paper is silent, we say so. The paper's figures and tables are not reproduced;
-its speech example ("Hello") needs data we do not have, but its model function,
+paper is silent, the text says so. The paper's figures and tables are not reproduced;
+its speech example ("Hello") needs data that is not available here, but its model function,
 Eq. (42), is simple enough to reproduce (Section 5.4).
 
 **Conventions.** The paper calls the plain analytic-signal method "HT"; so do the
@@ -203,7 +203,7 @@ nonlinear.
 
 ---
 
-## 4. The methods, as the paper states them (with our implementation choices)
+## 4. The methods, as the paper states them (with the implementation choices)
 
 All methods require the data to be reduced to an IMF first; the paper says this
 explicitly for every one of them.
@@ -232,7 +232,7 @@ instead, which guarantees no dips below the data, but the paper rejects it
 because distorted waveforms give a jagged modulus. It also mentions a monotone
 Hermite spline (rejected because its slope is discontinuous).
 
-*Our choices* (the paper does not specify them): the cubic spline is
+*Implementation choices* (the paper does not specify them): the cubic spline is
 `hht.natural_cubic_spline`; the two end knots take the larger of the end sample
 and the nearest maximum; division uses a tiny floor on the envelope; iteration
 stops at $`\max|y_n|\le1+10^{-6}`$ (at most 50 passes); the maxima of $`|y|`$ are
@@ -257,15 +257,15 @@ normalised (hence $`E=0`$ identically). Weaknesses admitted: instability near
 the extrema, where $`1-F^2`$ is near zero, and sensitivity to sparse sampling,
 for which the paper suggests adding points by a local spline.
 
-*Our choices.* Eq. (35) is printed with $`F`$ over
-$`\sqrt{1-F^2}`$, which taken literally is $`\cot\phi`$; we implement the
+*Implementation choices.* Eq. (35) is printed with $`F`$ over
+$`\sqrt{1-F^2}`$, which taken literally is $`\cot\phi`$; the code uses the
 four-quadrant $`\arctan2(\sin\phi,\cos\phi)`$, which is what the surrounding
 text describes. The sign of $`\sin\phi`$ is fixed segment by segment (positive
 after a maximum of $`F`$ until the next minimum, negative after a minimum),
 $`F`$ is clipped to $`[-1,1]`$ before the square root, differentiation is
 `np.gradient`, and the median filter is applied after differentiation. An
 optional `up` argument spline-upsamples the data before normalising and
-decimates the result, following the paper's sparse-data remedy (we use 8×).
+decimates the result, following the paper's sparse-data remedy (8× here).
 
 ### 4.3 Normalized Hilbert transform (NHT, Sec. 3.3)
 
@@ -301,7 +301,7 @@ for intrawave frequency modulation; it needs band-passed or IMF data. The paper
 turns the last weakness into a use: TEO misbehaviour flags nonlinear waveform
 distortion.
 
-*Our choices.* Central differences (`np.gradient`) applied to $`x`$ and to
+*Implementation choices.* Central differences (`np.gradient`) applied to $`x`$ and to
 $`\dot x`$; samples where the ratio is not positive are returned as 0.
 
 ### 4.5 Generalized zero-crossing (GZC, Sec. 3.5)
@@ -322,7 +322,7 @@ distortion, so it returns the same frequency as a sinusoid unless the waveform i
 asymmetric. The paper uses GZC as the baseline "mean": any method that disagrees
 grossly with it in the mean is deemed wrong.
 
-*Our choices.* Eq. (41) is printed as
+*Implementation choices.* Eq. (41) is printed as
 $`\tfrac1{12}\bigl(1/T_1+\sum 1/T_{2j}+\sum 1/T_{4j}\bigr)`$, and it is correct
 when the $`T`$ are the raw lengths of the intervals (quarter, half and whole
 period): for a sinusoid of period $`P`$ it gives
@@ -400,7 +400,7 @@ Reading the table honestly:
   those are exactly the cases below (the Duffing model, the intrawave signal)
   where the methods separate. A narrow-band, slowly modulated signal is the
   regime in which the plain analytic signal is already enough (see
-  [bedrosian.md](bedrosian.md)); the table therefore checks that our
+  [bedrosian.md](bedrosian.md)); the table therefore checks that these
   implementations do no harm there, not that they win.
 * On the intrawave signal the analytic signal and NHT share the same error
   (0.2281 Hz): the signal has unit amplitude already, so normalisation changes
@@ -415,8 +415,8 @@ Reading the table honestly:
   frequency, at 19.4 samples per cycle). A likely cause, consistent with the sparse-data
   warning in the paper, is that sampled peaks fall short of the true peaks by
   varying amounts, so the normalisation flattens the carrier tops, and
-  $`\sqrt{1-F^2}`$ near an extremum amplifies the error (we did not isolate this
-  mechanism separately; the 8× result below supports it). Eight-fold upsampling
+  $`\sqrt{1-F^2}`$ near an extremum amplifies the error (this
+  mechanism was not isolated separately; the 8× result below supports it). Eight-fold upsampling
   reduces it to 0.011–0.017 Hz. A sweep over sampling rates is in Exercise 2. So
   the paper's remedy is needed, not optional, at this sampling density.
 * TEO errs on all four: a bias of 0.18 Hz even for a pure 10.3 Hz tone (a
@@ -483,11 +483,11 @@ signal, as they should be. But they do not rank the *IF errors*: the Duffing
 model's NHT index has mean 0.0465 and maximum 0.364 (large) while its NHT IF
 error is only 0.0028 Hz rms, and the AM-FM index of 3.8e-5 coexists with IF error
 0.0046 Hz. The paper itself says the index is a necessary-condition guide, not a
-measure of IF error; our numbers agree.
+measure of IF error; the numbers agree.
 
 ### 5.4 The paper's damped chirp Duffing model
 
-This is the paper's validation function, Eq. (42) as we read it ($`t=0,1,\dots,1024`$,
+This is the paper's validation function, Eq. (42) as read here ($`t=0,1,\dots,1024`$,
 sampling rate 1):
 
 ```math
@@ -530,7 +530,7 @@ of the record hurts).
 
 **Agreement with the paper.** The ranking of the paper's Figs. 16–20 is
 reproduced: DQ best, NHT a clear improvement on HT, HT with negative values near
-the end, GZC a stable mean, TEO erratic with zeros. Our TEO is not the worst by
+the end, GZC a stable mean, TEO erratic with zeros. The TEO here is not the worst by
 rms (the HT is, 0.0168 against 0.0124), though TEO has the worst amplitude error;
 the paper's ratio plots (Figs. 19–20) are not reproduced here.
 
@@ -576,7 +576,7 @@ signal of the sum, red.*
 
 So the same data can be described as two Fourier lines (9 and 11 Hz) or as a
 10 Hz carrier with a 1 Hz rectified envelope. The paper's position is that both are
-correct. Our numbers show the second description is computable, at the price of
+correct. The numbers show the second description is computable, at the price of
 $`\pi`$ phase jumps.
 
 ![normalization](figures/huangif_normalization.png)
@@ -587,7 +587,7 @@ carrier after two passes and the product envelope (bottom).*
 
 ---
 
-## 6. Paper's claims against what we reproduced
+## 6. Paper's claims against the reproduced results
 
 | Paper's claim | Status here |
 |---|---|
@@ -599,7 +599,7 @@ carrier after two passes and the product envelope (bottom).*
 | GZC is a robust mean but shows no intrawave detail | reproduced (Duffing mean 0.0156 versus 0.0157; intrawave std 0.75 versus 1.77) but it is the worst direct method at $`\sigma=0.05`$ |
 | Spline envelope is smoother and better than $`\|z\|`$ | reproduced on Duffing and on intrawave, not on a clean AM-FM signal |
 | Normalisation converges in two or three passes | reproduced (one or two) |
-| Energy-based error indices are only a guide, not an IF error | consistent with our numbers |
+| Energy-based error indices are only a guide, not an IF error | consistent with the numbers |
 | Printed formulas (23), (35), (41) | (23) and (35) need the corrections noted in 3.2 and 4.2 to match the text and the numbers; (41) is correct as printed |
 
 ---

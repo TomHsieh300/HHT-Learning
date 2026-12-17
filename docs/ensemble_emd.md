@@ -177,7 +177,7 @@ Properties that follow directly from the construction:
   $`\beta_{k-1}=\epsilon\,\mathrm{std}(r_{k-1})/\mathrm{std}(E_k(w_i))`$ per draw,
   so the injected noise always has standard deviation
   $`\epsilon\,\mathrm{std}(r_{k-1})`$. The small high-frequency stages are therefore not
-  swamped by noise scaled to the whole signal. This normalisation is our
+  swamped by noise scaled to the whole signal. This normalisation is one
   reading of Colominas et al.; it has not been compared line by line with their
   reference code.
 
