@@ -10,6 +10,7 @@ from .analytic import (
 )
 from .decomposition import EMDResult, emd, find_extrema
 from .ensemble import EnsembleResult, ceemdan, eemd
+from .methods import decompose
 from .options import EMDOptions
 from .spectrum import HilbertSpectrum, hilbert_spectrum, marginal_spectrum
 from .spline import natural_cubic_spline
@@ -29,6 +30,7 @@ __all__ = [
     "HilbertSpectrum",
     "InstantaneousFrequency",
     "analytic_signal",
+    "decompose",
     "emd",
     "find_extrema",
     "hilbert",
