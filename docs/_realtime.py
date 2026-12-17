@@ -1,0 +1,163 @@
+"""Teaching code for the real-time (sliding-window) tutorial: a simulated mHz-QPO light curve and a decomposition of its trailing window.
+
+Plain NumPy and the hht package. Not part of the package: the point is to measure what a decision made
+at the newest sample costs, not to offer a streaming API.
+"""
+
+from __future__ import annotations
+
+import time
+
+import numpy as np
+
+from hht import ceemdan, eemd, emd, instantaneous_frequency
+
+DT = 4 / 3  # s, the bin width of the light curves of the 4U 1636-53 paper
+BAND = (0.004, 0.014)  # Hz, where the ~8 mHz QPO is looked for
+START = 0.008  # Hz, the reference of the first window
+METHODS = ("EMD", "EEMD", "CEEMDAN")
+
+
+def simulate(duration=12000.0, dt=DT, amplitude=0.05, ratio=1.0, f_start=0.0095, f_end=0.0060, harmonic=0.6, seed=0):
+    """A light curve of Poisson counts with a QPO whose frequency drifts down, before a burst.
+
+    The rate is N (1 + a [cos(phi) + h cos(2 phi)]) counts per bin, with a the fractional amplitude of the
+    fundamental and h the amplitude of the harmonic relative to it. N is set by `ratio`, the Poisson
+    standard deviation of one bin over the amplitude of the fundamental in that bin, ratio = 1 / (a sqrt(N)).
+    Returns (t, rate in counts per second, true frequency in Hz, noise-free rate).
+    """
+    n = int(duration / dt)
+    t = (np.arange(n) + 0.5) * dt
+    f = f_start + (f_end - f_start) * t / duration
+    phi = 2 * np.pi * np.cumsum(f) * dt
+    counts_per_bin = (1.0 / (amplitude * ratio)) ** 2
+    clean = counts_per_bin * (1 + amplitude * (np.cos(phi) + harmonic * np.cos(2 * phi + 0.7)))
+    rng = np.random.default_rng(seed)
+    return t, rng.poisson(clean) / dt, f, clean / dt
+
+
+def decompose(x, t, method, n_ensemble=30, seed=0, n_jobs=1):
+    """The IMFs of x by EMD, EEMD or CEEMDAN (n_ensemble members, noise 0.2 of the standard deviation)."""
+    if method == "EMD":
+        return emd(x, t=t).imfs
+    f = {"EEMD": eemd, "CEEMDAN": ceemdan}[method]
+    return f(x, t=t, n_ensemble=n_ensemble, noise_std=0.2, seed=seed, n_jobs=n_jobs).imfs
+
+
+def phase_rate(phase, dt, lag):
+    """Frequency (Hz) from the phase by a difference over `lag` samples, centred, one-sided at the ends.
+
+    At the last sample only the past is available, so the estimate there is a backward difference over
+    lag/2 samples: it is the average frequency of the last lag/2 samples, and it lags the true one.
+    """
+    n = len(phase)
+    k = np.arange(n)
+    lo = np.maximum(0, k - lag // 2)
+    hi = np.minimum(n - 1, k + lag // 2)
+    return (phase[hi] - phase[lo]) / ((hi - lo) * dt) / (2 * np.pi)
+
+
+def select_imf(imfs, dt, previous=None, band=BAND, rule="continuity"):
+    """The IMF to follow: among those whose median frequency lies in the band, the one nearest to the previous estimate.
+
+    Returns (index, its median frequency), or (None, None) when no IMF lies in the band. `previous` is the
+    median frequency tracked in the previous window; at the start the centre of the band stands in for it.
+    The rule uses only past windows, so it can be applied at every update, and it keeps the choice from
+    hopping between the neighbouring IMFs among which a QPO is often split. The most energetic IMF of the band,
+    the first rule one thinks of (rule="energy"), does hop (see docs/realtime_hht.md).
+    """
+    reference = START if previous is None else previous
+    best, best_score, best_median = None, np.inf, None
+    for k, imf in enumerate(imfs):
+        median = float(np.median(instantaneous_frequency(imf, 1 / dt).frequency))
+        score = abs(median - reference) if rule == "continuity" else -float(np.sum(imf**2))
+        if band[0] <= median <= band[1] and score < best_score:
+            best, best_score, best_median = k, score, median
+    return best, best_median
+
+
+def track(x, t, method, lag=48, previous=None, rule="continuity", **kw):
+    """The frequency (Hz) of the QPO IMF over the window x, and its median; (None, None) when no IMF lies in the band."""
+    dt = t[1] - t[0]
+    imfs = decompose(x, t, method, **kw)
+    k, _ = select_imf(imfs, dt, previous, rule=rule)
+    if k is None:
+        return None, None
+    freq = phase_rate(instantaneous_frequency(imfs[k], 1 / dt).phase, dt, lag)
+    return freq, float(np.median(freq))
+
+
+def updates(sig, window_s, method, stride_s=300.0, lag=48, rule="continuity", **kw):
+    """Run the tracker over the record: a trailing window of window_s seconds ends at every stride_s seconds.
+
+    Returns a list of (index of the newest sample, frequency over the window in Hz or None, seconds spent on the update).
+    The IMF is chosen with the previous window's median frequency (select_imf).
+    """
+    t, rate = sig[0], sig[1]
+    dt = t[1] - t[0]
+    w = int(round(window_s / dt))
+    out, previous = [], None
+    for e in range(w, len(t) + 1, int(round(stride_s / dt))):
+        t0 = time.perf_counter()
+        freq, median = track(rate[e - w : e], t[e - w : e], method, lag=lag, previous=previous, rule=rule, **kw)
+        out.append((e, freq, time.perf_counter() - t0))
+        if median is not None:
+            previous = median
+    return out
+
+
+def lag_errors(sig, runs, lags_s):
+    """Squared errors of the tracked frequency at each of lags_s seconds behind the newest sample.
+
+    Returns (sum of squares in Hz^2, count) per lag, so that results of several records can be pooled by pool().
+    """
+    t, f_true = sig[0], sig[2]
+    dt = t[1] - t[0]
+    sq = np.zeros(len(lags_s))
+    n = np.zeros(len(lags_s))
+    for e, freq, _ in runs:
+        if freq is None:
+            continue
+        for j, s in enumerate(lags_s):
+            lb = int(round(s / dt))
+            sq[j] += (freq[len(freq) - 1 - lb] - f_true[e - 1 - lb]) ** 2
+            n[j] += 1
+    return sq, n
+
+
+def pool(parts):
+    """rms error in mHz from a list of (sum of squares, count) pairs."""
+    sq = sum(p[0] for p in parts)
+    n = sum(p[1] for p in parts)
+    return 1e3 * np.sqrt(sq / np.maximum(n, 1))
+
+
+def realtime_errors(signals, window_s, lags_s, method, stride_s=300.0, lag=48, rule="continuity", **kw):
+    """rms error (mHz) of the tracked frequency at each lag behind the newest sample, pooled over the records `signals`.
+
+    Returns {"rms": per lag, "failed": fraction of windows with no IMF in the band, "seconds": mean time of one update}.
+    """
+    parts, failed, total, spent = [], 0, 0, 0.0
+    for sig in signals:
+        runs = updates(sig, window_s, method, stride_s, lag, rule, **kw)
+        parts.append(lag_errors(sig, runs, lags_s))
+        failed += sum(freq is None for _, freq, _ in runs)
+        total += len(runs)
+        spent += sum(sec for _, _, sec in runs)
+    return {"rms": pool(parts), "failed": failed / total, "seconds": spent / total}
+
+
+def offline_errors(signals, window_s, lags_s, method, stride_s=300.0, lag=48, rule="continuity", **kw):
+    """The same errors from one decomposition of the whole record (two-sided), at the same times: the reference."""
+    parts = []
+    for sig in signals:
+        t, rate = sig[0], sig[1]
+        dt = t[1] - t[0]
+        w = int(round(window_s / dt))
+        ends = range(w, len(t) + 1, int(round(stride_s / dt)))
+        freq, _ = track(rate, t, method, lag=lag, rule=rule, **kw)
+        if freq is None:
+            continue
+        runs = [(e, freq[e - w : e], 0.0) for e in ends]
+        parts.append(lag_errors(sig, runs, lags_s))
+    return pool(parts) if parts else np.full(len(lags_s), np.nan)

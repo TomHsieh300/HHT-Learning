@@ -23,7 +23,7 @@ ground truth.
 | EEMD, CEEMD, CEEMDAN | done, tested |
 | Compiled core | partial: opt-in numba path for the spline (`HHT_NUMBA=1`) |
 | Comparison against MATLAB `emd` | not done: the defaults differ, so the IMFs do not match value for value |
-| Real-time (sliding window) core | not planned |
+| Real-time (sliding window) | prototype and tutorial in `docs/` (`_realtime.py`), not in the package |
 
 ## Install and test
 
@@ -41,7 +41,7 @@ python -m pytest
 Optional speed-up: `pip install ".[fast]"` (from a checkout, as above; the name `hht` on PyPI is a different project) installs numba, and setting `HHT_NUMBA=1` compiles the spline's tridiagonal solve and its evaluation: 2.2 to 3.8 times faster end to end on the runs in [docs/bench_parallel.py](docs/bench_parallel.py), and that script compares the IMFs with `array_equal` (see [docs/api.md](docs/api.md#natural_cubic_spline)).
 
 The tutorial demo scripts (`docs/demo_*.py`) have a slower smoke test that checks
-they still run end to end (about 6 minutes; figures are not rewritten):
+they still run end to end (about 20 minutes; figures are not rewritten):
 
 ```powershell
 python -m pytest -m slow
@@ -116,8 +116,9 @@ The measured timings in the solutions of the EMD tutorial depend on the machine.
 | 15 | History of the Hilbert spectrum | [hilbert_spectrum_history.md](docs/hilbert_spectrum_history.md) | [繁中](docs/hilbert_spectrum_history.zh-TW.md) |  |
 | 16 | EEMD, CEEMD and CEEMDAN | [ensemble_emd.md](docs/ensemble_emd.md) | [繁中](docs/ensemble_emd.zh-TW.md) | `demo_ensemble.py` |
 | 17 | Fourier, wavelet and HHT compared (same signals, with numbers) | [fourier_wavelet_hht.md](docs/fourier_wavelet_hht.md) | [繁中](docs/fourier_wavelet_hht.zh-TW.md) | `demo_fourier_wavelet_hht.py` |
+| 18 | HHT in real time: a sliding window on a drifting mHz QPO | [realtime_hht.md](docs/realtime_hht.md) | [繁中](docs/realtime_hht.zh-TW.md) | `demo_realtime.py` |
 
-Suggested reading order: *history* → *Fourier* → *wavelet* → *non-linear and non-stationary signals* → *Hilbert transform* → *analytic signal* → *Hilbert transform in practice* → *Bedrosian* → *Nuttall* → *instantaneous frequency* → *why EMD* → *IMF* → *EMD in practice* → *IF in the HHT literature* → *Hilbert spectrum* → *Hilbert spectrum history* → *EEMD / CEEMDAN* → *Fourier, wavelet and HHT compared*
+Suggested reading order: *history* → *Fourier* → *wavelet* → *non-linear and non-stationary signals* → *Hilbert transform* → *analytic signal* → *Hilbert transform in practice* → *Bedrosian* → *Nuttall* → *instantaneous frequency* → *why EMD* → *IMF* → *EMD in practice* → *IF in the HHT literature* → *Hilbert spectrum* → *Hilbert spectrum history* → *EEMD / CEEMDAN* → *Fourier, wavelet and HHT compared* → *HHT in real time*
 
 Regenerate everything (figures go to `docs/figures/`):
 
@@ -137,6 +138,7 @@ python docs/demo_huang_if.py
 python docs/demo_hilbert_spectrum.py
 python docs/demo_ensemble.py
 python docs/demo_fourier_wavelet_hht.py
+python docs/demo_realtime.py
 python docs/demo_user_guide.py
 ```
 

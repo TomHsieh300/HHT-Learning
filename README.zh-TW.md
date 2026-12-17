@@ -21,7 +21,7 @@
 | EEMD、CEEMD、CEEMDAN | 完成，有測試 |
 | 編譯式核心 | 部分：spline 的選用 numba 路徑（`HHT_NUMBA=1`） |
 | 與 MATLAB `emd` 比對 | 未做：預設值不同，IMF 不會逐值相同 |
-| Real-time（sliding window）核心 | 不在計畫內 |
+| Real-time（sliding window） | 原型與教材在 `docs/`（`_realtime.py`），不在套件內 |
 
 ## 安裝與測試
 
@@ -38,7 +38,7 @@ python -m pytest
 可選的加速：`pip install ".[fast]"` （從 checkout 安裝，如上；PyPI 上的 `hht` 是另一個專案）會安裝 numba，設定 `HHT_NUMBA=1` 就會編譯 spline 的三對角求解與求值：在 [docs/bench_parallel.py](docs/bench_parallel.py) 的執行上整體快 2.2 到 3.8 倍，而且該腳本會以 `array_equal` 比對 IMF（見 [docs/api.zh-TW.md](docs/api.zh-TW.md#natural_cubic_spline)）。
 
 教材的示範腳本（`docs/demo_*.py`）另有一個較慢的煙霧測試，確認它們仍能從頭跑到尾
-（約 6 分鐘；不會重寫圖檔）：
+（約 20 分鐘；不會重寫圖檔）：
 
 ```powershell
 python -m pytest -m slow
@@ -109,8 +109,9 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 | 15 | Hilbert spectrum 發展史 | [hilbert_spectrum_history.md](docs/hilbert_spectrum_history.md) | [繁中](docs/hilbert_spectrum_history.zh-TW.md) |  |
 | 16 | EEMD、CEEMD 與 CEEMDAN | [ensemble_emd.md](docs/ensemble_emd.md) | [繁中](docs/ensemble_emd.zh-TW.md) | `demo_ensemble.py` |
 | 17 | Fourier、wavelet 與 HHT 比較（同樣的訊號、附數字） | [fourier_wavelet_hht.md](docs/fourier_wavelet_hht.md) | [繁中](docs/fourier_wavelet_hht.zh-TW.md) | `demo_fourier_wavelet_hht.py` |
+| 18 | 即時的 HHT：以 sliding window 追蹤漂移的 mHz QPO | [realtime_hht.md](docs/realtime_hht.md) | [繁中](docs/realtime_hht.zh-TW.md) | `demo_realtime.py` |
 
-建議閱讀順序：*發展史* → *Fourier* → *wavelet* → *non-linear 與 non-stationary 訊號* → *Hilbert transform* → *analytic signal* → *Hilbert transform 實作面* → *Bedrosian* → *Nuttall* → *instantaneous frequency* → *為什麼 EMD* → *IMF* → *EMD 實作* → *HHT 文獻中的 IF* → *Hilbert spectrum* → *Hilbert spectrum 發展史* → *EEMD / CEEMDAN* → *Fourier、wavelet 與 HHT 比較*
+建議閱讀順序：*發展史* → *Fourier* → *wavelet* → *non-linear 與 non-stationary 訊號* → *Hilbert transform* → *analytic signal* → *Hilbert transform 實作面* → *Bedrosian* → *Nuttall* → *instantaneous frequency* → *為什麼 EMD* → *IMF* → *EMD 實作* → *HHT 文獻中的 IF* → *Hilbert spectrum* → *Hilbert spectrum 發展史* → *EEMD / CEEMDAN* → *Fourier、wavelet 與 HHT 比較* → *即時的 HHT*
 
 重新產生全部內容（圖會存到 `docs/figures/`）：
 
@@ -130,6 +131,7 @@ python docs/demo_huang_if.py
 python docs/demo_hilbert_spectrum.py
 python docs/demo_ensemble.py
 python docs/demo_fourier_wavelet_hht.py
+python docs/demo_realtime.py
 python docs/demo_user_guide.py
 ```
 
