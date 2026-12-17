@@ -400,7 +400,7 @@ z = analytic_signal(x)
 r = instantaneous_frequency(x, fs)
 ```
 
-gives $`\max\bigl||z|-|a|\bigr|=1.7\times10^{-13}`$; $`\arg z-\omega_0t`$ equals $`0`$ (to $`7\times10^{-13}`$) where $`a>0`$ and $`\pm\pi`$ where $`a<0`$ (26% of the samples); and the instantaneous frequency equals 20 Hz (to $`5\times10^{-12}`$) except for 2 samples at each of the 32 interior zero crossings (64 samples in all), where it reads $`-5`$ Hz. So the identity $`\mathcal H\{x\}=a\sin\omega_0t`$ survives, but reading $`|z|`$ and $`\arg z`$ as $`a`$ and $`\varphi`$ is correct only while the envelope keeps one sign.
+gives $`\max\bigl||z|-|a|\bigr|=1.7\times10^{-13}`$; $`\arg z-\omega_0t`$ equals $`0`$ (to $`7\times10^{-13}`$) where $`a>0`$ and $`\pm\pi`$ where $`a<0`$ (26% of the samples); and the instantaneous frequency equals 20 Hz (to $`5\times10^{-12}`$) except for 2 samples at each of the 40 zero crossings (80 samples in all), where it reads $`-5`$ Hz. So the identity $`\mathcal H\{x\}=a\sin\omega_0t`$ survives, but reading $`|z|`$ and $`\arg z`$ as $`a`$ and $`\varphi`$ is correct only while the envelope keeps one sign.
 
 ### Exercise 3
 

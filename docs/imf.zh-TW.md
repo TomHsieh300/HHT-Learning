@@ -345,7 +345,7 @@ residue 為 42.4 %。加入雜訊後有 **7 個 IMF**（seed 1 到 4 為 6 個�
   索引位移了，所以不能拿「IMF2」的 IF 去和 chirp 比（它對 $`1+0.04t`$ 的 RMS 誤差會是 7.1 Hz）；
   因此題目文字改成指承載 chirp 的那個 IMF。
 * chirp 有一部分洩漏到 IMF4（與 chirp 的相關係數 0.233）：這是 mode mixing。
-  IMF3 的 IF 對真實 chirp 的 RMS 誤差為 1.37 Hz（seed 1 到 4 為 1.4 到 1.6 Hz），
+  IMF3 的 IF 對真實 chirp 的 RMS 誤差為 1.37 Hz（seed 1 到 4 為 1.5 到 1.6 Hz），
   無雜訊時是 0.015 Hz。
 * residue 仍與趨勢吻合（相關係數 0.991）。
 

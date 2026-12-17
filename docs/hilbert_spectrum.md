@@ -421,9 +421,9 @@ err = (ridge - (1 + 0.04 * hs.time))[16:-16]
 
 What changes:
 
-* The number of IMFs rises from 3 to 6 or 7. IMF1 is noise (median frequency about 25 Hz, 5 to 7% of the energy).
-* In every realisation IMF2 carries the 8 Hz carrier (correlation 0.88 to 0.94 with the true carrier; marginal
-  peak between 7.75 and 8.25 Hz, against 8.05 Hz without noise) and IMF3 carries the chirp (correlation 0.94 to 0.95, 60 to 63% of the energy).
+* The number of IMFs rises from 3 to 6 or 7. IMF1 is noise (median frequency about 25 Hz, 4 to 8% of the energy).
+* In every realisation IMF2 carries the 8 Hz carrier (correlation 0.86 to 0.94 with the true carrier; marginal
+  peak between 7.75 and 8.25 Hz, against 8.05 Hz without noise) and IMF3 carries the chirp (correlation 0.92 to 0.98, 60 to 64% of the energy).
   The remaining IMFs lie below 1 Hz and are leftovers of the trend and of noise.
 * The chirp ridge RMS error grows from 0.032 Hz to between 0.18 and 0.60 Hz (mean 0.37 Hz over the 10
   realisations), about ten times larger and several bins of 0.1 Hz. The worst single time bin is off by

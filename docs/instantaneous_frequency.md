@@ -506,7 +506,7 @@ $`\sigma=0.03`$ the $`a=0.3`$ run ($`\sigma/a=0.1`$) is 3.35 times the $`a=1`$ r
 $`L`$, and the ratio is 3.33 at $`\sigma=0.01`$ ($`\sigma/a=0.033`$). At $`\sigma/a=0.33`$ the standard deviation
 is larger than the formula predicts, and the excess grows with $`L`$ (7.0 instead of
 3.3 at $`L=40`$), so the benefit of long lags is smaller than the $`1/L`$ law
-suggests. The estimate is also biased: the mean IF is about 8.5 mHz instead of 8.00
+suggests. The estimate is also biased: the mean IF is about 8.3 mHz instead of 8.00
 mHz. Rule of thumb: keep $`\sigma/a\lesssim0.1`$ when using the Section 6
 formula.
 
@@ -535,12 +535,12 @@ $`10^{-12}`$ Hz at every sampling rate in the table, including 4 samples/cycle).
 frequency from a three-point Teager energy ratio that assumes the amplitude is
 constant over its neighbourhood; the amplitude change leaves a residual. The error
 grows roughly as the square of the modulation rate: with the AM period 16, 8, 4, 2 s (at 32
-samples/cycle) it is 0.0057, 0.0213, 0.0716, 0.2076 Hz (successive ratios 3.7, 3.4, 2.9).
+samples/cycle) it is 0.0057, 0.0213, 0.0716, 0.2076 Hz (successive ratios 3.8, 3.4, 2.9).
 
 Adding the same AM to the FM tone of Exp I3 ($`\varepsilon=0.4`$) is different: the floors
 of the Hilbert-based estimators rise from 0.045 Hz to about 0.147 Hz at 16 or more
 samples/cycle (phase gradient 0.1469, spectral derivative 0.1471 at 64), and DESA-2 from 0.209 to 0.265 Hz.
-The largest errors occur where $`a(t)`$ is small (0.146 Hz for $`a<0.75`$, 0.081 Hz for
+The largest errors occur where $`a(t)`$ is small (0.147 Hz for $`a<0.75`$, 0.081 Hz for
 $`a>1.25`$), a reminder that IF errors are worst at low amplitude.
 
 ### Exercise 5
@@ -572,7 +572,7 @@ Results:
 
 * **Raw zero-crossing** is good only for very small noise ($`\sigma=0.02`$: 0.032 Hz,
   no spurious crossings, 160 found). From $`\sigma=0.05`$ on spurious crossings
-  appear (162, 196, 318 crossings at $`\sigma=0.05,0.1,0.2`$ instead of 160) and a few
+  appear (163, 197, 319 crossings at $`\sigma=0.05,0.1,0.2`$ instead of 160) and a few
   gigantic values dominate the RMS (which is why it is not monotone in $`\sigma`$); its
   median absolute error is a moderate 0.02 to 0.125 Hz for $`\sigma\le0.1`$ but 8 to 57 Hz for
   $`\sigma\ge0.2`$.

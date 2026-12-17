@@ -562,7 +562,7 @@ AM/FM split (2 passes), the carrier $`F`$ has IF median 10.0023 Hz, with 234 of
 1800 interior samples more than 1 Hz away: spikes where the envelope $`|2\cos2\pi t|`$
 touches zero and the carrier changes sign. Their phase jumps of $`\pi`$ push the mean
 up to 11.0000 Hz (unwrapping counts them as advances), which is why the *median* is
-the honest summary. The empirical AM has 20 interior maxima at mean spacing
+the honest summary. The empirical AM has 20 maxima over the whole record at mean spacing
 0.4984 s (2.006 Hz): the rectified cosine peaks twice per beat period. Its rms
 difference from $`|2\cos2\pi t|`$ is 0.0184. The plain analytic signal of the raw sum
 is 10 Hz almost everywhere but swings between $`-44.58`$ and 60 Hz at the nulls
@@ -784,7 +784,7 @@ carrier is $`A=|2\cos2\pi t|`$ and $`F=\mathrm{sgn}(\cos2\pi t)\cos2\pi10t`$: th
 envelope has to be positive, so the sign of the cosine is moved into the carrier,
 which flips by $`\pi`$ at each zero of $`\cos2\pi t`$ (twice per second).
 
-Measured: 2 normalisation passes; the empirical AM has 20 maxima in the interior,
+Measured: 2 normalisation passes; the empirical AM has 20 maxima over the whole record,
 spacing 0.4984 s (2.006 Hz) and differs from $`|2\cos2\pi t|`$ by 0.0184 rms; the carrier's
 IF is 10.0023 Hz at the median with 234 of 1800 samples more than 1 Hz from 10 Hz (the
 spikes at the sign flips). Each flip is a phase jump of $`\pi`$, i.e. $`\pm1/2`$ cycle; the

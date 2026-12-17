@@ -396,7 +396,7 @@ and a residue of 39.3 %.
   "IMF2" must not be compared with the chirp (its RMS error against $`1+0.04t`$ would
   be 7.1 Hz); the exercise text refers to the IMF that carries the chirp.
 * Part of the chirp leaks into IMF4 (correlation 0.233 with the chirp): mode mixing.
-  The IF of IMF3 against the true chirp has RMS error 1.37 Hz (1.4 to 1.6 Hz for
+  The IF of IMF3 against the true chirp has RMS error 1.37 Hz (1.5 to 1.6 Hz for
   seeds 1 to 4), against 0.015 Hz without noise.
 * The residue still matches the trend (correlation 0.991).
 
@@ -410,7 +410,7 @@ EEMD and CEEMDAN address.
 increasing continuous phase $`\theta`$ (the angle of the analytic signal). Over
 $`[0,T]`$ the number of cycles is $`\Delta\theta/2\pi`$ with $`\Delta\theta=\theta(T)-\theta(0)`$.
 Let $`N`$ be the number of zero crossings. The claim holds *to within half a cycle*; it
-is exact when the record starts and ends at zero crossings (for example 48 crossings
+is exact when the record starts and ends at extrema (for example 48 crossings
 and 24 cycles in signal A).
 
 *Proof.* Since $`A>0`$, $`x(t)=0`$ exactly when $`\cos\theta(t)=0`$, that is when

@@ -305,7 +305,7 @@ stands: always compare against noise-only surrogates.
 ## 10. Solutions
 
 All numbers in this section come from short scripts run with the same `hht`
-code and the E1 signal of section 1 ($`\mathrm{std}(x)=1.083`$, 20 s at 100 Hz).
+code and the E1 signal of section 1 ($`\mathrm{std}(x)=1.072`$, 20 s at 100 Hz).
 
 ### Exercise 1
 
@@ -379,7 +379,7 @@ for a in (0.5, 0.4, 0.3, 0.25, 0.2, 0.15, 0.1):
 EEMD falls below 0.8 between amplitude 0.4 and 0.3 (about 0.35); CEEMDAN stays
 above 0.8 down to amplitude 0.15 and falls below it at 0.1. The reason is the
 noise level: the added noise has standard deviation
-$`0.2\times1.083\approx0.22`$, set by the dominant slow tone, which is comparable
+$`0.2\times1.072\approx0.21`$, set by the dominant slow tone, which is comparable
 to the burst amplitude once $`a`$ is below about 0.3. EEMD injects raw white
 noise of that size at every scale. CEEMDAN injects, at the first stage, a
 rescaled first noise mode of the same standard deviation and from the second
@@ -416,7 +416,7 @@ $`\mathrm{EMD}(x+w)`$ by any simple rule.
 Numerical example (one draw, $`\epsilon=0.2`$): $`x+w`$ gives 7 IMFs and
 $`x-w`$ gives 6. Writing $`c^{\pm}_k`$ for the $`k`$-th IMF of $`x\pm w`$,
 the ratio $`\mathrm{rms}(c_k^-+c_k^+)/\mathrm{rms}(c_k^+)`$ would be 0 if
-they were negatives; measured for $`k=1,\dots,5`$: 0.94, 1.55, 0.86, 3.83, 1.55.
+they were negatives; measured for $`k=1,\dots,5`$: 0.94, 1.54, 0.86, 3.83, 1.55.
 Cancellation therefore holds for the sum only, as the second caveat of
 section 4 states.
 
