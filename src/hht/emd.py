@@ -35,6 +35,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 from .spline import natural_cubic_spline
 
 
@@ -84,37 +85,19 @@ def _mirror_extend(t: np.ndarray, idx: np.ndarray, x: np.ndarray, n_mirror: int 
     )
 
 
-EMD_OPTION_NAMES = ("stopping", "theta1", "theta2", "alpha", "boundary", "interpolation")
-
-
-def _validate_options(stopping, theta1, theta2, alpha, boundary, interpolation) -> None:
-    if stopping not in ("sd", "rilling"):
-        raise ValueError("stopping must be 'sd' or 'rilling'")
-    if boundary not in ("mirror", "none"):
-        raise ValueError("boundary must be 'mirror' or 'none'")
-    if interpolation not in ("cubic", "linear"):
-        raise ValueError("interpolation must be 'cubic' or 'linear'")
-    if stopping == "rilling":
-        if not (theta1 > 0.0 and theta2 > 0.0):
-            raise ValueError("theta1 and theta2 must be positive")
-        if not (0.0 <= alpha <= 1.0):
-            raise ValueError("alpha must be in [0, 1]")
-
-
 def _envelope(
     t: np.ndarray,
     x: np.ndarray,
     idx: np.ndarray,
-    boundary: str = "mirror",
-    interpolation: str = "cubic",
+    opts: EMDOptions,
 ) -> np.ndarray:
-    if boundary == "mirror":
+    if opts.boundary == "mirror":
         kx, ky = _mirror_extend(t, idx, x)
     else:  # "none": raw extrema only
         kx, ky = t[idx], x[idx]
         if kx.size < 2:  # nothing to interpolate: hold the single value
             return np.full(t.shape, ky[0] if ky.size else 0.0)
-    if interpolation == "linear":
+    if opts.interpolation == "linear":
         return np.interp(t, kx, ky)
     return natural_cubic_spline(kx, ky, t)
 
@@ -124,12 +107,7 @@ def _sift(
     x: np.ndarray,
     sd_threshold: float,
     max_sifts: int,
-    stopping: str = "sd",
-    theta1: float = 0.05,
-    theta2: float = 0.5,
-    alpha: float = 0.05,
-    boundary: str = "mirror",
-    interpolation: str = "cubic",
+    opts: EMDOptions,
 ):
     """Extract one IMF from x. Returns (imf, number_of_sifts_done)."""
     h = x.copy()
@@ -138,18 +116,18 @@ def _sift(
         maxima, minima = find_extrema(h)
         if maxima.size + minima.size < 3:
             break
-        upper = _envelope(t, h, maxima, boundary, interpolation)
-        lower = _envelope(t, h, minima, boundary, interpolation)
+        upper = _envelope(t, h, maxima, opts)
+        lower = _envelope(t, h, minima, opts)
         mean = 0.5 * (upper + lower)
-        if stopping == "rilling":
+        if opts.stopping == "rilling":
             amp = 0.5 * (upper - lower)
             with np.errstate(divide="ignore", invalid="ignore"):
                 sigma = np.where(amp > 0.0, np.abs(mean) / amp, np.inf)
             n_zc = int(np.sum(h[:-1] * h[1:] < 0))
             converged = bool(
                 abs(maxima.size + minima.size - n_zc) <= 1
-                and np.mean(sigma < theta1) >= 1.0 - alpha
-                and np.all(sigma < theta2)
+                and np.mean(sigma < opts.theta1) >= 1.0 - opts.alpha
+                and np.all(sigma < opts.theta2)
             )
         else:
             energy = float(np.sum(h * h))
@@ -166,14 +144,14 @@ def emd(
     x,
     t=None,
     max_imfs: int | None = None,
-    sd_threshold: float = 0.05,
-    max_sifts: int = 100,
-    stopping: str = "sd",
-    theta1: float = 0.05,
-    theta2: float = 0.5,
-    alpha: float = 0.05,
-    boundary: str = "mirror",
-    interpolation: str = "cubic",
+    sd_threshold: float = DEFAULT_SD_THRESHOLD,
+    max_sifts: int = DEFAULT_MAX_SIFTS,
+    stopping: str = EMDOptions.stopping,
+    theta1: float = EMDOptions.theta1,
+    theta2: float = EMDOptions.theta2,
+    alpha: float = EMDOptions.alpha,
+    boundary: str = EMDOptions.boundary,
+    interpolation: str = EMDOptions.interpolation,
 ) -> EMDResult:
     """Decompose x into IMFs plus a residue.
 
@@ -197,7 +175,7 @@ def emd(
         errors, so "mirror" is the safer default (see docs/emd_algorithms.md).
     interpolation : "cubic" (default, natural cubic spline) or "linear".
     """
-    _validate_options(stopping, theta1, theta2, alpha, boundary, interpolation)
+    opts = EMDOptions(stopping, theta1, theta2, alpha, boundary, interpolation)
     x = np.asarray(x, dtype=float)
     if x.ndim != 1:
         raise ValueError("x must be 1-D")
@@ -218,10 +196,7 @@ def emd(
             break
         if float(np.sum(residue * residue)) <= 1e-24 * total_energy:
             break
-        imf, done = _sift(
-            t, residue, sd_threshold, max_sifts, stopping, theta1, theta2, alpha,
-            boundary, interpolation,
-        )
+        imf, done = _sift(t, residue, sd_threshold, max_sifts, opts)
         # No progress: sifting collapsed to rounding noise, so the residue is
         # already as simple as EMD can make it. Without this guard a smooth
         # residue that still has >= 3 tiny wiggles would loop forever.

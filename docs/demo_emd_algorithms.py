@@ -22,7 +22,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from hht import analytic_signal, emd, find_extrema  # noqa: E402
+from hht import EMDOptions, analytic_signal, emd, find_extrema  # noqa: E402
 from hht.emd import _envelope, _sift  # noqa: E402
 
 OUT = ROOT / "docs" / "figures"
@@ -58,8 +58,9 @@ def n_extrema(h):
 def sigma_of(h, t=T, interpolation="cubic"):
     """Rilling's evaluation function sigma = |m| / a for the current iterate h."""
     mx, mn = find_extrema(h)
-    up = _envelope(t, h, mx, "mirror", interpolation)
-    lo = _envelope(t, h, mn, "mirror", interpolation)
+    opts = EMDOptions(interpolation=interpolation)
+    up = _envelope(t, h, mx, opts)
+    lo = _envelope(t, h, mn, opts)
     m, a = 0.5 * (up + lo), 0.5 * (up - lo)
     with np.errstate(divide="ignore", invalid="ignore"):
         sg = np.where(a > 0, np.abs(m) / a, np.inf)
@@ -248,7 +249,8 @@ def e3b_capped_runs():
         n = r.n_sifts[k - 1]
         start = x - r.imfs[: k - 1].sum(axis=0) if k > 1 else x
         th1 = kw.get("theta1", 0.05)
-        h, _ = _sift(T, start, 0.05, n - 1, kw.get("stopping", "sd"), th1, kw.get("theta2", 0.5), 0.05, "mirror", kw.get("interpolation", "cubic"))
+        opts = EMDOptions(stopping=kw.get("stopping", "sd"), theta1=th1, theta2=kw.get("theta2", 0.5), interpolation=kw.get("interpolation", "cubic"))
+        h, _ = _sift(T, start, 0.05, n - 1, opts)
         sg, _, _, _ = sigma_of(h, T, kw.get("interpolation", "cubic"))
         fin = sg[np.isfinite(sg)]
         print(f"   {name:44s} {n:5d} {int(np.sum(~np.isfinite(sg))):7d} {np.mean(sg < th1):18.3f} {np.median(fin):13.2e} {np.max(fin):10.2e} {n_extrema(h) - zero_crossings(h):7d}")

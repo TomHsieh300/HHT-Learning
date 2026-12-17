@@ -8,6 +8,7 @@ from .hilbert import (
     hilbert,
     instantaneous_frequency,
 )
+from .options import EMDOptions
 from .spectrum import HilbertSpectrum, hilbert_spectrum, marginal_spectrum
 from .spline import natural_cubic_spline
 
@@ -15,6 +16,7 @@ __all__ = [
     "EnsembleResult",
     "ceemdan",
     "eemd",
+    "EMDOptions",
     "EMDResult",
     "HilbertSpectrum",
     "InstantaneousFrequency",
