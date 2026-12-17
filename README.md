@@ -68,6 +68,9 @@ see the tutorials below.
 
 ### API
 
+Full reference (parameters, return types, errors): [docs/api.md](docs/api.md). How the package is
+built (modules, dependencies, UML and flow diagrams): [docs/architecture.md](docs/architecture.md).
+
 | Function | Purpose |
 |---|---|
 | `emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100, stopping="sd", boundary="mirror", interpolation="cubic")` (plus `theta1`, `theta2`, `alpha` for `stopping="rilling"`) | decompose into IMFs plus a residue (`EMDResult`) |

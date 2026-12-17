@@ -1,0 +1,240 @@
+# API 參考
+
+這裡列出的名稱都能從最上層套件匯入（`from hht import ...`），也是支援的公開介面。以底線開頭的模組與名稱屬於內部實作，可能不經通知就改動。各部分如何組合，見 [architecture.zh-TW.md](architecture.zh-TW.md)。
+
+* [慣例](#慣例)
+* [分解](#分解)：`emd`、`EMDOptions`、`EMDResult`、`find_extrema`
+* [Ensemble 方法](#ensemble-方法)：`eemd`、`ceemdan`、`EnsembleResult`
+* [Hilbert transform 與 instantaneous frequency](#hilbert-transform-與-instantaneous-frequency)：`analytic_signal`、`hilbert`、`instantaneous_frequency`、`InstantaneousFrequency`
+* [Hilbert spectrum](#hilbert-spectrum)：`hilbert_spectrum`、`marginal_spectrum`、`HilbertSpectrum`
+* [內插](#內插)：`natural_cubic_spline`
+* [套件 metadata](#套件-metadata)：`__version__`
+* [錯誤](#錯誤)
+
+## 慣例
+
+* **訊號**是 1 維陣列（`numpy.asarray` 能接受的都行），元素必須是有限浮點數。出現 NaN 或無限大會丟 `ValueError`。
+* **取樣時間** `t` 預設為 `0, 1, 2, ...`。`emd`、`eemd`、`ceemdan` 接受不等間隔的時間；Hilbert transform 相關函式需要等間隔取樣（內部用 FFT），因此改用取樣率 `fs`。
+* **頻率**的單位是「每單位時間軸的週期數」（`fs` 用 Hz 就得到 Hz）。
+* **結果**是 `NamedTuple`，可以解包（`imfs, residue, n_sifts = emd(x)`）或用欄位名稱讀取（`res.imfs`）。
+* **隨機性**只來自 `eemd` 與 `ceemdan` 的 `seed` 參數；seed 相同，輸出就能重現。`emd` 與其他函式都是確定性的。
+* **輸入只在進入處驗證一次**（也就是公開函式）；其後的程式碼信任收到的資料。
+
+## 分解
+
+### `emd`
+
+```python
+emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100,
+    stopping="sd", theta1=0.05, theta2=0.5, alpha=0.05,
+    boundary="mirror", interpolation="cubic") -> EMDResult
+```
+
+把 `x` 分解成 intrinsic mode function（IMF）加上 residue，使 `imfs.sum(axis=0) + residue` 在捨入誤差內等於 `x`。
+
+| 參數 | 意義 |
+|---|---|
+| `x` | 1 維訊號。 |
+| `t` | 取樣時間，形狀與 `x` 相同。預設 `0, 1, 2, ...`。允許不等間隔。 |
+| `max_imfs` | 取到這麼多個 IMF 就停。`None` 表示一直做到 residue 單調為止。 |
+| `sd_threshold` | SD 準則低於此值時，sifting 停止（`stopping="sd"` 時使用）。 |
+| `max_sifts` | 每個 IMF 的 sifting 次數上限。 |
+| `stopping` | `"sd"` 或 `"rilling"`。 |
+| `theta1`、`theta2`、`alpha` | Rilling 準則的門檻；`stopping="rilling"` 時才使用。 |
+| `boundary` | `"mirror"` 把極值對兩端鏡射延伸；`"none"` 只用原本的極值。 |
+| `interpolation` | `"cubic"`（natural cubic spline）或 `"linear"`。 |
+
+最後六個參數正是 [`EMDOptions`](#emdoptions) 的欄位；`emd` 用它們建出一個 `EMDOptions`，所以預設值與驗證都只在那一處。
+
+**回傳** [`EMDResult`](#emdresult)。
+**丟出** `ValueError`：訊號不是 1 維或含 NaN/inf、`t` 的形狀與 `x` 不同，或 `stopping`、`boundary`、`interpolation` 不是允許的值。`stopping="rilling"` 時還會拒絕非正的 `theta1`/`theta2`，以及不在 `[0, 1]` 的 `alpha`。
+
+```python
+import numpy as np
+from hht import emd
+
+t = np.arange(0, 10, 0.01)
+x = np.cos(2 * np.pi * 10 * t) + 2 * np.cos(2 * np.pi * t)
+imfs, residue, n_sifts = emd(x, t=t)
+```
+
+容易忽略的行為：極值是嚴格的局部極大/極小，平台（plateau）算一個極值，位置在平台的最後一個樣本；分解在 residue 少於 3 個極值、只剩捨入雜訊，或達到 `max_imfs` 時結束。每項選擇的理由見 [emd_algorithms.zh-TW.md](emd_algorithms.zh-TW.md)。
+
+### `EMDOptions`
+
+```python
+EMDOptions(stopping="sd", theta1=0.05, theta2=0.5, alpha=0.05,
+           boundary="mirror", interpolation="cubic")
+EMDOptions.coerce(value) -> EMDOptions
+```
+
+把 sifting 選項包在一起的 frozen dataclass。它在建構時自己驗證（規則與訊息和對應的 `emd` 參數相同），所以只要 `EMDOptions` 存在，就一定有效。它不含 `sd_threshold` 與 `max_sifts`：ensemble 方法自行管理這兩個值。
+
+`EMDOptions.coerce(value)` 把 `None`（全部預設）、選項名稱的 mapping 或 `EMDOptions` 轉成 `EMDOptions`。mapping 含未知的 key 會丟 `ValueError`；其他型別會丟 `TypeError`。
+
+### `EMDResult`
+
+| 欄位 | 型別 | 意義 |
+|---|---|---|
+| `imfs` | `ndarray (n_imfs, n_samples)` | IMF，振盪最快的在最前面。沒有 IMF 時形狀為 `(0, n_samples)`。 |
+| `residue` | `ndarray (n_samples,)` | 扣掉所有 IMF 之後剩下的部分。 |
+| `n_sifts` | `list[int]` | 每個 IMF 用掉的 sifting 次數。 |
+
+### `find_extrema`
+
+```python
+find_extrema(x) -> (maxima_idx, minima_idx)
+```
+
+回傳 `x` 內部嚴格局部極大與極小的索引（整數陣列）。平台只算一個，位置在最後一個樣本；第一個與最後一個樣本永遠不是極值。少於 3 個樣本時回傳兩個空陣列。
+
+## Ensemble 方法
+
+兩種方法都是對許多加了雜訊的分解取平均，以減輕 mode mixing；理論見 [ensemble_emd.zh-TW.md](ensemble_emd.zh-TW.md)。
+
+### `eemd`
+
+```python
+eemd(x, t=None, n_ensemble=100, noise_std=0.2, *, complementary=False,
+     max_imfs=None, seed=None, sd_threshold=0.05, max_sifts=100,
+     emd_options=None) -> EnsembleResult
+```
+
+Ensemble EMD；`complementary=True` 時即 CEEMD（每個雜訊 draw 都以 `+w` 與 `-w` 各用一次）。
+
+| 參數 | 意義 |
+|---|---|
+| `n_ensemble` | 雜訊 draw 的次數（至少 1）。`complementary=True` 時，會平均 `2 * n_ensemble` 次分解。 |
+| `noise_std` | 加入的白雜訊標準差，以 `std(x)` 的比例表示（非負）。`0` 等同普通 EMD。 |
+| `complementary` | 使用成對的 `+w`/`-w` 雜訊（CEEMD）。 |
+| `max_imfs` | 保留的 IMF 個數；預設 `floor(log2 N) - 1`。IMF 較少的 trial 以零補齊。 |
+| `seed` | `numpy.random.default_rng` 接受的任何值。 |
+| `sd_threshold`、`max_sifts` | 與 `emd` 相同，套用到每一次內部分解。 |
+| `emd_options` | `EMDOptions`，或含其欄位的 dict，套用到每一次內部分解。 |
+
+**回傳**填好 `imfs_std` 的 [`EnsembleResult`](#ensembleresult)。`imfs.sum(0) + residue` 在平均後的雜訊範圍內（EEMD）或捨入誤差內（CEEMD）等於 `x`。
+**丟出** `ValueError`：`x` 少於 8 個樣本、`n_ensemble < 1`、`noise_std < 0`、`max_imfs < 1`，或 `emd_options` 含未知 key 或無效值。
+
+### `ceemdan`
+
+```python
+ceemdan(x, t=None, n_ensemble=100, noise_std=0.2, *, max_imfs=None, seed=None,
+        sd_threshold=0.05, max_sifts=100, emd_options=None) -> EnsembleResult
+```
+
+Improved complete ensemble EMD with adaptive noise（Colominas et al. 2014）。參數與錯誤同 `eemd`，只是沒有 `complementary`。各個 mode 依建構方式必然精確加總成 `x`，mode 的個數也不受雜訊 draw 影響。`imfs_std` 為 `None`。
+
+### `EnsembleResult`
+
+| 欄位 | 型別 | 意義 |
+|---|---|---|
+| `imfs` | `ndarray (n_imfs, n_samples)` | ensemble 平均後的 IMF，最快的在最前面。 |
+| `residue` | `ndarray (n_samples,)` | 平均後的 residue。 |
+| `imfs_std` | `ndarray (n_imfs, n_samples)` 或 `None` | 各 IMF 在各 trial 之間的離散程度（`eemd`）；`ceemdan` 為 `None`。 |
+| `n_trials` | `int` | 被平均的分解次數。 |
+
+## Hilbert transform 與 instantaneous frequency
+
+取樣點必須等間隔。FFT 把整段紀錄當成週期性的，所以開頭與結尾的幾個週期會受到 end effect 影響；下結論前要先捨棄這些部分（[hilbert_transform.zh-TW.md](hilbert_transform.zh-TW.md)）。
+
+### `analytic_signal`
+
+```python
+analytic_signal(x) -> ndarray (complex)
+```
+
+`z = x + i H[x]`，做法是保留 FFT 的正頻率部分並加倍。
+**丟出** `ValueError`：訊號不是 1 維、少於 2 個樣本，或含非有限值。
+
+### `hilbert`
+
+```python
+hilbert(x) -> ndarray
+```
+
+Hilbert transform `H[x]`，即 `analytic_signal(x)` 的虛部（`H[cos] = sin`）。錯誤同 `analytic_signal`。
+
+### `instantaneous_frequency`
+
+```python
+instantaneous_frequency(x, fs=1.0) -> InstantaneousFrequency
+```
+
+`x` 的 instantaneous frequency、振幅與相位。對 IMF 才有意義，對未分解的多成分訊號沒有（[instantaneous_frequency.zh-TW.md](instantaneous_frequency.zh-TW.md)）。相位先 unwrap，再用中央差分微分。
+**丟出** `ValueError`：`fs <= 0`，或 `analytic_signal` 的輸入錯誤。
+
+### `InstantaneousFrequency`
+
+| 欄位 | 意義 |
+|---|---|
+| `frequency` | 單位與 `fs` 相同（每單位時間的週期數）。 |
+| `amplitude` | `abs(z)`。 |
+| `phase` | unwrap 後的相位，單位為弧度。 |
+
+## Hilbert spectrum
+
+### `hilbert_spectrum`
+
+```python
+hilbert_spectrum(imfs, fs=1.0, *, n_freq=128, fmin=0.0, fmax=None,
+                 n_time=None, power=2.0, trim=0, t0=0.0) -> HilbertSpectrum
+```
+
+把各 IMF 的每個 `(f_k(t), a_k(t) ** power)` 樣本分箱到網格上，得到時間–頻率分布，並以頻率與時間的密度形式回傳。
+
+| 參數 | 意義 |
+|---|---|
+| `imfs` | 形狀 `(K, N)` 的陣列，單一 IMF 可用 `(N,)`。必須等間隔取樣，不能是未分解的多成分訊號。 |
+| `fs` | 取樣率（必須為正）。 |
+| `n_freq` | 涵蓋 `[fmin, fmax)` 的線性頻率 bin 數（至少 1）。 |
+| `fmin`、`fmax` | 頻率範圍；`fmax` 預設為 Nyquist 頻率 `fs / 2`，且必須大於 `fmin`。 |
+| `n_time` | 時間 bin 數；`None` 表示每個樣本一個 bin。介於 1 與 `N` 之間。 |
+| `power` | 振幅權重的指數（`2` 為能量，`1` 為振幅）；必須為正。 |
+| `trim` | 每個 IMF 兩端各排除的樣本數（end effect）；需 `0 <= trim` 且 `2 * trim < N`。 |
+| `t0` | 第一個樣本的時間。 |
+
+頻率為 NaN、為負，或落在 `[fmin, fmax)` 之外的樣本無法放上網格，會被排除；被排除的權重比例以 `dropped` 回傳。
+**丟出** `ValueError`：任何參數超出上述範圍、`imfs` 不是 1 維或 2 維，或 IMF 含非有限值。
+
+### `marginal_spectrum`
+
+```python
+marginal_spectrum(hs: HilbertSpectrum) -> ndarray (n_freq,)
+```
+
+Hilbert spectrum 對時間的積分：訊號在每個 instantaneous frequency 上花了多少權重。`power=2` 時，它對頻率的積分就是落在網格內那些 IMF 的總能量（[hilbert_spectrum.zh-TW.md](hilbert_spectrum.zh-TW.md)）。
+
+### `HilbertSpectrum`
+
+| 欄位 | 型別 | 意義 |
+|---|---|---|
+| `spectrum` | `ndarray (n_freq, n_time)` | 每單位頻率、每單位時間的密度。 |
+| `freq` | `ndarray (n_freq,)` | bin 中心。 |
+| `time` | `ndarray (n_time,)` | 每個 bin 內樣本的平均時間。 |
+| `df` | `float` | 頻率 bin 的寬度。 |
+| `dt` | `ndarray (n_time,)` | 時間 bin 的寬度（最後一個可能較短）。 |
+| `dropped` | `float` | 無法放上網格的總權重比例。 |
+
+## 內插
+
+### `natural_cubic_spline`
+
+```python
+natural_cubic_spline(xk, yk, xq) -> ndarray
+```
+
+在查詢位置 `xq` 上計算通過節點 `(xk, yk)` 的 natural cubic spline（兩端節點的二階導數為零），以 Thomas algorithm 解三對角方程組。超出 `[xk[0], xk[-1]]` 的部分，會把兩端的區段延伸出去。
+**丟出** `ValueError`：節點少於 2 個、`len(xk) != len(yk)`，或 `xk` 不是嚴格遞增。
+
+## 套件 metadata
+
+`hht.__version__` 是已安裝 distribution 的版本；若是從未安裝的原始碼目錄匯入，則為 `"0+unknown"`。
+
+## 錯誤
+
+函式庫只丟標準例外：
+
+| 例外 | 時機 |
+|---|---|
+| `ValueError` | 訊號、時間軸或選項超出函式接受的範圍（各函式的情況見上文）。 |
+| `TypeError` | 傳給 `EMDOptions.coerce`（也就是 `emd_options`）的不是 `None`、mapping 或 `EMDOptions`。 |

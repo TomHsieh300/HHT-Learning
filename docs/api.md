@@ -1,0 +1,280 @@
+# API reference
+
+Everything listed here is importable from the top-level package (`from hht import ...`) and is
+the supported public surface. Modules and names that start with an underscore are internal and
+may change without notice. How the pieces fit together is in [architecture.md](architecture.md).
+
+* [Conventions](#conventions)
+* [Decomposition](#decomposition): `emd`, `EMDOptions`, `EMDResult`, `find_extrema`
+* [Ensemble methods](#ensemble-methods): `eemd`, `ceemdan`, `EnsembleResult`
+* [Hilbert transform and instantaneous frequency](#hilbert-transform-and-instantaneous-frequency): `analytic_signal`, `hilbert`, `instantaneous_frequency`, `InstantaneousFrequency`
+* [Hilbert spectrum](#hilbert-spectrum): `hilbert_spectrum`, `marginal_spectrum`, `HilbertSpectrum`
+* [Interpolation](#interpolation): `natural_cubic_spline`
+* [Package metadata](#package-metadata): `__version__`
+* [Errors](#errors)
+
+## Conventions
+
+* **Signals** are 1-D arrays (anything `numpy.asarray` accepts) of finite floats. NaN or infinity
+  is rejected with `ValueError`.
+* **Sample times** `t` default to `0, 1, 2, ...`. `emd`, `eemd` and `ceemdan` accept uneven times;
+  the Hilbert-transform functions need uniform sampling (they use an FFT) and take a sampling
+  rate `fs` instead.
+* **Frequencies** are in cycles per unit of the time axis (`fs` in Hz gives Hz).
+* **Results** are `NamedTuple`s, so they can be unpacked (`imfs, residue, n_sifts = emd(x)`) or
+  read by field name (`res.imfs`).
+* **Randomness** comes only from the `seed` argument of `eemd` and `ceemdan`; with the same
+  seed the output is reproducible. `emd` and everything else is deterministic.
+* **Inputs are validated once, where they enter** (the public functions). Code behind them trusts
+  what it receives.
+
+## Decomposition
+
+### `emd`
+
+```python
+emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100,
+    stopping="sd", theta1=0.05, theta2=0.5, alpha=0.05,
+    boundary="mirror", interpolation="cubic") -> EMDResult
+```
+
+Decompose `x` into intrinsic mode functions (IMFs) plus a residue, so that
+`imfs.sum(axis=0) + residue` reproduces `x` to rounding error.
+
+| Parameter | Meaning |
+|---|---|
+| `x` | 1-D signal. |
+| `t` | Sample times, same shape as `x`. Default `0, 1, 2, ...`. Uneven sampling is allowed. |
+| `max_imfs` | Stop after this many IMFs. `None` means until the residue is monotonic. |
+| `sd_threshold` | Sifting stops when the SD criterion drops below this value (used when `stopping="sd"`). |
+| `max_sifts` | Hard cap on sifting iterations per IMF. |
+| `stopping` | `"sd"` or `"rilling"`. |
+| `theta1`, `theta2`, `alpha` | Thresholds of the Rilling criterion; ignored unless `stopping="rilling"`. |
+| `boundary` | `"mirror"` mirrors the extrema about both ends; `"none"` uses the raw extrema. |
+| `interpolation` | `"cubic"` (natural cubic spline) or `"linear"`. |
+
+The last six parameters are exactly the fields of [`EMDOptions`](#emdoptions); `emd` builds one
+from them, so the defaults and the validation live in one place.
+
+**Returns** an [`EMDResult`](#emdresult).
+**Raises** `ValueError` for a signal that is not 1-D or contains NaN/inf, for `t` whose shape
+differs from `x`, and for an unknown `stopping`, `boundary` or `interpolation`. With
+`stopping="rilling"` it also rejects non-positive `theta1`/`theta2` and `alpha` outside `[0, 1]`.
+
+```python
+import numpy as np
+from hht import emd
+
+t = np.arange(0, 10, 0.01)
+x = np.cos(2 * np.pi * 10 * t) + 2 * np.cos(2 * np.pi * t)
+imfs, residue, n_sifts = emd(x, t=t)
+```
+
+Behaviour that is easy to miss: extrema are strict local maxima/minima and a plateau counts as one
+extremum at its last sample; the decomposition ends when the residue has fewer than 3 extrema,
+carries only rounding noise, or `max_imfs` is reached. The reasoning behind each choice is in
+[emd_algorithms.md](emd_algorithms.md).
+
+### `EMDOptions`
+
+```python
+EMDOptions(stopping="sd", theta1=0.05, theta2=0.5, alpha=0.05,
+           boundary="mirror", interpolation="cubic")
+EMDOptions.coerce(value) -> EMDOptions
+```
+
+A frozen dataclass bundling the sifting options. It validates itself on construction (the same
+rules and messages as the matching `emd` arguments), so an `EMDOptions` that exists is valid.
+It does not contain `sd_threshold` or `max_sifts`: the ensemble methods manage those themselves.
+
+`EMDOptions.coerce(value)` turns `None` (all defaults), a mapping of option names, or an
+`EMDOptions` into an `EMDOptions`. A mapping with an unknown key raises `ValueError`; any other
+type raises `TypeError`.
+
+### `EMDResult`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `imfs` | `ndarray (n_imfs, n_samples)` | IMFs, fastest oscillation first. Shape `(0, n_samples)` if there are none. |
+| `residue` | `ndarray (n_samples,)` | What is left after removing the IMFs. |
+| `n_sifts` | `list[int]` | Sifting iterations used for each IMF. |
+
+### `find_extrema`
+
+```python
+find_extrema(x) -> (maxima_idx, minima_idx)
+```
+
+Indices of the interior strict local maxima and minima of `x` (integer arrays). A plateau counts
+once, at its last sample; the first and last samples are never extrema. Fewer than 3 samples
+gives two empty arrays.
+
+## Ensemble methods
+
+Both methods average many noise-perturbed decompositions to reduce mode mixing; the theory is in
+[ensemble_emd.md](ensemble_emd.md).
+
+### `eemd`
+
+```python
+eemd(x, t=None, n_ensemble=100, noise_std=0.2, *, complementary=False,
+     max_imfs=None, seed=None, sd_threshold=0.05, max_sifts=100,
+     emd_options=None) -> EnsembleResult
+```
+
+Ensemble EMD; with `complementary=True`, CEEMD (every noise draw is used as `+w` and `-w`).
+
+| Parameter | Meaning |
+|---|---|
+| `n_ensemble` | Number of noise draws (at least 1). With `complementary=True`, `2 * n_ensemble` decompositions are averaged. |
+| `noise_std` | Standard deviation of the added white noise as a fraction of `std(x)` (non-negative). `0` reproduces plain EMD. |
+| `complementary` | Use paired `+w`/`-w` noise (CEEMD). |
+| `max_imfs` | IMFs kept; default `floor(log2 N) - 1`. Trials with fewer IMFs are padded with zeros. |
+| `seed` | Anything accepted by `numpy.random.default_rng`. |
+| `sd_threshold`, `max_sifts` | As in `emd`, applied to every inner decomposition. |
+| `emd_options` | An `EMDOptions` or a dict of its fields, applied to every inner decomposition. |
+
+**Returns** an [`EnsembleResult`](#ensembleresult) with `imfs_std` filled in. `imfs.sum(0) +
+residue` equals `x` up to the averaged noise (EEMD) or up to rounding (CEEMD).
+**Raises** `ValueError` if `x` has fewer than 8 samples, `n_ensemble < 1`, `noise_std < 0`,
+`max_imfs < 1`, or `emd_options` contains an unknown key or an invalid value.
+
+### `ceemdan`
+
+```python
+ceemdan(x, t=None, n_ensemble=100, noise_std=0.2, *, max_imfs=None, seed=None,
+        sd_threshold=0.05, max_sifts=100, emd_options=None) -> EnsembleResult
+```
+
+Improved complete ensemble EMD with adaptive noise (Colominas et al. 2014). The arguments and the
+errors are those of `eemd`, minus `complementary`. The modes sum to `x` exactly by construction
+and their number does not depend on the noise draw. `imfs_std` is `None`.
+
+### `EnsembleResult`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `imfs` | `ndarray (n_imfs, n_samples)` | Ensemble-averaged IMFs, fastest first. |
+| `residue` | `ndarray (n_samples,)` | Averaged residue. |
+| `imfs_std` | `ndarray (n_imfs, n_samples)` or `None` | Spread of each IMF over the trials (`eemd`); `None` for `ceemdan`. |
+| `n_trials` | `int` | Decompositions that were averaged. |
+
+## Hilbert transform and instantaneous frequency
+
+The samples must be uniformly spaced. The FFT treats the record as periodic, so the first and
+last few cycles are affected by an end effect; discard them before drawing conclusions
+([hilbert_transform.md](hilbert_transform.md)).
+
+### `analytic_signal`
+
+```python
+analytic_signal(x) -> ndarray (complex)
+```
+
+`z = x + i H[x]`, computed by keeping and doubling the positive-frequency part of the FFT.
+**Raises** `ValueError` for a signal that is not 1-D, has fewer than 2 samples, or is not finite.
+
+### `hilbert`
+
+```python
+hilbert(x) -> ndarray
+```
+
+The Hilbert transform `H[x]`, the imaginary part of `analytic_signal(x)` (`H[cos] = sin`).
+Same errors as `analytic_signal`.
+
+### `instantaneous_frequency`
+
+```python
+instantaneous_frequency(x, fs=1.0) -> InstantaneousFrequency
+```
+
+Instantaneous frequency, amplitude and phase of `x`. Meaningful for an IMF, not for a raw
+multi-component signal ([instantaneous_frequency.md](instantaneous_frequency.md)). The phase is
+unwrapped and differentiated with central differences.
+**Raises** `ValueError` if `fs <= 0` or for the input errors of `analytic_signal`.
+
+### `InstantaneousFrequency`
+
+| Field | Meaning |
+|---|---|
+| `frequency` | Same unit as `fs` (cycles per unit time). |
+| `amplitude` | `abs(z)`. |
+| `phase` | Unwrapped phase in radians. |
+
+## Hilbert spectrum
+
+### `hilbert_spectrum`
+
+```python
+hilbert_spectrum(imfs, fs=1.0, *, n_freq=128, fmin=0.0, fmax=None,
+                 n_time=None, power=2.0, trim=0, t0=0.0) -> HilbertSpectrum
+```
+
+Time-frequency distribution built by binning every `(f_k(t), a_k(t) ** power)` sample of the
+IMFs onto a grid, returned as a density in both frequency and time.
+
+| Parameter | Meaning |
+|---|---|
+| `imfs` | Array `(K, N)`, or `(N,)` for one IMF. Uniformly sampled; not a raw multi-component signal. |
+| `fs` | Sampling rate (must be positive). |
+| `n_freq` | Number of linear frequency bins over `[fmin, fmax)` (at least 1). |
+| `fmin`, `fmax` | Frequency range; `fmax` defaults to the Nyquist frequency `fs / 2` and must exceed `fmin`. |
+| `n_time` | Number of time bins; `None` keeps one per sample. Between 1 and `N`. |
+| `power` | Exponent of the amplitude weight (`2` energy, `1` amplitude); positive. |
+| `trim` | Samples excluded at each end of every IMF (end effect); `0 <= trim` and `2 * trim < N`. |
+| `t0` | Time of the first sample. |
+
+Samples whose frequency is NaN, negative or outside `[fmin, fmax)` cannot be placed and are
+excluded; the excluded fraction of the weight is returned as `dropped`.
+**Raises** `ValueError` for any argument outside the ranges above, for `imfs` that is not 1-D or
+2-D, and for non-finite IMFs.
+
+### `marginal_spectrum`
+
+```python
+marginal_spectrum(hs: HilbertSpectrum) -> ndarray (n_freq,)
+```
+
+The time integral of the Hilbert spectrum: how much weight the signal spent at each
+instantaneous frequency. For `power=2` its integral over frequency is the total energy of the
+IMFs that fell inside the grid ([hilbert_spectrum.md](hilbert_spectrum.md)).
+
+### `HilbertSpectrum`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `spectrum` | `ndarray (n_freq, n_time)` | Density per unit frequency and time. |
+| `freq` | `ndarray (n_freq,)` | Bin centres. |
+| `time` | `ndarray (n_time,)` | Mean time of the samples in each bin. |
+| `df` | `float` | Frequency-bin width. |
+| `dt` | `ndarray (n_time,)` | Time-bin widths (the last bin may be shorter). |
+| `dropped` | `float` | Fraction of the total weight that could not be placed. |
+
+## Interpolation
+
+### `natural_cubic_spline`
+
+```python
+natural_cubic_spline(xk, yk, xq) -> ndarray
+```
+
+Evaluate the natural cubic spline (zero second derivative at both end knots) through the knots
+`(xk, yk)` at the query positions `xq`, using the Thomas algorithm for the tridiagonal system.
+Outside `[xk[0], xk[-1]]` the end segments are extended.
+**Raises** `ValueError` if there are fewer than 2 knots, `len(xk) != len(yk)`, or `xk` is not
+strictly increasing.
+
+## Package metadata
+
+`hht.__version__` is the installed distribution's version, or `"0+unknown"` when the package is
+imported from a source tree that is not installed.
+
+## Errors
+
+The library raises only standard exceptions:
+
+| Exception | When |
+|---|---|
+| `ValueError` | A signal, time axis or option is outside what the function accepts (the cases are listed per function above). |
+| `TypeError` | `EMDOptions.coerce` (and so `emd_options`) is given something that is neither `None`, a mapping nor an `EMDOptions`. |

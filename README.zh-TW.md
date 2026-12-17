@@ -63,6 +63,9 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 
 ### API
 
+完整參考（參數、回傳型別、錯誤）：[docs/api.zh-TW.md](docs/api.zh-TW.md)。套件如何組成
+（模組、相依關係、UML 與流程圖）：[docs/architecture.zh-TW.md](docs/architecture.zh-TW.md)。
+
 | 函式 | 用途 |
 |---|---|
 | `emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100, stopping="sd", boundary="mirror", interpolation="cubic")`（`stopping="rilling"` 另有 `theta1`、`theta2`、`alpha`） | 分解成 IMF 與 residue（`EMDResult`） |
