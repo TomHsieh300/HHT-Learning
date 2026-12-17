@@ -10,7 +10,52 @@
 
 訊號中常同時有持續很久的慢速振盪，與短暫發生的快速事件。要分辨兩個頻率相近的慢速振盪，需要長的 window；要在時間上定位一個快速的 click，需要短的 window。固定的 window 只能顧到其中一個。解法是低頻用長 window、高頻用短 window：形狀相同，只是伸縮。
 
-## 2. Continuous wavelet transform
+## 2. 方法的步驟
+
+先不談定義，這一節只用乘法與加法說明 transform 做了什麼。
+
+**一次量測。** 取一個短的 wave packet，也就是 wavelet：在鐘形 envelope 下的幾個振盪。把它放在訊號的時間 $`\tau`$ 處，
+與訊號逐點相乘，再把乘積全部加起來。這個和就是一個數字，一個 **coefficient**。如果 $`\tau`$ 附近的訊號與 packet 的振盪相似
+（頻率相同，波峰對齊），乘積大多為正，和就很大；如果訊號振盪得比較快或比較慢，正負乘積互相抵消，和就很小；如果訊號是常數，
+因為 packet 的平均為零，也會抵消。所以一個 coefficient 回答一個問題：*此處的訊號含有多少這種振盪？*
+
+**是兩個數字，不是一個。** Morlet wavelet 是複數：cosine packet（實部）與 sine packet（虛部）。coefficient 因此是複數，
+$`W=a+ib`$，$`a`$ 是與 cosine packet 的吻合度，$`b`$ 是與 sine packet 的吻合度。模 $`|W|=\sqrt{a^2+b^2}`$ 是這種振盪的量，
+與相位無關；$`W`$ 的幅角是相位。只用實數 wavelet 的話，答案會隨訊號的波峰經過 packet 的波峰而起伏。
+對 $`x(t)=\cos2\pi t`$ 與 1 Hz 的 wavelet（scale 0.9549 s），以 100 Hz 網格上的和依定義計算：
+
+| $`\tau`$ | 10 s | 10.25 s | 10.5 s | 10.75 s |
+|---|---|---|---|---|
+| $`W`$ | $`+0.9414`$ | $`+0.9414\,i`$ | $`-0.9414`$ | $`-0.9414\,i`$ |
+| 實部 | $`+0.9414`$ | 0 | $`-0.9414`$ | 0 |
+| 模 $`\|W\|`$ | 0.9414 | 0.9414 | 0.9414 | 0.9414 |
+
+單看實部會起伏，而且每個週期有兩次為零；模則是穩定的，$`W`$ 的相位每四分之一週期前進四分之一圈，也就是頻率 1 Hz 的 tone。
+0.9414 是 $`\sqrt2\,\pi^{1/4}/2`$：wavelet 頻率響應的峰值，再乘以二分之一，因為 cosine 是複數 tone 的一半。
+
+**只有頻率吻合的 wavelet 有回應。** 對同一個訊號，其他頻率的 wavelet（$`\tau=15`$ s）的模為：0.5 Hz 是 $`1.4\times10^{-8}`$、
+1 Hz 是 0.9414、2 Hz 是 0.0105、4 Hz 是 $`3.8\times10^{-5}`$；常數訊號配 1 Hz wavelet 是 $`2.9\times10^{-8}`$。
+transform 就是這樣區分頻率：每個 wavelet 是只讓一個頻帶通過的 filter。
+
+**滑動，再改變大小。** 在每個 $`\tau`$ 重複這個量測：coefficient 的序列是這個 wavelet 的曲線 $`|W(\tau)|`$，訊號含有該振盪處高、其他處低。
+接著把 wavelet 拉伸（較大的 **scale** $`s`$ 是較慢、較長的 packet），再重複一次，把各條曲線疊成影像的列，每個頻率一列。這個影像就是 **scalogram**。
+
+![1 Hz 與 4 Hz 的 wavelet、由 1 Hz 變成 4 Hz 的訊號、兩列 coefficient，以及疊起來的各列](figures/wavelet_how.png)
+
+圖中的訊號前 10 s 是 1 Hz，之後是 4 Hz。1 Hz wavelet（藍）在前半段的模高、後半段低；4 Hz wavelet（紅）相反。
+轉換是漸變的，因為 wavelet 有寬度，這是第 5 節的主題。在紀錄的兩端，wavelet 超出了紀錄（第 8 節）。
+
+**完整的演算法**，對取樣頻率 $`f_s`$ 的訊號：
+
+1. 選擇要看的頻率 $`f_1,\dots,f_M`$（常以等比間隔）與參數 $`\omega_0`$；
+2. 對每個 $`f_m`$ 計算 scale $`s_m=\omega_0/(2\pi f_m)`$，並取樣 wavelet $`\psi^{*}(t/s_m)/s_m`$；
+3. 沿著訊號滑動，在每個 $`\tau`$ 相乘再相加（一個 convolution）：這是 $`W`$ 的第 $`m`$ 列；
+4. 把 $`|W|`$ 顯示成時間對頻率的影像。
+
+第 3 步對每個 wavelet 取樣點與每個 $`\tau`$ 要做一次乘加；第 6 節說明 FFT 如何更快做到。
+同一個 coefficient 用 FFT 的方式與用本節的和計算，六位數都相同。
+
+## 3. Continuous wavelet transform
 
 取一個函數 $`\psi(u)`$，稱為 **mother wavelet**，平均值為零，並集中在 $`u=0`$ 附近。以 scale $`s>0`$ 伸縮、再移到時間 $`\tau`$，定義
 
@@ -23,7 +68,7 @@ $`\int|\Psi(\omega)|^2/|\omega|\,d\omega<\infty`$（$`\Psi`$ 為其 Fourier tran
 $`\Psi(0)=0`$，即平均值為零。如此訊號就能由它的 transform 還原（Grossmann 與 Morlet，
 1984），因此沒有資訊流失。
 
-## 3. Morlet wavelet 與 scale 的意義
+## 4. Morlet wavelet 與 scale 的意義
 
 這裡使用的 wavelet 是 Gaussian 下的複數正弦波：
 
@@ -43,7 +88,7 @@ $`\omega_0=6`$ 時，0.5、1、2 與 4 Hz 對應的 scale 為 1.910、0.955、0.
 
 ![Morlet wavelet 在中心頻率 0.5、1 與 2 Hz 時的形狀，以及它的 frequency response](figures/wavelet_morlet.png)
 
-## 4. 解析度
+## 5. 解析度
 
 $`\psi(t/s)/s`$ 的模平方是一個 Gaussian $`\propto e^{-t^2/s^2}`$，標準差為
 $`\sigma_t=s/\sqrt2`$，而 $`|\Psi(s\omega)|^2`$ 是 $`\omega`$ 上的 Gaussian，繞其中心的標準差為
@@ -66,7 +111,7 @@ $`\sigma_\omega=1/(\sqrt2\,s)`$。改寫成使用該 wavelet 的頻率 $`f`$，
 相對的頻率解析度在每個頻率都相同，也就是 **constant-Q** 分析，其中
 $`Q=f/\sigma_f=\sqrt2\,\omega_0=8.5`$。低頻在頻率上解析得細、在時間上解析得粗；高頻則相反。較大的 $`\omega_0`$ 在每個頻率都給出較細的頻率解析度與較粗的時間解析度。
 
-## 5. 用 FFT 計算
+## 6. 用 FFT 計算
 
 這個 transform 是一個 convolution，而 Fourier transform 把 convolution 變成乘積
 （[性質](fourier_analysis.zh-TW.md)）。所以對每個 scale，
@@ -82,7 +127,7 @@ W(s,\cdot)=\mathcal F^{-1}\Big[X(\omega)\,\Psi(s\omega)\Big],
 ridge 落在 $`0.986f`$，$`\omega_0=6`$ 時偏低 1.4 %：在 3 Hz 處是 0.043 Hz。程式碼使用沒有 $`\sqrt s`$ 因子的 transform，此時純音在每個 scale 給出相同的峰值，ridge 就在
 $`f`$。
 
-## 6. 一個例子
+## 7. 一個例子
 
 訊號是一個 1 Hz 純音、一個振幅為一半的 6 Hz 純音，以及在 10 s 處的 click（寬 0.01 s 的 Gaussian pulse）。圖中顯示兩張 spectrogram 與 wavelet transform。
 
@@ -94,9 +139,9 @@ $`f`$。
 |---|---|---|---|---|
 | Morlet wavelet | 0.675 s | 0.338 s | 0.169 s | 0.084 s |
 
-而 STFT 在 4 Hz 時，0.25 s 的 window 為 0.034 s，1 s 為 0.140 s，4 s 為 0.564 s：每個頻率都相同（習題 3）。wavelet 的 response 正比於 $`1/f`$，如第 4 節的表。
+而 STFT 在 4 Hz 時，0.25 s 的 window 為 0.034 s，1 s 為 0.140 s，4 s 為 0.564 s：每個頻率都相同（習題 3）。wavelet 的 response 正比於 $`1/f`$，如第 5 節的表。
 
-## 7. 紀錄的邊緣
+## 8. 紀錄的邊緣
 
 靠近紀錄末端的 wavelet 有一部分在紀錄之外。若假設資料在外面為零，這裡的 transform 就太小。對 30 s 資料中 1.37 Hz（scale 0.697 s）的單位純音，以零填補，$`|W|`$ 相對於中間值的大小為
 
@@ -106,11 +151,11 @@ $`f`$。
 
 在邊緣它只有正確值的一半，並在約三個 scale 之內恢復。這個問題要緊的區域，大小隨 scale 增加，稱為 **cone of influence**。其他填補方式（FFT 預設的 circular，或 reflection）會在邊緣產生不同的 artefact。
 
-## 8. 從 transform 讀出頻率
+## 9. 從 transform 讀出頻率
 
 **ridge**，即每個時間 $`|W|`$ 最大處的 scale，給出頻率估計。除非把最大值再做精細化，否則估計值受限於頻率網格：[_tfr.py](_tfr.py) 中的 `ridge` 通過最大值與其兩個鄰點擬合一條拋物線。沒有這一步，誤差是網格間距除以 $`\sqrt{12}`$，這是計算的 artefact，不是方法的問題。無論如何精細化，ridge 回答的都是最吻合的 wavelet 的頻率，在頻率上展開 $`\sigma_f`$、在時間上展開 $`\sigma_t`$。變化比這更快的頻率會被平均掉。
 
-## 9. Discrete wavelet 與 multiresolution
+## 10. Discrete wavelet 與 multiresolution
 
 continuous transform 是冗餘的：相鄰的 scale 與時間帶有重疊的資訊。選擇 scale $`2^j`$ 與平移 $`k2^j`$ 會得到非冗餘的 transform，可在
 $`O(N)`$ 次運算內算出。最簡單的是 **Haar** transform。一步中，把每對 sample 換成它們的平均與差，兩者都除以 $`\sqrt2`$：
@@ -126,27 +171,29 @@ a_k=\frac{x_{2k}+x_{2k+1}}{\sqrt2},\qquad d_k=\frac{x_{2k}-x_{2k+1}}{\sqrt2}.
 
 這是壓縮與 thresholding 去雜訊的基礎（Daubechies，1992；Mallat，2008）。Haar wavelet 是不連續的；也有較平滑的族（Daubechies、symlets），結構相同。
 
-## 10. wavelet 沒有改變的事
+## 11. wavelet 沒有改變的事
 
 * **這個 transform 是 linear 的**：和的 transform 等於 transform 的和。這是優點（成分之間不互相作用），也是限制：被扭曲的波由它的基頻與 harmonics 描述，各在自己的頻帶中，與 Fourier transform 相同（見[比較](fourier_wavelet_hht.zh-TW.md)）。
 * **基底是事先選定的。** Morlet wavelet 的寬度 $`\omega_0`$ 是一個選擇，mother wavelet 本身也是。不是資料在選。
 * **解析度的乘積至少是 1/2。** wavelet 隨頻率改變方框的形狀，不改變它的面積。
 
-## 11. 習題
+## 12. 習題
 
 1. 對 $`\omega_0=6`$，求 0.5、1、2 與 4 Hz 的 scale，並以數值檢查該 scale 的 wavelet 的 frequency response 在該頻率達到峰值。
-2. 量測 0.5、1、2、4 與 8 Hz 的 wavelet 的 $`\sigma_t`$ 與 $`\sigma_f`$，並檢查第 4 節的公式。
+2. 量測 0.5、1、2、4 與 8 Hz 的 wavelet 的 $`\sigma_t`$ 與 $`\sigma_f`$，並檢查第 5 節的公式。
 3. 比較 wavelet transform 在 1、2、4 與 8 Hz 對 click 的 response 的時間展開，以及 STFT 在 4 Hz 使用 0.25、1 與 4 s 的 window 時的情形。
 4. 對 64 個隨機 sample 驗證 Haar transform 保持能量且完全可逆，並數出一個 step 產生的非零 detail 係數。
 5. 量測一個 1.37 Hz 純音在 30 s 資料中的邊緣效應，資料兩側各以 10 s 的零填補。
+6. 對 $`x(t)=\cos2\pi t`$，直接依定義（對取樣後的訊號求和）計算 1 Hz wavelet 在 $`\tau=10,10.25,10.5,10.75`$ s 的 coefficient，
+   以及 0.5、1、2、4 Hz 的 wavelet 在 $`\tau=15`$ s 的模，並與 FFT 的計算比較。
 
-## 12. 解答
+## 13. 解答
 
 數字來自 [solutions/wavelet_analysis.py](solutions/wavelet_analysis.py)。
 
 **習題 1。** $`s=\omega_0/(2\pi f)`$ 為 1.9099、0.9549、0.4775 與 0.2387 s；response 的峰值在 0.5000、1.0000、2.0000 與 4.0000 Hz。
 
-**習題 2。** 第 4 節的表。每個頻率都是 $`2\pi\sigma_t\sigma_f=0.5000`$，且
+**習題 2。** 第 5 節的表。每個頻率都是 $`2\pi\sigma_t\sigma_f=0.5000`$，且
 $`\sigma_f/f=0.1179=1/(\sqrt2\cdot6)`$。
 
 **習題 3。** Wavelet：1、2、4 與 8 Hz 時為 0.675、0.338、0.169 與 0.084 s，頻率加倍時減半。STFT 在 4 Hz：0.25、1 與 4 s 的 window 分別為 0.034、0.140 與 0.564 s。
@@ -154,10 +201,14 @@ $`\sigma_f/f=0.1179=1/(\sqrt2\cdot6)`$。
 **習題 4。** 兩個能量在所示最後一位數都一致，最大的重建誤差是
 $`8.9\times10^{-16}`$，一個 step 在三層的每一層各給出一個非零的 detail 係數。
 
-**習題 5。** 第 7 節的表；scale 是 0.697 s，振幅在 2 s 之後（約三個 scale）已恢復到
+**習題 5。** 第 8 節的表；scale 是 0.697 s，振幅在 2 s 之後（約三個 scale）已恢復到
 0.2 % 以內。
 
-## 13. 參考文獻
+**習題 6。** 第 2 節的表與數字：四個時間的 $`|W|=0.9414`$，$`W`$ 依序為
+$`+0.9414,\ +0.9414i,\ -0.9414,\ -0.9414i`$；其他 wavelet 為 $`1.4\times10^{-8}`$、0.9414、0.0105 與 $`3.8\times10^{-5}`$。
+FFT 的計算對 1 Hz 與 2 Hz wavelet 得 0.941396 與 0.010458，與求和的六位數相同。
+
+## 14. 參考文獻
 
 * A. Grossmann, J. Morlet, "Decomposition of Hardy functions into square integrable wavelets of constant shape," *SIAM J. Math. Anal.* **15**(4), 723–736 (1984). doi:10.1137/0515056
 * I. Daubechies, *Ten Lectures on Wavelets*, CBMS-NSF Regional Conference Series in Applied Mathematics **61**, SIAM (1992). doi:10.1137/1.9781611970104

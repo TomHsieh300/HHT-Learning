@@ -15,7 +15,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "docs"))
 
 from _tfr import cwt, morlet_hat, stft  # noqa: E402
-from demo_wavelet import FS, W0, centre_frequency, haar_decompose, haar_reconstruct, morlet, test_signal, widths  # noqa: E402
+from demo_wavelet import FS, W0, centre_frequency, coefficient, haar_decompose, haar_reconstruct, morlet, test_signal, widths  # noqa: E402
 
 print("== Ex 1: the Morlet wavelet's frequency response peaks at w0 / (2 pi s)")
 for f in (0.5, 1.0, 2.0, 4.0):
@@ -61,3 +61,20 @@ s_ = W0 / (2 * np.pi * 1.37)
 print("  scale s =", round(s_, 3), "s")
 for sec in (0.0, 0.25, 0.5, 1.0, 1.5, 2.0, 3.0):
     print(f"  {sec} s from the start: {w[int(sec * FS)] / mid:.3f}")
+
+print("== Ex 6: coefficients by the definition, for x(t) = cos(2 pi t) sampled at 100 Hz for 30 s")
+tt = np.arange(0, 30, 1 / FS)
+xc = np.cos(2 * np.pi * tt)
+s1 = W0 / (2 * np.pi * 1.0)
+print("  the 1 Hz wavelet (s = %.4f s) at tau = 10, 10.25, 10.5, 10.75 s:" % s1)
+for tau in (10.0, 10.25, 10.5, 10.75):
+    w = coefficient(xc, tt, tau, s1)
+    print(f"    tau = {tau}: W = {w.real:+.4f} {w.imag:+.4f} i, |W| = {abs(w):.4f}")
+print("  |W| at tau = 15 s for wavelets of other frequencies:")
+for f in (0.5, 1.0, 2.0, 4.0):
+    print(f"    {f} Hz: {abs(coefficient(xc, tt, 15.0, W0 / (2 * np.pi * f))):.2e}")
+print("  a constant signal, 1 Hz wavelet:", f"{abs(coefficient(np.ones_like(tt), tt, 15.0, s1)):.2e}")
+fast = cwt(xc, FS, [1.0, 2.0])[:, 1500]
+print("  FFT computation vs the definition at tau = 15 s (1 Hz, 2 Hz):", [f"{v:.6f}" for v in fast],
+      [f"{abs(coefficient(xc, tt, 15.0, W0 / (2 * np.pi * f))):.6f}" for f in (1.0, 2.0)])
+print("  sqrt(2) pi^(1/4) / 2 =", round(float(np.sqrt(2) * np.pi**0.25 / 2), 4))

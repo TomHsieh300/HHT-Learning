@@ -19,7 +19,63 @@ resolve two slow oscillations that are close in frequency a long window is neede
 click in time a short one is needed. A fixed window serves one of them. The remedy is to use a
 long window for low frequencies and a short one for high frequencies: the same shape, stretched.
 
-## 2. The continuous wavelet transform
+## 2. The method in plain steps
+
+Before the definition, here is what the transform does, with nothing but multiplication and addition.
+
+**One measurement.** Take a short wave packet, the wavelet: a few oscillations under a bell-shaped
+envelope. Place it at time $`\tau`$ on the signal, multiply it with the signal point by point, and add up
+the products. The sum is one number, a **coefficient**. If the signal near $`\tau`$ oscillates like the
+packet (at its frequency, so that the crests line up) the products are mostly positive and the sum is large.
+If the signal oscillates faster or slower, positive and negative products cancel and the sum is
+small. If the signal is constant, they cancel as well, because the packet has zero mean. A coefficient
+therefore answers one question: *how much of this oscillation is in the signal, here?*
+
+**Two numbers, not one.** The Morlet wavelet is complex: a cosine packet (real part) and a sine packet
+(imaginary part). The coefficient is then complex, $`W=a+ib`$, where $`a`$ is the match with the cosine
+packet and $`b`$ the match with the sine packet. The modulus $`|W|=\sqrt{a^2+b^2}`$ is the amount of the oscillation,
+whatever its phase; the angle of $`W`$ is the phase. A real wavelet alone would make the answer rise and fall as
+the crests of the signal move past the crests of the packet. For $`x(t)=\cos2\pi t`$ and the 1 Hz wavelet
+(scale 0.9549 s), computed from the definition by a sum on a 100 Hz grid:
+
+| $`\tau`$ | 10 s | 10.25 s | 10.5 s | 10.75 s |
+|---|---|---|---|---|
+| $`W`$ | $`+0.9414`$ | $`+0.9414\,i`$ | $`-0.9414`$ | $`-0.9414\,i`$ |
+| real part | $`+0.9414`$ | 0 | $`-0.9414`$ | 0 |
+| modulus $`\|W\|`$ | 0.9414 | 0.9414 | 0.9414 | 0.9414 |
+
+The real part alone oscillates and vanishes twice per cycle; the modulus is steady and the phase of $`W`$ advances by a
+quarter turn every quarter period, a tone of frequency 1 Hz. The value 0.9414 is $`\sqrt2\,\pi^{1/4}/2`$: the
+peak of the wavelet's frequency response, times one half because a cosine is half of a complex tone.
+
+**Only the matching frequency answers.** For the same signal, the modulus with wavelets of other
+frequencies (at $`\tau=15`$ s) is $`1.4\times10^{-8}`$ for 0.5 Hz, 0.9414 for 1 Hz, 0.0105 for 2 Hz and
+$`3.8\times10^{-5}`$ for 4 Hz; for a constant signal with the 1 Hz wavelet it is $`2.9\times10^{-8}`$. That
+is how the transform tells frequencies apart: each wavelet is a filter that lets one band through.
+
+**Slide, then change the size.** Repeat the measurement at every $`\tau`$: the sequence of coefficients is a curve
+$`|W(\tau)|`$ for this wavelet, high where the signal contains that oscillation and low elsewhere.
+Then stretch the wavelet (a larger **scale** $`s`$ makes a slower and longer packet), repeat, and stack the curves
+as rows of an image, one row per frequency. The image is the **scalogram**.
+
+![a 1 Hz and a 4 Hz wavelet on a signal that changes from 1 Hz to 4 Hz, the two rows of coefficients, and the stacked rows](figures/wavelet_how.png)
+
+In the figure the signal is 1 Hz for 10 s and then 4 Hz. The 1 Hz wavelet (blue) gives a high modulus in the first
+half and a low one in the second; the 4 Hz wavelet (red) does the opposite. The transitions are gradual because
+the wavelet has a width, which is the subject of section 5. At the two ends the wavelet sticks out of the record
+(section 8).
+
+**The whole algorithm**, for a signal sampled at $`f_s`$:
+
+1. choose the frequencies $`f_1,\dots,f_M`$ to look at (often spaced geometrically) and the parameter $`\omega_0`$;
+2. for each $`f_m`$ compute the scale $`s_m=\omega_0/(2\pi f_m)`$ and sample the wavelet $`\psi^{*}(t/s_m)/s_m`$;
+3. slide it along the signal, multiplying and summing at every $`\tau`$ (a convolution): this is row $`m`$ of $`W`$;
+4. display $`|W|`$ as an image of time against frequency.
+
+Step 3 costs one multiply-add per wavelet sample and per $`\tau`$; section 6 shows how the FFT does it faster.
+The same coefficient computed by the FFT route and by the sum of this section agree to six digits.
+
+## 3. The continuous wavelet transform
 
 Take a function $`\psi(u)`$, the **mother wavelet**, with zero mean and concentrated near $`u=0`$.
 Stretch it by a scale $`s>0`$ and move it to time $`\tau`$, and define
@@ -34,7 +90,7 @@ $`\int|\Psi(\omega)|^2/|\omega|\,d\omega<\infty`$ (with $`\Psi`$ its Fourier tra
 $`\Psi(0)=0`$, zero mean. Then the signal can be recovered from its transform (Grossmann and Morlet,
 1984), so no information is lost.
 
-## 3. The Morlet wavelet and the meaning of scale
+## 4. The Morlet wavelet and the meaning of scale
 
 The wavelet used here is a complex sinusoid under a Gaussian:
 
@@ -57,7 +113,7 @@ frequency response of each peaks at exactly these frequencies (Exercise 1).
 
 ![the Morlet wavelet for centre frequencies 0.5, 1 and 2 Hz, and its frequency response](figures/wavelet_morlet.png)
 
-## 4. The resolution
+## 5. The resolution
 
 The squared modulus of $`\psi(t/s)/s`$ is a Gaussian $`\propto e^{-t^2/s^2}`$ of standard deviation
 $`\sigma_t=s/\sqrt2`$, and $`|\Psi(s\omega)|^2`$ is a Gaussian in $`\omega`$ of standard deviation
@@ -84,7 +140,7 @@ $`Q=f/\sigma_f=\sqrt2\,\omega_0=8.5`$. Low frequencies are resolved finely in fr
 in time; high frequencies the other way round. A larger $`\omega_0`$ gives a finer frequency
 resolution and a coarser time resolution at every frequency.
 
-## 5. Computing it with the FFT
+## 6. Computing it with the FFT
 
 The transform is a convolution, and the Fourier transform turns a convolution into a product
 ([the properties](fourier_analysis.md)). So for each scale,
@@ -105,7 +161,7 @@ ridge sits at $`0.986f`$, 1.4 % too low for $`\omega_0=6`$: 0.043 Hz at 3 Hz. Th
 without the factor $`\sqrt s`$, for which a tone gives the same peak value at every scale and the ridge is at
 $`f`$.
 
-## 6. An example
+## 7. An example
 
 The signal is a 1 Hz tone, a 6 Hz tone of half the amplitude, and a click (a Gaussian pulse 0.01 s wide) at
 10 s. The figure shows two spectrograms and the wavelet transform.
@@ -124,9 +180,9 @@ sample at 10 s is
 
 and for the STFT, at 4 Hz, 0.034 s with a 0.25 s window, 0.140 s with 1 s and 0.564 s with 4 s: the
 same at every frequency (Exercise 3). The wavelet's response is proportional to $`1/f`$, as in the
-table of section 4.
+table of section 5.
 
-## 7. The edges of the record
+## 8. The edges of the record
 
 A wavelet near the end of the record is partly outside it. If the data are taken to be zero outside,
 the transform is too small there. For a unit tone at 1.37 Hz (scale 0.697 s) in 30 s of data,
@@ -140,7 +196,7 @@ It is half the right value at the edge and recovers within about three scales. T
 this matters, whose size grows with the scale, is the **cone of influence**. Other padding
 choices (circular, as the FFT does by default, or reflection) give different artefacts at the edge.
 
-## 8. Reading a frequency off the transform
+## 9. Reading a frequency off the transform
 
 The **ridge**, the scale of the largest $`|W|`$ at each time, gives a frequency estimate. The estimate
 is limited to the grid of frequencies unless the maximum is refined: `ridge` in [_tfr.py](_tfr.py)
@@ -150,7 +206,7 @@ refinement, the ridge answers with the frequency of the wavelet that fits best, 
 spread over $`\sigma_f`$ in frequency and $`\sigma_t`$ in time. A frequency that changes faster
 than that is averaged.
 
-## 9. Discrete wavelets and multiresolution
+## 10. Discrete wavelets and multiresolution
 
 The continuous transform is redundant: neighbouring scales and times carry overlapping information.
 Choosing the scales $`2^j`$ and the shifts $`k2^j`$ gives a non-redundant transform that can be computed in
@@ -173,7 +229,7 @@ This is the basis of compression and of denoising by thresholding (Daubechies, 1
 The Haar wavelet is discontinuous; smoother families (Daubechies, symlets) exist, with the same
 structure.
 
-## 10. What wavelets do not change
+## 11. What wavelets do not change
 
 * **The transform is linear**: the transform of a sum is the sum of the transforms. That is an
   advantage (components do not interact), and a limit: a distorted wave is described by its
@@ -184,26 +240,29 @@ structure.
 * **The product of the resolutions is at least 1/2.** The wavelet changes the shape of the box
   with frequency, not its area.
 
-## 11. Exercises
+## 12. Exercises
 
 1. For $`\omega_0=6`$, find the scale for 0.5, 1, 2 and 4 Hz and check numerically that the frequency
    response of the wavelet of that scale peaks at that frequency.
 2. Measure $`\sigma_t`$ and $`\sigma_f`$ of the wavelets for 0.5, 1, 2, 4 and 8 Hz and check
-   the formulas of section 4.
+   the formulas of section 5.
 3. Compare the time spread of the response to a click at 1, 2, 4 and 8 Hz for the wavelet transform,
    and at 4 Hz for STFT windows of 0.25, 1 and 4 s.
 4. Verify for 64 random samples that the Haar transform preserves energy and is exactly invertible,
    and count the non-zero detail coefficients produced by a step.
 5. Measure the edge effect for a 1.37 Hz tone in 30 s of data padded with 10 s of zeros on each side.
+6. For $`x(t)=\cos2\pi t`$ compute the coefficient of the 1 Hz wavelet at $`\tau=10,10.25,10.5,10.75`$ s directly from
+   the definition (a sum on the sampled signal), and the modulus for wavelets of 0.5, 1, 2 and 4 Hz at $`\tau=15`$ s.
+   Compare with the FFT computation.
 
-## 12. Solutions
+## 13. Solutions
 
 The numbers are from [solutions/wavelet_analysis.py](solutions/wavelet_analysis.py).
 
 **Exercise 1.** $`s=\omega_0/(2\pi f)`$ is 1.9099, 0.9549, 0.4775 and 0.2387 s; the peak of the response
 is at 0.5000, 1.0000, 2.0000 and 4.0000 Hz.
 
-**Exercise 2.** The table of section 4. $`2\pi\sigma_t\sigma_f=0.5000`$ at every frequency, and
+**Exercise 2.** The table of section 5. $`2\pi\sigma_t\sigma_f=0.5000`$ at every frequency, and
 $`\sigma_f/f=0.1179=1/(\sqrt2\cdot6)`$.
 
 **Exercise 3.** Wavelet: 0.675, 0.338, 0.169 and 0.084 s at 1, 2, 4 and 8 Hz, halving when the
@@ -212,10 +271,14 @@ frequency doubles. STFT at 4 Hz: 0.034, 0.140 and 0.564 s for the windows of 0.2
 **Exercise 4.** The two energies agree to the last digits shown, the largest reconstruction error is
 $`8.9\times10^{-16}`$, and a step gives one non-zero detail coefficient on each of the three levels.
 
-**Exercise 5.** The table of section 7; the scale is 0.697 s and the amplitude has recovered to
+**Exercise 5.** The table of section 8; the scale is 0.697 s and the amplitude has recovered to
 within 0.2 % after 2 s, about three scales.
 
-## 13. References
+**Exercise 6.** The table and the numbers of section 2: $`|W|=0.9414`$ at the four times, with $`W`$ running through
+$`+0.9414,\ +0.9414i,\ -0.9414,\ -0.9414i`$; the other wavelets give $`1.4\times10^{-8}`$, 0.9414, 0.0105 and $`3.8\times10^{-5}`$. The FFT
+computation gives 0.941396 and 0.010458 for the 1 Hz and 2 Hz wavelets, the same six digits as the sum.
+
+## 14. References
 
 * A. Grossmann, J. Morlet, "Decomposition of Hardy functions into square integrable wavelets of constant shape," *SIAM J. Math. Anal.* **15**(4), 723–736 (1984). doi:10.1137/0515056
 * I. Daubechies, *Ten Lectures on Wavelets*, CBMS-NSF Regional Conference Series in Applied Mathematics **61**, SIAM (1992). doi:10.1137/1.9781611970104

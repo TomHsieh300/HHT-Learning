@@ -32,6 +32,21 @@ def morlet(t, scale, w0=W0):
     return np.pi**-0.25 * np.exp(1j * w0 * u - 0.5 * u**2) / scale
 
 
+def coefficient(x, t, tau, scale, w0=W0):
+    """One wavelet coefficient by the definition: sum of x(t) times the conjugate wavelet centred at tau.
+
+    W(s, tau) = integral of x(t) psi*((t - tau) / s) / s dt, evaluated as a Riemann sum on the grid t.
+    """
+    dt = t[1] - t[0]
+    return complex(np.sum(x * np.conj(morlet(t - tau, scale, w0))) * dt)
+
+
+def two_tone_signal():
+    """1 Hz for the first 10 s, then 4 Hz for the next 10 s (unit amplitude)."""
+    t = np.arange(0, 20, 1 / FS)
+    return t, np.where(t < 10, np.cos(2 * np.pi * 1.0 * t), np.cos(2 * np.pi * 4.0 * t))
+
+
 def centre_frequency(scale, w0=W0):
     """Frequency in Hz at which the wavelet of this scale responds most: w0 / (2 pi s)."""
     return w0 / (2 * np.pi * scale)
@@ -111,6 +126,33 @@ def fig_wavelets():
     plt.close(fig)
 
 
+def fig_how():
+    """The method in one picture: a wavelet slides along the signal, one coefficient per position."""
+    t, x = two_tone_signal()
+    fr = np.geomspace(0.5, 8, 120)
+    fig, ax = plt.subplots(3, 1, figsize=(10, 8.5), sharex=True)
+    ax[0].plot(t, x, "k", lw=0.7, label="signal")
+    for f, tau, c in ((1.0, 5.0, "C0"), (4.0, 15.0, "C3")):
+        s_ = W0 / (2 * np.pi * f)
+        ax[0].plot(t, 1.8 + 0.8 * morlet(t - tau, s_).real * s_ * 1.0, c, lw=1.1)
+        ax[0].text(tau, 2.85, f"wavelet of {f:g} Hz at tau = {tau:g} s", color=c, ha="center", fontsize=9)
+    ax[0].set_ylim(-1.3, 3.2)
+    ax[0].set_ylabel("signal, wavelets")
+    for f, c in ((1.0, "C0"), (4.0, "C3")):
+        row = cwt(x, FS, [f])[0]
+        ax[1].plot(t, row, c, lw=1.1, label=f"|W| with the {f:g} Hz wavelet")
+    ax[1].legend(fontsize=8, loc="center right")
+    ax[1].set_ylabel("|W(s, tau)|")
+    ax[2].pcolormesh(t, fr, cwt(x, FS, fr), shading="auto")
+    ax[2].set_yscale("log")
+    ax[2].set_ylabel("frequency (Hz)")
+    ax[2].set_xlabel("tau (s)")
+    ax[2].set_title("all rows, one per frequency, stacked: the scalogram", fontsize=9)
+    fig.tight_layout()
+    fig.savefig(OUT / "wavelet_how.png", dpi=110)
+    plt.close(fig)
+
+
 def fig_scalogram():
     t, x = test_signal()
     fr = np.geomspace(0.5, 20, 200)
@@ -156,6 +198,7 @@ def fig_haar():
 
 def main():
     fig_wavelets()
+    fig_how()
     fig_scalogram()
     fig_haar()
     print("figures written to", OUT)

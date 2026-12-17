@@ -40,9 +40,11 @@ def cwt(x, fs, freqs, w0=6.0, edge=0):
 
     The scale for frequency f is s = w0 / (2 pi f). Each row is the inverse FFT of the signal's
     FFT multiplied by the wavelet's transform (a convolution done in the frequency domain).
-    The wavelet is normalised so that its transform has the same peak value at every scale
-    (L1 normalisation); then a pure tone of amplitude A gives |W| = A pi^(-1/4) at its frequency
-    at whatever scale, and the maximum over scales sits exactly at the tone's frequency. (With
+    The result is the integral of docs/wavelet_analysis.md, W(s, tau) = int x(t) psi*((t - tau)/s)/s dt
+    (the factor sqrt(2 pi) turns the transform pi^(-1/4) exp(-(w - w0)^2/2) of the wavelet into that of
+    psi itself). The wavelet is normalised so that its transform has the same peak value at every scale
+    (L1 normalisation); then a complex tone of amplitude A gives |W| = A sqrt(2) pi^(1/4) at its
+    frequency at whatever scale, and a cosine of amplitude A half of that, and the maximum over scales sits exactly at the tone's frequency. (With
     the L2 normalisation, a factor sqrt(s), the maximum is displaced to about 0.986 f for w0 = 6.)
 
     The product with the FFT makes the convolution circular, so the end of the record leaks into its
@@ -58,7 +60,7 @@ def cwt(x, fs, freqs, w0=6.0, edge=0):
     out = np.empty((len(freqs), len(x)))
     for i, f in enumerate(freqs):
         s = w0 / (2 * np.pi * f)
-        out[i] = np.abs(np.fft.ifft(spectrum * morlet_hat(omega, s, w0)))
+        out[i] = np.abs(np.fft.ifft(spectrum * morlet_hat(omega, s, w0))) * np.sqrt(2 * np.pi)
     return out[:, edge : edge + n_orig]
 
 
