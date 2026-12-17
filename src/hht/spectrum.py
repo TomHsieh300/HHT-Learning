@@ -65,6 +65,33 @@ def _check_spectrum_arguments(n, fs, n_freq, fmin, fmax, trim, power) -> None:
         raise ValueError("power must be positive")
 
 
+# The grid is filled sparsely when it has more than this many cells per sample
+# placed. With one time bin per sample (n_time=None) it has n_freq cells per
+# sample, and a dense pass per IMF over all of them is most of the cost.
+_SPARSE_RATIO = 16
+
+
+def _add_dense(grid: np.ndarray, flat: np.ndarray, weights: np.ndarray) -> None:
+    """grid[c] += the sum of the weights whose flat index is c, one pass over the whole grid."""
+    grid += np.bincount(flat, weights=weights, minlength=grid.size)
+
+
+def _add_sparse(grid: np.ndarray, flat: np.ndarray, weights: np.ndarray) -> None:
+    """The same sums, touching only the cells that receive a weight.
+
+    Each cell's weights are added in the same order as in _add_dense, and a cell
+    that receives none is left alone (adding 0.0 would not change it), so the
+    result is bit-for-bit the same.
+    """
+    cells, inverse = np.unique(flat, return_inverse=True)
+    grid[cells] += np.bincount(inverse, weights=weights, minlength=cells.size)
+
+
+def _add_to_grid(grid: np.ndarray, flat: np.ndarray, weights: np.ndarray) -> None:
+    add = _add_sparse if grid.size > _SPARSE_RATIO * flat.size else _add_dense
+    add(grid, flat, weights)
+
+
 def _time_blocks(n: int, n_time: int) -> tuple[int, int]:
     """(number of time bins, samples per bin) when n samples go into n_time bins."""
     if not 1 <= n_time <= n:
@@ -124,7 +151,7 @@ def hilbert_spectrum(
         ok = keep & np.isfinite(f) & (f >= fmin) & (f < fmax)
         fi = np.minimum(((f[ok] - fmin) / df).astype(np.intp), n_freq - 1)
         flat = fi * n_time + sample_bin[ok]
-        grid += np.bincount(flat, weights=w[ok], minlength=n_freq * n_time)
+        _add_to_grid(grid, flat, w[ok])
         placed += float(np.sum(w[ok]))
 
     grid = grid.reshape(n_freq, n_time)
