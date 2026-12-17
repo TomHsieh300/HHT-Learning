@@ -341,6 +341,25 @@ def e5_boundary():
     plt.close(fig)
 
 
+def e5b_boundary_noise():
+    print("== E5b: boundary treatment with noise: as E5 with f_lo = 1.3 Hz, n = 500 samples, plus white noise (std 0.1), 60 phases")
+    n = 500
+    t = np.arange(n) / FS
+    rng = np.random.default_rng(3)
+    stats = {b: {"first40": [], "last40": [], "core": [], "peak": []} for b in ("mirror", "none")}
+    for _ in range(60):
+        p1, p2 = rng.uniform(0, 2 * np.pi, 2)
+        hi = np.sin(2 * np.pi * 8.0 * t + p1)
+        x = hi + 1.5 * np.sin(2 * np.pi * 1.3 * t + p2) + 0.1 * rng.standard_normal(n)
+        for b in stats:
+            e = emd(x, t, boundary=b, max_imfs=1).imfs[0] - hi
+            stats[b]["first40"].append(rms(e[:40])); stats[b]["last40"].append(rms(e[-40:]))
+            stats[b]["core"].append(rms(e[80:-80])); stats[b]["peak"].append(float(np.max(np.abs(e))))
+    print(f"   {'boundary':8s} {'first 40 (median)':>18s} {'last 40 (median)':>17s} {'core (median)':>14s} {'worst peak |error|':>19s}")
+    for b, s_ in stats.items():
+        print(f"   {b:8s} {np.median(s_['first40']):18.4f} {np.median(s_['last40']):17.4f} {np.median(s_['core']):14.4f} {np.max(s_['peak']):19.2f}")
+
+
 # ------------------------------------------------------------------ E6
 def e6_runtime():
     print("== E6: runtime (minimum of 9 runs, full decomposition, milliseconds; machine dependent)")
@@ -463,6 +482,7 @@ if __name__ == "__main__":
     e3b_capped_runs()
     e4_interpolation_and_sampling()
     e5_boundary()
+    e5b_boundary_noise()
     e6_runtime()
     e7_decomposition_stop()
     exercises()

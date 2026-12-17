@@ -84,6 +84,23 @@ def _mirror_extend(t: np.ndarray, idx: np.ndarray, x: np.ndarray, n_mirror: int 
     )
 
 
+EMD_OPTION_NAMES = ("stopping", "theta1", "theta2", "alpha", "boundary", "interpolation")
+
+
+def _validate_options(stopping, theta1, theta2, alpha, boundary, interpolation) -> None:
+    if stopping not in ("sd", "rilling"):
+        raise ValueError("stopping must be 'sd' or 'rilling'")
+    if boundary not in ("mirror", "none"):
+        raise ValueError("boundary must be 'mirror' or 'none'")
+    if interpolation not in ("cubic", "linear"):
+        raise ValueError("interpolation must be 'cubic' or 'linear'")
+    if stopping == "rilling":
+        if not (theta1 > 0.0 and theta2 > 0.0):
+            raise ValueError("theta1 and theta2 must be positive")
+        if not (0.0 <= alpha <= 1.0):
+            raise ValueError("alpha must be in [0, 1]")
+
+
 def _envelope(
     t: np.ndarray,
     x: np.ndarray,
@@ -174,15 +191,13 @@ def emd(
         when |#extrema - #zero crossings| <= 1, sigma < theta1 on at least a
         fraction 1 - alpha of the samples and sigma < theta2 on all of them.
     boundary : "mirror" (default) mirrors the extrema about both endpoints;
-        "none" uses the raw extrema only.
+        "none" uses the raw extrema only and extrapolates the spline beyond the
+        outermost extrema. On clean signals it can give smaller end errors than
+        "mirror", but on noisy data the extrapolation can produce very large end
+        errors, so "mirror" is the safer default (see docs/emd_algorithms.md).
     interpolation : "cubic" (default, natural cubic spline) or "linear".
     """
-    if stopping not in ("sd", "rilling"):
-        raise ValueError("stopping must be 'sd' or 'rilling'")
-    if boundary not in ("mirror", "none"):
-        raise ValueError("boundary must be 'mirror' or 'none'")
-    if interpolation not in ("cubic", "linear"):
-        raise ValueError("interpolation must be 'cubic' or 'linear'")
+    _validate_options(stopping, theta1, theta2, alpha, boundary, interpolation)
     x = np.asarray(x, dtype=float)
     if x.ndim != 1:
         raise ValueError("x must be 1-D")

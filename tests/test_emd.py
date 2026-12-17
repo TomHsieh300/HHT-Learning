@@ -179,3 +179,11 @@ def test_invalid_option_values_are_rejected():
     for kw in ({"stopping": "x"}, {"boundary": "x"}, {"interpolation": "x"}):
         with pytest.raises(ValueError):
             emd(x, **kw)
+
+
+def test_rilling_thresholds_are_validated():
+    x = np.sin(np.arange(60) / 3.0)
+    for kw in ({"theta1": 0.0}, {"theta2": -1.0}, {"alpha": 1.5}):
+        with pytest.raises(ValueError):
+            emd(x, stopping="rilling", **kw)
+    emd(x, theta1=0.0)  # ignored unless stopping="rilling"

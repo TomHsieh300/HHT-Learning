@@ -104,3 +104,25 @@ def test_rejects_bad_signals(fn):
         fn(np.arange(4.0))
     with pytest.raises(ValueError):
         fn(np.r_[np.arange(30.0), np.nan])
+
+
+def test_emd_options_are_forwarded_to_the_inner_emd():
+    t = np.arange(400) / 100.0
+    x = np.sin(2 * np.pi * 8 * t) + 1.5 * np.sin(2 * np.pi * 1.3 * t)
+    kw = dict(n_ensemble=6, noise_std=0.2, seed=1, max_imfs=3)
+    base = eemd(x, t, **kw)
+    same = eemd(x, t, emd_options={"boundary": "mirror"}, **kw)
+    other = eemd(x, t, emd_options={"boundary": "none"}, **kw)
+    np.testing.assert_array_equal(base.imfs, same.imfs)
+    assert not np.array_equal(base.imfs, other.imfs)
+    c = ceemdan(x, t, n_ensemble=6, seed=1, max_imfs=3, emd_options={"stopping": "rilling"})
+    np.testing.assert_allclose(c.imfs.sum(axis=0) + c.residue, x, atol=1e-10)
+
+
+def test_emd_options_reject_unknown_or_invalid():
+    x = np.sin(np.arange(100) / 5.0)
+    for opts in ({"max_sifts": 5}, {"boundary": "x"}, {"nonsense": 1}):
+        with pytest.raises(ValueError):
+            eemd(x, n_ensemble=2, emd_options=opts)
+        with pytest.raises(ValueError):
+            ceemdan(x, n_ensemble=2, emd_options=opts)

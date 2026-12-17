@@ -231,6 +231,23 @@ treatment of the ends is a choice to test on your data: the largest errors in th
 table are at the ends, up to 25 times the core error (0.1565 against 0.0062 for
 $`f_{\rm lo}=1.3`$ Hz).
 
+**With noise the picture reverses in one respect (E5b).** Adding white noise of
+standard deviation 0.1 to the same 1.3 Hz case (60 phases, 500 samples) gives:
+
+| boundary | first 40 (median) | last 40 (median) | core (median) | worst peak absolute error |
+|---|---|---|---|---|
+| mirror | 0.4887 | 0.4010 | 0.4389 | 3.08 |
+| none | 0.5103 | 0.4570 | 0.4333 | 14.95 |
+
+IMF1 is now mostly noise, so the rms errors against the 8 Hz tone are large and
+similar for both options (the core value shows it). The difference is in the
+worst case: without mirroring the end-point spline is extrapolated beyond the
+outermost extrema, and in the worst of the 60 cases the error reaches 14.95, five
+times the mirror value. This is why `emd()` keeps `boundary="mirror"` as the
+default even though `"none"` was better on the clean signals: it can be
+somewhat worse at the ends, but it did not produce the very large excursions
+in these tests.
+
 ---
 
 ## 6. Stopping criteria for sifting

@@ -30,7 +30,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from .emd import _sift, emd, find_extrema
+from .emd import EMD_OPTION_NAMES, _sift, _validate_options, emd, find_extrema
 
 
 class EnsembleResult(NamedTuple):
@@ -73,6 +73,7 @@ def eemd(
     seed=None,
     sd_threshold: float = 0.05,
     max_sifts: int = 100,
+    emd_options: dict | None = None,
 ) -> EnsembleResult:
     """Ensemble EMD (or, with complementary=True, CEEMD).
 
@@ -87,6 +88,8 @@ def eemd(
         produce fewer IMFs are padded with zeros, so the average is always over
         all trials.
     seed : anything accepted by numpy.random.default_rng.
+    emd_options : optional dict of extra keyword arguments for every inner EMD:
+        any of stopping, theta1, theta2, alpha, boundary, interpolation (see emd).
 
     Returns an EnsembleResult. `residue` is the average of the trials' residues;
     `imfs.sum(0) + residue` equals x up to the averaged noise (EEMD) or up to
@@ -94,6 +97,7 @@ def eemd(
     trials, a (noisy) indication of how stable each mode is.
     """
     x, t = _check(x, t, n_ensemble, noise_std)
+    opts = _check_emd_options(emd_options)
     rng = np.random.default_rng(seed)
     k_max = _default_max_imfs(x.size) if max_imfs is None else int(max_imfs)
     if k_max < 1:
@@ -108,7 +112,7 @@ def eemd(
     for _ in range(n_ensemble):
         w = scale * rng.standard_normal(x.size)
         for s in signs:
-            r = emd(x + s * w, t=t, max_imfs=k_max, sd_threshold=sd_threshold, max_sifts=max_sifts)
+            r = emd(x + s * w, t=t, max_imfs=k_max, sd_threshold=sd_threshold, max_sifts=max_sifts, **opts)
             m = r.imfs.shape[0]
             total[:m] += r.imfs
             total_sq[:m] += r.imfs**2
@@ -120,9 +124,22 @@ def eemd(
     return EnsembleResult(mean, res_sum / n_trials, np.sqrt(var), n_trials)
 
 
-def _noise_modes(w: np.ndarray, t: np.ndarray, k_max: int, sd_threshold: float, max_sifts: int):
+def _check_emd_options(emd_options) -> dict:
+    """Validate the optional inner-EMD keywords shared by eemd and ceemdan."""
+    opts = dict(emd_options or {})
+    unknown = set(opts) - set(EMD_OPTION_NAMES)
+    if unknown:
+        raise ValueError(f"unknown emd_options {sorted(unknown)}; allowed: {list(EMD_OPTION_NAMES)}")
+    _validate_options(
+        opts.get("stopping", "sd"), opts.get("theta1", 0.05), opts.get("theta2", 0.5),
+        opts.get("alpha", 0.05), opts.get("boundary", "mirror"), opts.get("interpolation", "cubic"),
+    )
+    return opts
+
+
+def _noise_modes(w: np.ndarray, t: np.ndarray, k_max: int, sd_threshold: float, max_sifts: int, opts: dict):
     """First k_max EMD modes of the noise w, zero-padded to exactly k_max rows."""
-    r = emd(w, t=t, max_imfs=k_max, sd_threshold=sd_threshold, max_sifts=max_sifts)
+    r = emd(w, t=t, max_imfs=k_max, sd_threshold=sd_threshold, max_sifts=max_sifts, **opts)
     out = np.zeros((k_max, w.size))
     out[: r.imfs.shape[0]] = r.imfs
     return out
@@ -138,6 +155,7 @@ def ceemdan(
     seed=None,
     sd_threshold: float = 0.05,
     max_sifts: int = 100,
+    emd_options: dict | None = None,
 ) -> EnsembleResult:
     """Improved complete ensemble EMD with adaptive noise (Colominas et al. 2014).
 
@@ -155,15 +173,17 @@ def ceemdan(
 
     Cost: n_ensemble EMDs of noise up front, then n_ensemble sifts per mode.
     `imfs_std` is None (the spread over draws is not defined per mode here).
+    `emd_options` takes the same extra keywords as in eemd.
     """
     x, t = _check(x, t, n_ensemble, noise_std)
+    opts = _check_emd_options(emd_options)
     rng = np.random.default_rng(seed)
     k_max = _default_max_imfs(x.size) if max_imfs is None else int(max_imfs)
     if k_max < 1:
         raise ValueError("max_imfs must be at least 1")
 
     noises = [
-        _noise_modes(rng.standard_normal(x.size), t, k_max + 1, sd_threshold, max_sifts)
+        _noise_modes(rng.standard_normal(x.size), t, k_max + 1, sd_threshold, max_sifts, opts)
         for _ in range(n_ensemble)
     ]
 
@@ -184,7 +204,7 @@ def ceemdan(
         mean_local = np.zeros(x.size)
         for i in range(n_ensemble):
             y = residue + noise_term(i, k, sigma)
-            h, _ = _sift(t, y, sd_threshold, max_sifts)
+            h, _ = _sift(t, y, sd_threshold, max_sifts, **opts)
             mean_local += y - h
         new_residue = mean_local / n_ensemble
         mode = residue - new_residue
