@@ -1,0 +1,106 @@
+# HHT-Learning
+
+一個 **from-scratch、僅使用 NumPy** 的 Hilbert–Huang Transform（經驗模態分解 + Hilbert 頻譜分析）實作，
+作為學習專案，並附有詳細教材，說明每個步驟*為什麼*成立。
+
+*English: [README.md](README.md)*
+
+動機來自實務：分析長的、非穩態的、有雜訊的時間序列的頻率演化
+（最初是頻率漂移的 mHz 準週期振盪 QPO 的 X-ray light curve），
+而不是把黑盒子的實作當成基準真值。
+
+## 目前進度
+
+| 元件 | 狀態 |
+|---|---|
+| Natural cubic spline（Thomas algorithm） | 完成，有測試 |
+| EMD（sifting、鏡射延拓的 envelope、SD 停止準則） | 完成，有測試 |
+| Analytic signal、Hilbert transform | 完成，有測試 |
+| Instantaneous frequency（phase gradient） | 完成，有測試 |
+| Hilbert spectrum、marginal spectrum | 尚未 |
+| EEMD / CEEMDAN | 尚未 |
+| 與 MATLAB `emd` 比對 | 尚未 |
+| 編譯式／real-time（sliding window）核心 | 尚未 |
+
+## 安裝與測試
+
+Python 3.10 以上。唯一的執行期相依套件是 NumPy。
+
+```powershell
+pip install -e ".[dev]"
+python -m pytest
+```
+
+（`pytest` 已設定 `pythonpath = src`，所以不安裝、直接在 checkout 中也能跑測試。）
+
+## 快速上手
+
+```python
+import numpy as np
+from hht import emd, instantaneous_frequency
+
+fs = 100.0
+t = np.arange(0, 10, 1 / fs)
+x = np.cos(2 * np.pi * 10 * t) + 2 * np.cos(2 * np.pi * 1 * t)   # 兩個 tone
+
+res = emd(x, t=t)                       # res.imfs (K, N)，res.residue (N,)
+f1 = instantaneous_frequency(res.imfs[0], fs=fs)
+print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
+```
+
+若改對原始的 `x` 直接用 `instantaneous_frequency`，得到的頻率會在約 −6 到 +4 Hz 之間擺動。
+這就是 HHT 要先分解的原因；見下方教材。
+
+### API
+
+| 函式 | 用途 |
+|---|---|
+| `emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100)` | 分解成 IMF 與 residue（`EMDResult`） |
+| `find_extrema(x)` | 內部極大值與極小值的索引 |
+| `natural_cubic_spline(xk, yk, xq)` | natural cubic spline 內插 |
+| `analytic_signal(x)` | 複數 analytic signal $x + i\mathcal H[x]$ |
+| `hilbert(x)` | Hilbert transform（analytic signal 的虛部） |
+| `instantaneous_frequency(x, fs=1.0)` | 頻率、振幅與相位（`InstantaneousFrequency`） |
+
+## 教材
+
+每份教材都以英文為主、附繁體中文翻譯，其中每個數字與圖都由開頭列出的 `docs/demo_*.py` 腳本重新產生。
+
+| 主題 | English | 繁體中文 | 腳本 |
+|---|---|---|---|
+| 為什麼 EMD 能讓頻率可讀 | [why_emd_gives_frequency.md](docs/why_emd_gives_frequency.md) | [繁中](docs/why_emd_gives_frequency.zh-TW.md) | `demo_why_emd.py` |
+| IMF 是什麼（含實例） | [imf.md](docs/imf.md) | [繁中](docs/imf.zh-TW.md) | `demo_imf.py` |
+| Hilbert transform 與 analytic signal | [hilbert_transform.md](docs/hilbert_transform.md) | [繁中](docs/hilbert_transform.zh-TW.md) | `demo_hilbert_if.py` |
+| Instantaneous frequency | [instantaneous_frequency.md](docs/instantaneous_frequency.md) | [繁中](docs/instantaneous_frequency.zh-TW.md) | `demo_hilbert_if.py` |
+
+建議閱讀順序：*為什麼 EMD* → *IMF* → *Hilbert transform* → *instantaneous frequency*。
+
+重新產生全部內容（圖會存到 `docs/figures/`）：
+
+```powershell
+python docs/demo_why_emd.py
+python docs/demo_imf.py
+python docs/demo_hilbert_if.py
+```
+
+## 值得知道的設計選擇
+
+* **極值：** plateau 算一個極值，位置在最後一個樣本；端點永遠不是極值。
+* **Envelope：** 通過極值的 natural cubic spline，並對兩端做鏡射延拓以減輕 end effect。
+* **Sifting 停止條件：** $\sum m^2/\sum h^2$ < `sd_threshold`（預設 0.05，比 MATLAB `emd` 的 0.2 嚴格，
+  所以結果不會與它完全一致），或達到 `max_sifts`。
+* **分解停止條件：** residue 的極值少於 3 個、取出的 IMF 只帶有 residue 能量中可忽略的一小部分，
+  或達到 `max_imfs`。
+* **不均勻取樣：** `emd(x, t=...)` 接受，但以 FFT 為基礎的 Hilbert transform 需要均勻取樣。
+
+## 已知限制
+
+* Spline 求解器是純 Python 迴圈：數千個樣本沒問題，數百萬個就慢。
+* Instantaneous frequency 沒有不確定度估計。請以模擬判斷顯著性。
+* EMD 有 mode mixing、end effect 與對雜訊敏感的問題；教材以實測記錄了這些，
+  包括一個純 EMD 失敗的案例。
+* 尚未在真實資料上與其他實作比對驗證。
+
+## 授權
+
+[MIT](LICENSE) © 2026 Tom Hsieh
