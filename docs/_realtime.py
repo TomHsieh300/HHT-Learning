@@ -6,12 +6,15 @@ at the newest sample costs, not to offer a streaming API.
 
 from __future__ import annotations
 
+import math
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
 
 import numpy as np
 
-from hht import ceemdan, eemd, emd, instantaneous_frequency
+from hht import _core, ceemdan, eemd, emd, instantaneous_frequency
+from hht.ensemble import _default_max_imfs
 
 DT = 4 / 3  # s, the bin width of the light curves of the 4U 1636-53 paper
 BAND = (0.004, 0.014)  # Hz, where the ~8 mHz QPO is looked for
@@ -72,11 +75,11 @@ def phase_rate(phase, dt, lag):
     At the last sample only the past is available, so the estimate there is a backward difference over
     lag/2 samples: it is the average frequency of the last lag/2 samples, and it lags the true one.
     """
-    n = len(phase)
+    n = np.shape(phase)[-1]
     k = np.arange(n)
     lo = np.maximum(0, k - lag // 2)
     hi = np.minimum(n - 1, k + lag // 2)
-    return (phase[hi] - phase[lo]) / ((hi - lo) * dt) / (2 * np.pi)
+    return (phase[..., hi] - phase[..., lo]) / ((hi - lo) * dt) / (2 * np.pi)
 
 
 def fir_phase(x, taps):
@@ -262,11 +265,17 @@ class Repeats(NamedTuple):
 def repeat_ceemd(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule="continuity", post=True, seed=0):
     """Repeat the CEEMD of the window `repeats` times with different white noise, and follow the QPO IMF in each (Hsieh & Chou 2020, sec. 3).
 
-    Every repeat is a complete CEEMD (n_ensemble noise draws, each used as +w and -w) followed, if `post`, by the
+    Every repeat is a complete CEEMD (n_ensemble noise draws, each used as +w and -w), followed, if `post`, by the
     post-processing EMD, then the IMF nearest to `previous` is chosen (select_imf, the same `previous` for every repeat)
     and its instantaneous amplitude and frequency are read. The noise of repeat r comes from the r-th child of
     SeedSequence(seed), so a run is reproducible and no two repeats share a draw.
+
+    This is the reference, in Python. When the compiled core of the hht package is built (python -m hht._build_core)
+    the repeats are computed by it instead, in threads (HHT_CORE=0 turns that off, HHT_THREADS sets their number): the
+    same noise, the same steps, and a result that agrees to rounding and does not depend on the number of threads.
     """
+    if _core.wanted():
+        return _repeat_ceemd_core(x, t, repeats, n_ensemble, lag, previous, rule, post, seed)
     dt = t[1] - t[0]
     freqs, amps, medians, indices, failed = [], [], [], [], 0
     for child in np.random.SeedSequence(seed).spawn(repeats):
@@ -287,6 +296,76 @@ def repeat_ceemd(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule=
     return Repeats(
         np.array(freqs).reshape(-1, n), np.array(amps).reshape(-1, n), np.array(medians), np.array(indices, dtype=int), failed
     )
+
+
+def _analytic_rows(a):
+    """The analytic signal of every row of a (the FFT method of hht.analytic_signal, over the last axis)."""
+    n = a.shape[-1]
+    weights = np.zeros(n)
+    weights[0] = 1.0
+    if n % 2 == 0:
+        weights[n // 2] = 1.0
+        weights[1 : n // 2] = 2.0
+    else:
+        weights[1 : (n + 1) // 2] = 2.0
+    return np.fft.ifft(np.fft.fft(a, axis=-1) * weights, axis=-1)
+
+
+def _follow_rows(rows, dt, previous, rule, lag, band=BAND):
+    """select_imf and the instantaneous frequency and amplitude of the chosen IMF, for many CEEMDs at once.
+
+    rows has shape (repeats, components, n). Returns (found, indices, freq, amp, medians): `found` flags the
+    repeats that have an IMF in the band, the others have their entries (one per found repeat) in order.
+    """
+    z = _analytic_rows(rows)
+    phase = np.unwrap(np.angle(z), axis=-1)
+    median = np.median(np.gradient(phase, axis=-1) * (1 / dt) / (2 * np.pi), axis=-1)
+    reference = START if previous is None else previous
+    score = np.abs(median - reference) if rule == "continuity" else -np.sum(rows**2, axis=-1)
+    in_band = (band[0] <= median) & (median <= band[1])
+    k = np.argmin(np.where(in_band, score, np.inf), axis=-1)
+    found = in_band.any(axis=-1)
+    r = np.nonzero(found)[0]
+    k = k[r]
+    freq = phase_rate(phase[r, k], dt, lag)
+    return found, k, freq, np.abs(z[r, k]), np.median(freq, axis=-1)
+
+
+def _repeat_ceemd_core(x, t, repeats, n_ensemble, lag, previous, rule, post, seed):
+    """repeat_ceemd with the CEEMDs computed by the compiled core, in threads.
+
+    The noise is drawn here with NumPy exactly as eemd() draws it, the core does the CEEMD and the post-processing
+    of a few repeats per call, and the selection and the Hilbert transform run on all of a call's repeats at once.
+    The repeats do not depend on each other, and the results are put together in the order of the repeats, so the
+    answer is the same for every number of threads.
+    """
+    x = np.ascontiguousarray(x, dtype=float)
+    t = np.ascontiguousarray(t, dtype=float)
+    n, dt = len(x), t[1] - t[0]
+    k_max = _default_max_imfs(n)
+    scale = 0.2 * float(np.std(x))
+    children = np.random.SeedSequence(seed).spawn(repeats)
+    n_threads = _core.threads()
+    size = max(1, min(8, math.ceil(repeats / n_threads)))
+
+    def work(chunk):
+        noise = np.empty((len(chunk), n_ensemble, n))
+        for i, child in enumerate(chunk):
+            noise[i] = scale * np.random.default_rng(child).standard_normal((n_ensemble, n))
+        rows = _core.ceemd(x, t, noise, k_max, post)
+        return _follow_rows(rows, dt, previous, rule, lag)
+
+    chunks = [children[i : i + size] for i in range(0, repeats, size)]
+    if n_threads == 1 or len(chunks) == 1:
+        parts = [work(c) for c in chunks]
+    else:
+        with ThreadPoolExecutor(max_workers=n_threads) as pool:
+            parts = list(pool.map(work, chunks))
+    found = np.concatenate([p[0] for p in parts])
+    freq = np.concatenate([p[2] for p in parts]).reshape(-1, n)
+    amp = np.concatenate([p[3] for p in parts]).reshape(-1, n)
+    return Repeats(freq, amp, np.concatenate([p[4] for p in parts]), np.concatenate([p[1] for p in parts]).astype(int),
+                   int(np.sum(~found)))
 
 
 def repeat_updates(sig, window_s, repeats, stride_s=450.0, lag=48, post=True, n_ensemble=10, seed=0):

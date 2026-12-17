@@ -86,3 +86,72 @@ def test_ceemd_results_do_not_depend_on_how_the_repeats_are_split():
     whole = core_ceemd(x, t, children, 3, True)
     parts = np.concatenate([core_ceemd(x, t, children[i : i + 2], 3, True) for i in (0, 2, 4)])
     assert np.array_equal(whole, parts)
+
+
+# --- repeat_ceemd of docs/_realtime.py: the core path against the Python path ---------------------------------------
+
+from _realtime import repeat_ceemd  # noqa: E402
+
+
+def qpo_window(n=250, dt=5.0, f=0.008, seed=0):
+    """Ten cycles of an 8 mHz oscillation with noise: the shape of the 4 Hz window at 0.01 s, in the units of the band."""
+    t = np.arange(n) * dt
+    rng = np.random.default_rng(seed)
+    return t, np.cos(2 * np.pi * f * t) + 0.5 * np.cos(2 * np.pi * 2 * f * t + 0.7) + rng.normal(0, 0.8, n)
+
+
+def run(monkeypatch, core, threads, t, x, repeats, **kw):
+    monkeypatch.setenv("HHT_CORE", "1" if core else "0")
+    monkeypatch.setenv("HHT_THREADS", str(threads))
+    return repeat_ceemd(x, t, repeats, 4, seed=11, **kw)
+
+
+def test_repeat_ceemd_core_path_agrees_with_the_python_path(monkeypatch):
+    t, x = qpo_window()
+    ref = run(monkeypatch, False, 1, t, x, 6)
+    got = run(monkeypatch, True, 3, t, x, 6)
+    assert len(ref.freq) > 0
+    assert got.failed == ref.failed and np.array_equal(got.indices, ref.indices)
+    assert got.freq.shape == ref.freq.shape
+    assert np.allclose(got.freq, ref.freq, rtol=0, atol=1e-8 * 0.008)
+    assert np.allclose(got.amp, ref.amp, rtol=0, atol=1e-8)
+    assert np.allclose(got.medians, ref.medians, rtol=0, atol=1e-10)
+
+
+def test_repeat_ceemd_core_path_agrees_in_aggregate_over_many_repeats(monkeypatch):
+    """A decision at a rounding boundary may differ in one repeat; the mean and the spread over 40 do not."""
+    t, x = qpo_window(seed=3)
+    ref = run(monkeypatch, False, 1, t, x, 40)
+    got = run(monkeypatch, True, 4, t, x, 40)
+    assert abs(got.failed - ref.failed) <= 1
+    (m_ref, s_ref), (m_got, s_got) = ref.mean_std("freq"), got.mean_std("freq")
+    assert np.abs(m_got - m_ref).max() < 2e-5  # Hz, against a 8e-3 Hz oscillation
+    assert np.abs(s_got - s_ref).max() < 2e-5
+
+
+def test_repeat_ceemd_core_path_is_identical_for_every_thread_count(monkeypatch):
+    t, x = qpo_window(seed=5)
+    one = run(monkeypatch, True, 1, t, x, 21)
+    for threads in (2, 5, 8):
+        many = run(monkeypatch, True, threads, t, x, 21)
+        assert many.failed == one.failed
+        for a, b in zip(one[:4], many[:4]):
+            assert np.array_equal(a, b)
+
+
+@pytest.mark.parametrize("rule", ["continuity", "energy"])
+def test_repeat_ceemd_core_path_keeps_the_rule_and_the_post_flag(monkeypatch, rule):
+    t, x = qpo_window(seed=7)
+    for post in (True, False):
+        ref = run(monkeypatch, False, 1, t, x, 4, rule=rule, post=post)
+        got = run(monkeypatch, True, 2, t, x, 4, rule=rule, post=post)
+        assert got.failed == ref.failed and np.array_equal(got.indices, ref.indices)
+        assert np.allclose(got.freq, ref.freq, rtol=0, atol=1e-10)
+
+
+def test_repeat_ceemd_core_path_reports_repeats_with_no_imf_in_the_band(monkeypatch):
+    t = np.arange(250) * 5.0
+    x = np.zeros(250)  # every component is zero, its median frequency is 0 Hz, outside the band
+    for core in (False, True):
+        got = run(monkeypatch, core, 2, t, x, 5)
+        assert got.failed == 5 and got.freq.shape == (0, 250) and got.amp.shape == (0, 250) and got.medians.size == 0
