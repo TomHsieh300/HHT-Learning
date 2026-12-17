@@ -15,7 +15,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "docs"))
 
 from _tfr import cwt, morlet_hat, stft  # noqa: E402
-from demo_wavelet import FS, W0, centre_frequency, coefficient, haar_decompose, haar_reconstruct, morlet, one_measurement_cases, test_signal, widths  # noqa: E402
+from demo_wavelet import FS, W0, centre_frequency, coefficient, haar_decompose, haar_reconstruct, morlet, one_measurement_cases, rebuild_rows, rebuild_signal, test_signal, widths  # noqa: E402
 
 print("== Ex 1: the Morlet wavelet's frequency response peaks at w0 / (2 pi s)")
 for f in (0.5, 1.0, 2.0, 4.0):
@@ -41,6 +41,10 @@ for win in (0.25, 1.0, 4.0):
     f_, tt, S = stft(click, FS, win, hop_s=0.01)
     p = S[np.argmin(np.abs(f_ - 4.0))] ** 2
     print(f"  STFT window {win} s, at 4 Hz: {np.sqrt(np.sum(p * (tt - 10) ** 2) / np.sum(p)):.3f} s")
+for f in (1.0, 2.0, 4.0, 8.0):
+    f_, tt, S = stft(click, FS, 1.0, hop_s=0.01)
+    p = S[np.argmin(np.abs(f_ - f))] ** 2
+    print(f"  STFT window 1 s, at {f} Hz: {np.sqrt(np.sum(p * (tt - 10) ** 2) / np.sum(p)):.3f} s")
 
 print("== Ex 4: Haar transform (n = 64): orthonormality and perfect reconstruction")
 rng = np.random.default_rng(0)
@@ -83,3 +87,12 @@ t10, cases10 = one_measurement_cases()
 for label, x10 in cases10:
     w10 = coefficient(x10, t10, 10.0, s1)
     print(f"    {label}: a = {w10.real + 0.0:+.4f}, b = {w10.imag + 0.0:+.4f}")
+
+print("== Ex 7: the signal as the sum of its rows (82 frequencies from 0.25 to 15 Hz, 5 % steps)")
+tr, xr = rebuild_signal()
+wr, yr = rebuild_rows(xr)
+inner = (tr > 3) & (tr < 37)
+print(f"  rms of the signal {np.sqrt(np.mean(xr[inner] ** 2)):.4f}, rms of the rebuilt minus the signal {np.sqrt(np.mean((yr - xr)[inner] ** 2)):.5f},"
+      f" largest difference {np.max(np.abs((yr - xr)[inner])):.5f}")
+wc, yc = rebuild_rows(xr + 1.0)
+print(f"  the same signal plus a constant 1: mean of the signal {np.mean((xr + 1.0)[inner]):.3f}, mean of the rebuilt {np.mean(yc[inner]):.5f}")

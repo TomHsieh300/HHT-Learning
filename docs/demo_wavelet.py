@@ -18,7 +18,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "docs"))
 
-from _tfr import cwt, morlet_hat, stft  # noqa: E402
+from _tfr import cwt, cwt_complex, morlet_hat, rebuild, stft  # noqa: E402
 
 OUT = ROOT / "docs" / "figures"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -168,6 +168,55 @@ def fig_one():
     plt.close(fig)
 
 
+def rebuild_signal():
+    """A 1 Hz tone, a smooth 4 Hz burst and a short zero-mean transient (a Mexican-hat pulse at 8 s), 40 s at 100 Hz."""
+    t = np.arange(0, 40, 1 / FS)
+    u = (t - 8) / 0.15
+    x = np.cos(2 * np.pi * t) + 0.8 * np.cos(2 * np.pi * 4 * t) * np.exp(-0.5 * ((t - 20) / 2.0) ** 2) + (1 - u**2) * np.exp(-0.5 * u**2)
+    return t, x
+
+
+REBUILD_FREQS = np.exp(np.arange(np.log(0.25), np.log(15.0), 0.05))
+
+
+def rebuild_rows(x):
+    """The complex transform on a fine geometric grid (82 frequencies from 0.25 to 15 Hz) and the signal rebuilt from it.
+
+    Returns (W, y): y is rebuild() of W, the rows added with the factor of docs/_tfr.py.
+    """
+    w = cwt_complex(x, FS, REBUILD_FREQS, edge=4000)
+    return w, rebuild(w, REBUILD_FREQS)
+
+
+def fig_rebuild():
+    """The signal is the sum of its bands: three rows, and the sum of all of them."""
+    t, x = rebuild_signal()
+    w, y = rebuild_rows(x)
+    omega = 2 * np.pi * np.sqrt(REBUILD_FREQS[0] * REBUILD_FREQS[-1])
+    c = np.sqrt(2 * np.pi) * sum(morlet_hat(omega, W0 / (2 * np.pi * f)) for f in REBUILD_FREQS)
+    fig, ax = plt.subplots(3, 1, figsize=(10, 7.5), sharex=True)
+    ax[0].plot(t, x, "k", lw=0.8)
+    ax[0].set_ylabel("signal")
+    for f, col in ((1.0, "C0"), (4.0, "C3"), (8.0, "C2")):
+        k = int(np.argmin(np.abs(REBUILD_FREQS - f)))
+        ax[1].plot(t, 2 * w[k].real / c * 20, col, lw=0.8, label=f"row of {REBUILD_FREQS[k]:.2f} Hz (x20)")
+    ax[1].legend(fontsize=8, loc="upper right", ncol=3)
+    ax[1].set_ylabel("one row each, real part")
+    ax[2].plot(t, x, color="0.6", lw=2.5, label="signal")
+    ax[2].plot(t, y, "k", lw=0.8, label="all 82 rows added")
+    inner = (t > 3) & (t < 37)
+    ax[2].plot(t[inner], (y - x)[inner] * 50, "C3", lw=0.8, label="difference (x50), 3 s to 37 s")
+    ax[2].axvspan(0, 3, color="0.9")
+    ax[2].axvspan(37, 40, color="0.9")
+    ax[2].set_ylim(-2.2, 2.2)
+    ax[2].legend(fontsize=8, loc="upper right", ncol=3)
+    ax[2].set_ylabel("sum of the rows")
+    ax[2].set_xlabel("t (s)")
+    fig.tight_layout()
+    fig.savefig(OUT / "wavelet_rebuild.png", dpi=110)
+    plt.close(fig)
+
+
 def fig_how():
     """The method in one picture: a wavelet slides along the signal, one coefficient per position."""
     t, x = two_tone_signal()
@@ -241,6 +290,7 @@ def fig_haar():
 def main():
     fig_wavelets()
     fig_one()
+    fig_rebuild()
     fig_how()
     fig_scalogram()
     fig_haar()

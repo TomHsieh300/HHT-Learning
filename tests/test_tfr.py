@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "docs"))
 
-from _tfr import cwt, ridge, stft  # noqa: E402
+from _tfr import cwt, cwt_complex, rebuild, ridge, stft  # noqa: E402
 
 FS = 100.0
 T = np.arange(0, 30, 1 / FS)
@@ -75,3 +75,31 @@ def test_stft_peak_is_at_the_tone_with_the_hann_window_gain():
     assert freq[np.argmax(s[:, col])] == pytest.approx(f0, abs=0.01)
     assert s[:, col].max() == pytest.approx(np.sum(np.hanning(int(win * FS))) / 2, rel=1e-3)
     assert time[0] == pytest.approx(win / 2)
+
+
+def test_cwt_is_the_modulus_of_the_complex_transform():
+    x = np.cos(2 * np.pi * T) + 0.3 * np.sin(2 * np.pi * 2.7 * T)
+    freqs = [0.9, 1.0, 2.7]
+    np.testing.assert_allclose(cwt(x, FS, freqs), np.abs(cwt_complex(x, FS, freqs)))
+
+
+def test_the_complex_coefficient_of_a_sine_is_in_the_sine_packet():
+    w = cwt_complex(np.sin(2 * np.pi * T), FS, [1.0], edge=1000)[0, 1500]
+    assert w.real == pytest.approx(0.0, abs=1e-6)
+    assert abs(w.imag) == pytest.approx(COSINE_GAIN, abs=1e-4)
+
+
+def test_adding_the_rows_gives_back_a_signal_with_no_mean():
+    u = (T - 8) / 0.15
+    x = np.cos(2 * np.pi * T) + 0.8 * np.cos(8 * np.pi * T) * np.exp(-0.5 * ((T - 15) / 2) ** 2) + (1 - u**2) * np.exp(-0.5 * u**2)
+    freqs = np.exp(np.arange(np.log(0.25), np.log(15.0), 0.05))
+    y = rebuild(cwt_complex(x, FS, freqs, edge=4000), freqs)
+    inner = slice(300, -300)
+    assert np.sqrt(np.mean((y - x)[inner] ** 2)) < 0.005 * np.sqrt(np.mean(x[inner] ** 2))
+
+
+def test_the_rebuilt_signal_loses_a_constant_because_the_wavelet_has_zero_mean():
+    freqs = np.exp(np.arange(np.log(0.25), np.log(15.0), 0.05))
+    x = np.cos(2 * np.pi * T)
+    y = rebuild(cwt_complex(x + 1.0, FS, freqs, edge=4000), freqs)
+    assert np.mean(y[300:-300]) == pytest.approx(0.0, abs=0.01)

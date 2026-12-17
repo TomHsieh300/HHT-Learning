@@ -116,6 +116,36 @@ $`\int|\Psi(\omega)|^2/|\omega|\,d\omega<\infty`$ (with $`\Psi`$ its Fourier tra
 $`\Psi(0)=0`$, zero mean. Then the signal can be recovered from its transform (Grossmann and Morlet,
 1984), so no information is lost.
 
+**Why a wave packet can describe a signal.** The Fourier transform writes a signal as a sum of sinusoids,
+each lasting for ever, so it says which frequencies are present but not when. A wave packet is a sinusoid
+that starts and stops smoothly (the bell-shaped envelope), so it has a place in time as well as a frequency. The
+signal can be written as a sum of such packets for two reasons.
+
+1. *Each row of $`W`$ is the signal seen through a band.* The wavelet of scale $`s`$ has a Fourier transform that is a
+   bump around one frequency $`f`$ (section 4), so the product with the signal's transform keeps
+   only the part of the signal near $`f`$ (and only positive frequencies, which is why $`W`$ is complex). Row $`s`$ of $`W`$ is that
+   part of the signal: an oscillation near $`f`$ whose amplitude and phase change slowly with $`\tau`$. An oscillation of this kind
+   is a train of overlapping packets placed at successive $`\tau`$.
+2. *The bands cover all the frequencies.* On a geometric grid of frequencies the bumps overlap and their sum is nearly
+   constant, so adding the rows adds back the whole spectrum, with the same factor $`C`$ at every frequency. The
+   signal is then twice the real part of the sum of the rows, divided by $`C`$ (the factor 2 undoes the loss of the negative
+   frequencies, and $`C=\sqrt{2\pi}\sum_m\Psi(s_m\omega)`$ is computed in [_tfr.py](_tfr.py), `rebuild`).
+
+![a signal made of a 1 Hz tone, a 4 Hz burst and a short pulse; three of its rows; and the sum of the 82 rows](figures/wavelet_rebuild.png)
+
+The figure does it. The signal is a 1 Hz tone, a smooth 4 Hz burst around 20 s and a short pulse at 8 s. The 1 Hz row (blue)
+contains the tone and the 4 Hz row (red) the burst, each at the time where it occurs; the pulse is spread over several rows
+and appears only briefly in each. The sum of the 82 rows, from 0.25 to 15 Hz in steps of 5 %, differs from
+the signal by 0.0011 rms between 3 s and 37 s, against 0.743 for the signal itself (the largest difference is 0.0033). So the
+description by packets loses nothing: it is a change of coordinates from time $`t`$ to the pair (time $`\tau`$, frequency
+$`f`$).
+
+Three limits come with this. The packets have zero mean, so a constant cannot be built from them: adding 1 to the signal
+leaves the rebuilt mean at 0.0008 instead of 1 (the discrete transform of section 10 adds a separate scaling function for the
+mean). Only the frequencies inside the grid are rebuilt. And the description is *redundant*: the 82 rows have 82 times as many numbers as the
+signal, and neighbouring packets overlap and carry the same information. The Haar transform of section 10 is the version
+with no redundancy.
+
 ## 4. The Morlet wavelet and the meaning of scale
 
 The wavelet used here is a complex sinusoid under a Gaussian:
@@ -165,6 +195,27 @@ The relative frequency resolution is the same at every frequency, a **constant-Q
 $`Q=f/\sigma_f=\sqrt2\,\omega_0=8.5`$. Low frequencies are resolved finely in frequency and coarsely
 in time; high frequencies the other way round. A larger $`\omega_0`$ gives a finer frequency
 resolution and a coarser time resolution at every frequency.
+
+**Compared with the windowed Fourier transform.** The measurement is the same: slide a localised oscillation along
+the signal, multiply, add. The windowed (short-time) Fourier transform uses a window of one fixed length, such as the
+Gaussian window of a Gabor transform, times a sinusoid of the frequency being tested; the wavelet uses a packet whose envelope and
+oscillation are stretched together, so that the number of oscillations inside the packet is the same at every frequency.
+For a Gaussian window the two give the same kernel at one frequency; they differ in whether the window changes with the frequency.
+
+| | windowed Fourier (STFT) | wavelet (Morlet) |
+|---|---|---|
+| window length | one value for all frequencies | $`\propto1/f`$ |
+| oscillations inside the window | many at high frequency, few at low frequency | the same number at every frequency |
+| time spread $`\sigma_t`$ | the same at every frequency (0.140 s for a 1 s window, at 1, 2, 4 and 8 Hz) | 0.675, 0.338, 0.169, 0.084 s at 1, 2, 4, 8 Hz |
+| frequency spread $`\sigma_f`$ | the same at every frequency | $`\propto f`$, with $`\sigma_f/f`$ constant |
+| resolution box | one shape, everywhere | the shape changes with $`f`$, the area stays at its minimum |
+| what has to be chosen | the window length, for all frequencies at once | $`\omega_0`$, the shape of the packet |
+
+The consequence is that an STFT has to compromise. A window short enough to follow a fast change cannot separate slow
+oscillations in frequency, and a window long enough to separate them smears the fast change. The wavelet transform makes that
+compromise differently at each frequency: fine in frequency where the oscillations are slow, fine in time where they are fast. For a
+signal with both slow oscillations and brief events this is the natural choice. Neither method adapts to the data, and
+both are linear in the signal; the comparison on the same signals is in [fourier_wavelet_hht.md](fourier_wavelet_hht.md).
 
 ## 6. Computing it with the FFT
 
@@ -273,13 +324,15 @@ structure.
 2. Measure $`\sigma_t`$ and $`\sigma_f`$ of the wavelets for 0.5, 1, 2, 4 and 8 Hz and check
    the formulas of section 5.
 3. Compare the time spread of the response to a click at 1, 2, 4 and 8 Hz for the wavelet transform,
-   and at 4 Hz for STFT windows of 0.25, 1 and 4 s.
+   and at 4 Hz for STFT windows of 0.25, 1 and 4 s, and for a 1 s window at all four frequencies.
 4. Verify for 64 random samples that the Haar transform preserves energy and is exactly invertible,
    and count the non-zero detail coefficients produced by a step.
 5. Measure the edge effect for a 1.37 Hz tone in 30 s of data padded with 10 s of zeros on each side.
 6. For $`x(t)=\cos2\pi t`$ compute the coefficient of the 1 Hz wavelet at $`\tau=10,10.25,10.5,10.75`$ s directly from
    the definition (a sum on the sampled signal), and the modulus for wavelets of 0.5, 1, 2 and 4 Hz at $`\tau=15`$ s.
    Compare with the FFT computation.
+7. Add the rows of the complex transform of the signal of section 3 (82 frequencies from 0.25 to 15 Hz in steps of 5 %), divide by $`C`$,
+   take twice the real part, and measure the difference from the signal. Repeat with 1 added to the signal.
 
 ## 13. Solutions
 
@@ -292,7 +345,7 @@ is at 0.5000, 1.0000, 2.0000 and 4.0000 Hz.
 $`\sigma_f/f=0.1179=1/(\sqrt2\cdot6)`$.
 
 **Exercise 3.** Wavelet: 0.675, 0.338, 0.169 and 0.084 s at 1, 2, 4 and 8 Hz, halving when the
-frequency doubles. STFT at 4 Hz: 0.034, 0.140 and 0.564 s for the windows of 0.25, 1 and 4 s.
+frequency doubles. STFT at 4 Hz: 0.034, 0.140 and 0.564 s for the windows of 0.25, 1 and 4 s. With the 1 s window the spread is 0.140 s at 1, 2, 4 and 8 Hz alike.
 
 **Exercise 4.** The two energies agree to the last digits shown, the largest reconstruction error is
 $`8.9\times10^{-16}`$, and a step gives one non-zero detail coefficient on each of the three levels.
@@ -304,6 +357,9 @@ within 0.2 % after 2 s, about three scales.
 $`+0.9414,\ +0.9414i,\ -0.9414,\ -0.9414i`$; the other wavelets give $`1.4\times10^{-8}`$, 0.9414, 0.0105 and $`3.8\times10^{-5}`$. The FFT
 computation gives 0.941396 and 0.010458 for the 1 Hz and 2 Hz wavelets, the same six digits as the sum. For the four signals of the
 figure at $`\tau=10`$ s, $`(a,b)`$ is $`(+0.9414,0)`$, $`(0,0)`$, $`(0,0)`$ and $`(0,-0.9414)`$ for the 1 Hz cosine, the 3 Hz cosine, the constant and the 1 Hz sine.
+
+**Exercise 7.** The sum of the rows differs from the signal by 0.0011 rms between 3 s and 37 s (the signal's rms is 0.7428; the largest
+difference is 0.0033). With 1 added, the mean of the signal is 1.000 and the mean of the rebuilt signal 0.0008: the constant is lost.
 
 ## 14. References
 
