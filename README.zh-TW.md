@@ -79,6 +79,7 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 | Bedrosian 定理（analytic signal 何時精確） | [bedrosian.md](docs/bedrosian.md) | [繁中](docs/bedrosian.zh-TW.md) | `demo_bedrosian.py` |
 | Hilbert spectrum 與 marginal spectrum | [hilbert_spectrum.md](docs/hilbert_spectrum.md) | [繁中](docs/hilbert_spectrum.zh-TW.md) | `demo_hilbert_spectrum.py` |
 | EEMD、CEEMD 與 CEEMDAN | [ensemble_emd.md](docs/ensemble_emd.md) | [繁中](docs/ensemble_emd.zh-TW.md) | `demo_ensemble.py` |
+| HHT 發展史（閱讀導引） | [hht_history.md](docs/hht_history.md) | [繁中](docs/hht_history.zh-TW.md) | |
 
 建議閱讀順序：*為什麼 EMD* → *IMF* → *Hilbert transform* → *Bedrosian* → *instantaneous frequency* → *Hilbert spectrum* → *EEMD / CEEMDAN*。
 
