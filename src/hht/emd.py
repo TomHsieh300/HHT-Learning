@@ -134,6 +134,11 @@ def emd(
         if float(np.sum(residue * residue)) <= 1e-24 * total_energy:
             break
         imf, done = _sift(t, residue, sd_threshold, max_sifts)
+        # No progress: sifting collapsed to rounding noise, so the residue is
+        # already as simple as EMD can make it. Without this guard a smooth
+        # residue that still has >= 3 tiny wiggles would loop forever.
+        if float(np.sum(imf * imf)) <= 1e-20 * float(np.sum(residue * residue)):
+            break
         imfs.append(imf)
         n_sifts.append(done)
         residue = residue - imf

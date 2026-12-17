@@ -120,3 +120,14 @@ def test_uneven_time_axis_is_accepted():
 def test_rejects_nan():
     with pytest.raises(ValueError):
         emd(np.array([0.0, np.nan, 1.0, 0.0]))
+
+
+def test_single_imf_signal_terminates():
+    # With a 2:1 frequency ratio and a dominant slow tone the sum has no extra
+    # extrema, so it is already one IMF. The decomposition must still stop and
+    # must not spawn endless near-zero IMFs from the rounding-noise residue.
+    t = np.arange(800) / 20.0
+    x = np.cos(2 * np.pi * t) + 3.98 * np.cos(2 * np.pi * 0.5 * t + 0.7)
+    res = emd(x, t=t)
+    assert res.imfs.shape[0] < 10
+    np.testing.assert_allclose(res.imfs.sum(axis=0) + res.residue, x, atol=1e-10)
