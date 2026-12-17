@@ -241,7 +241,7 @@ see the sliding-window discussion in the EMD tutorial.
 
 We usually *want* the Hilbert transform to map $`a(t)\cos\phi(t)`$ to
 $`a(t)\sin\phi(t)`$, so that $`z=a\,e^{i\phi}`$ with the amplitude and phase we
-intended. This is **true only under a spectral condition** (Bedrosian): if the
+intended. This is **true only under a spectral condition** (Bedrosian; full proof and examples in [bedrosian.md](bedrosian.md)): if the
 spectrum of $`a(t)`$ lies in $`|\omega|<\omega_0`$ and the spectrum of $`\cos\phi(t)`$
 lies entirely in $`|\omega|>\omega_0`$, then the identity is exact. In words:
 **the envelope must vary more slowly than the carrier, with no spectral overlap.**
@@ -300,10 +300,13 @@ r = instantaneous_frequency(x, fs=100.0)   # .frequency, .amplitude, .phase
    Bedrosian-type threshold?
 5. Prove from $`Z=2U\hat x`$ that $`\int x\,\mathcal Hx\,dt=0`$.
 
-## 12. References (from memory — please verify citations)
+## 12. References (checked against published records)
 
-* R. N. Bracewell, *The Fourier Transform and Its Applications* (3rd ed., 2000), chapter on the Hilbert transform.
-* D. Gabor, "Theory of communication," *J. IEE* 93, 429 (1946): origin of the analytic signal.
-* E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* 51, 868 (1963).
-* A. V. Oppenheim, R. W. Schafer, *Discrete-Time Signal Processing*, the section on Hilbert transform relations and Type III FIR design.
-* B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal," *Proc. IEEE* 80, 520 (1992).
+Every entry below was checked against a publisher, index or library record; the notes say where a detail could not be confirmed.
+
+* R. N. Bracewell, *The Fourier Transform and Its Applications*, 3rd ed. (McGraw-Hill, 2000). Edition confirmed; chapter and page not checked. Note that Bracewell's sign convention for the Hilbert transform is the opposite of the one used here.
+* D. Gabor, "Theory of communication. Part 1: The analysis of information," *J. Inst. Electr. Eng.* **93**(III-26), 429–441 (1946). doi:10.1049/ji-3-2.1946.0074
+* E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* **51**(5), 868–869 (1963). doi:10.1109/PROC.1963.2308 (an earlier RAND memorandum RM-3439, 1962, covers the same result)
+* Y. Xu, D. Yan, "The Bedrosian identity for the Hilbert transform of product functions," *Proc. Am. Math. Soc.* **134**(9) (2006). (volume and issue from the AMS listing; page range not checked)
+* A. V. Oppenheim, R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed. (Pearson, 2010), chapter "Discrete Hilbert Transforms" (chapter numbering differs between editions; check your copy).
+* B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal. Part 1: Fundamentals," *Proc. IEEE* **80**(4), 520–538 (1992), doi:10.1109/5.135376; "Part 2: Algorithms and applications," *ibid.* 540–568.

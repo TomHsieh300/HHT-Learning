@@ -246,10 +246,10 @@ centroid 是寬頻帶的有偏摘要，所以請把確切的比值當作近似�
 
 * **頻率必須相距夠遠。** 振幅相近時（ $`a\approx1`$ ）， $`f\lesssim0.5`$ 能分開，
   從 0.55 起就失敗。相距不到約一個 octave 的兩個 tone，**EMD 無法分開**；
-  它們會變成一個帶振幅調變的 IMF。已發表的分析（Rilling 與 Flandrin 2008）
-  在其他設定下把極限放在較接近 $`f\approx0.67`$ 。本專案較嚴格的停止門檻與誤差標準
-  給出較保守的邊界，這也再次說明這個極限取決於演算法設定。
-* **慢 tone 太強也會失敗。** 當慢 tone 夠大（ $`a\gtrsim1/f`$ ，紅色虛線），
+  它們會變成一個帶振幅調變的 IMF。Rilling 與 Flandrin（2008，Fig. 3）報告了臨界頻率比
+  $`f_c\approx0.67`$ （$`n=10`$ 次 sifting）：高於此值，無論振幅比為何都無法分開。
+  本專案較嚴格的停止門檻與誤差標準給出較保守的邊界，這也再次說明這個極限取決於演算法設定。
+* **慢 tone 太強也會失敗。** 當慢 tone 夠大（ $`a`$ 為慢／快振幅比；Rilling 與 Flandrin 的過渡區介於曲線 $`af=1`$ 與 $`af^2=1`$ 之間，紅色虛線是其中之一），
   相加後的訊號並不在每個慢相位上都因快 tone 而多出極值，
   快 tone 對以極值為基礎的 envelope「不可見」，整個和本身就是一個 IMF。
   這正是與本教材一併修掉的無限迴圈 bug 會出現在 $`f=0.5,a\ge2.5`$ 的原因。
@@ -297,8 +297,9 @@ x(t) --EMD (sifting)--> IMF_1 ... IMF_K + residue
      Marginal spectrum h(f) = integral H(f,t) dt
 ```
 
-本專案目前的狀態：`emd()`、`analytic_signal()`、`hilbert()` 與
-`instantaneous_frequency()` 已實作並有測試；Hilbert spectrum 本身還沒進入套件。
+本專案目前的狀態：`emd()`、`analytic_signal()`、`hilbert()`、
+`instantaneous_frequency()`、`hilbert_spectrum()` 與 `marginal_spectrum()` 已實作並有測試。
+Hilbert spectrum 另有專門教材：[hilbert_spectrum.zh-TW.md](hilbert_spectrum.zh-TW.md)。
 Instantaneous frequency 另有專門教材：[instantaneous_frequency.zh-TW.md](instantaneous_frequency.zh-TW.md)。
 
 ---
@@ -349,17 +350,14 @@ Instantaneous frequency 另有專門教材：[instantaneous_frequency.zh-TW.md](
 
 ---
 
-## 11. 參考文獻（憑記憶列出，請自行核對引用資訊）
+## 11. 參考文獻（已對照出版紀錄核對）
 
-* N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum
-  for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A*
-  454, 903 (1998).
-* P. Flandrin, G. Rilling, P. Gonçalvès, "Empirical mode decomposition as a
-  filter bank," *IEEE Signal Process. Lett.* 11, 112 (2004).
-* Z. Wu, N. E. Huang, "A study of the characteristics of white noise using the
-  empirical mode decomposition method," *Proc. R. Soc. Lond. A* 460, 1597 (2004).
-* G. Rilling, P. Flandrin, "One or two frequencies? The empirical mode
-  decomposition answers," *IEEE Trans. Signal Process.* 56, 85 (2008).
-* Z. Wu, N. E. Huang, "Ensemble empirical mode decomposition: a noise-assisted
-  data analysis method," *Adv. Adapt. Data Anal.* 1, 1 (2009).
-* E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* 51, 868 (1963).
+以下各條皆已對照出版商、索引或圖書館書目核對；無法確認的細節在條目中註明。
+
+* N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A* **454**, 903–995 (1998). doi:10.1098/rspa.1998.0193
+* P. Flandrin, G. Rilling, P. Gonçalves, "Empirical mode decomposition as a filter bank," *IEEE Signal Process. Lett.* **11**(2), 112–114 (2004). doi:10.1109/LSP.2003.821662
+* Z. Wu, N. E. Huang, "A study of the characteristics of white noise using the empirical mode decomposition method," *Proc. R. Soc. Lond. A* **460**, 1597–1611 (2004). doi:10.1098/rspa.2003.1221
+* G. Rilling, P. Flandrin, "One or two frequencies? The empirical mode decomposition answers," *IEEE Trans. Signal Process.* **56**(1), 85–95 (2008). doi:10.1109/TSP.2007.906771
+* Z. Wu, N. E. Huang, "Ensemble empirical mode decomposition: a noise-assisted data analysis method," *Adv. Adapt. Data Anal.* **1**(1), 1–41 (2009). doi:10.1142/S1793536909000047
+* M. E. Torres, M. A. Colominas, G. Schlotthauer, P. Flandrin, "A complete ensemble empirical mode decomposition with adaptive noise," *Proc. IEEE ICASSP 2011*, Prague, 4144–4147. doi:10.1109/ICASSP.2011.5947265
+* E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* **51**(5), 868–869 (1963). doi:10.1109/PROC.1963.2308 (an earlier RAND memorandum RM-3439, 1962, covers the same result)

@@ -273,12 +273,14 @@ cycle):
 * **Frequencies must be well apart.** For comparable amplitudes ($`a\approx1`$)
   separation works for $`f\lesssim0.5`$ and fails from 0.55 up. Two tones closer
   than about an octave **cannot be separated by EMD**; they come out as one
-  amplitude-modulated IMF. Published analyses (Rilling & Flandrin 2008) put the
-  limit nearer $`f\approx0.67`$ for other settings. Our stricter stopping
-  threshold and error criterion give a more conservative boundary, which again
-  shows this limit depends on algorithm settings.
+  amplitude-modulated IMF. Rilling & Flandrin (2008, Fig. 3) report a critical
+  frequency ratio $`f_c\approx0.67`$ (with $`n=10`$ sifting iterations) above
+  which the tones cannot be separated whatever the amplitude ratio. Our stricter
+  stopping threshold and error criterion give a more conservative boundary,
+  which again shows the limit depends on algorithm settings.
 * **A dominant slow tone defeats it.** If the slow tone is large enough
-  ($`a\gtrsim1/f`$, the red dashed line), the sum no longer has extra extrema
+  ($`a`$ = slow/fast amplitude ratio; Rilling & Flandrin's transition lies between
+  the curves $`af=1`$ and $`af^2=1`$, the red dashed line being one of them), the sum no longer has extra extrema
   from the fast tone at every slow phase, so the fast tone is not "visible" to
   the extrema-based envelopes and the sum is itself one IMF. This is exactly why
   the infinite-loop bug fixed alongside this tutorial appeared at $`f=0.5,a\ge2.5`$.
@@ -333,9 +335,10 @@ x(t) --EMD (sifting)--> IMF_1 ... IMF_K + residue
 ```
 
 Status in this repository: `emd()`, `analytic_signal()`, `hilbert()` and
-`instantaneous_frequency()` are implemented and tested. The Hilbert spectrum
-itself is not yet in the package. Instantaneous frequency has its own tutorial:
-[instantaneous_frequency.md](instantaneous_frequency.md).
+`instantaneous_frequency()`, `hilbert_spectrum()` and `marginal_spectrum()` are
+implemented and tested. Instantaneous frequency and the Hilbert spectrum have
+their own tutorials: [instantaneous_frequency.md](instantaneous_frequency.md),
+[hilbert_spectrum.md](hilbert_spectrum.md).
 
 ---
 
@@ -393,17 +396,14 @@ or wavelet spectrum) and with noise simulations.
 
 ---
 
-## 11. References (from memory — please verify citations)
+## 11. References (checked against published records)
 
-* N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum
-  for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A*
-  454, 903 (1998).
-* P. Flandrin, G. Rilling, P. Gonçalvès, "Empirical mode decomposition as a
-  filter bank," *IEEE Signal Process. Lett.* 11, 112 (2004).
-* Z. Wu, N. E. Huang, "A study of the characteristics of white noise using the
-  empirical mode decomposition method," *Proc. R. Soc. Lond. A* 460, 1597 (2004).
-* G. Rilling, P. Flandrin, "One or two frequencies? The empirical mode
-  decomposition answers," *IEEE Trans. Signal Process.* 56, 85 (2008).
-* Z. Wu, N. E. Huang, "Ensemble empirical mode decomposition: a noise-assisted
-  data analysis method," *Adv. Adapt. Data Anal.* 1, 1 (2009).
-* E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* 51, 868 (1963).
+Every entry below was checked against a publisher, index or library record; the notes say where a detail could not be confirmed.
+
+* N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A* **454**, 903–995 (1998). doi:10.1098/rspa.1998.0193
+* P. Flandrin, G. Rilling, P. Gonçalves, "Empirical mode decomposition as a filter bank," *IEEE Signal Process. Lett.* **11**(2), 112–114 (2004). doi:10.1109/LSP.2003.821662
+* Z. Wu, N. E. Huang, "A study of the characteristics of white noise using the empirical mode decomposition method," *Proc. R. Soc. Lond. A* **460**, 1597–1611 (2004). doi:10.1098/rspa.2003.1221
+* G. Rilling, P. Flandrin, "One or two frequencies? The empirical mode decomposition answers," *IEEE Trans. Signal Process.* **56**(1), 85–95 (2008). doi:10.1109/TSP.2007.906771
+* Z. Wu, N. E. Huang, "Ensemble empirical mode decomposition: a noise-assisted data analysis method," *Adv. Adapt. Data Anal.* **1**(1), 1–41 (2009). doi:10.1142/S1793536909000047
+* M. E. Torres, M. A. Colominas, G. Schlotthauer, P. Flandrin, "A complete ensemble empirical mode decomposition with adaptive noise," *Proc. IEEE ICASSP 2011*, Prague, 4144–4147. doi:10.1109/ICASSP.2011.5947265
+* E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* **51**(5), 868–869 (1963). doi:10.1109/PROC.1963.2308 (an earlier RAND memorandum RM-3439, 1962, covers the same result)

@@ -333,10 +333,10 @@ Poisson, so $`\sigma/a`$ varies with the count rate. All of that has to be
 **validated by simulation** with the same pipeline, and cross-checked against an
 independent method (sliding-window periodogram, Lomb–Scargle, wavelet).
 
-**Not yet in the package:** the lag-$`L`$ estimator, the spectral-derivative
-estimator, amplitude weighting and the Hilbert spectrum are implemented only in
-the demo script today. `instantaneous_frequency()` provides the phase-gradient
-estimator.
+**In the package:** `instantaneous_frequency()` (phase-gradient estimator) and
+`hilbert_spectrum()` / `marginal_spectrum()` with $`a^2`$ weighting (see
+[hilbert_spectrum.md](hilbert_spectrum.md)). **Only in the demo script:** the
+lag-$`L`$ estimator and the spectral-derivative estimator.
 
 ---
 
@@ -355,12 +355,14 @@ estimator.
 6. Implement the amplitude²-weighted marginal spectrum from an IMF's IF and
    amplitude, and compare it to the Fourier periodogram of the same IMF.
 
-## 12. References (from memory — please verify citations)
+## 12. References (checked against published records)
 
-* D. Gabor, "Theory of communication," *J. IEE* 93, 429 (1946).
-* J. Ville, "Théorie et applications de la notion de signal analytique," *Câbles et Transmission* 2A, 61 (1948).
-* B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal," *Proc. IEEE* 80, 520 and 540 (1992).
-* L. Cohen, *Time-Frequency Analysis* (Prentice Hall, 1995).
-* P. Maragos, J. F. Kaiser, T. F. Quatieri, "Energy separation in signal modulations with application to speech analysis," *IEEE Trans. Signal Process.* 41, 3024 (1993).
-* N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum…," *Proc. R. Soc. Lond. A* 454, 903 (1998).
-* N. E. Huang, Z. Wu, S. R. Long, K. C. Arnold, X. Chen, K. Blank, "On instantaneous frequency," *Adv. Adapt. Data Anal.* 1, 177 (2009).
+Every entry below was checked against a publisher, index or library record; the notes say where a detail could not be confirmed.
+
+* D. Gabor, "Theory of communication. Part 1: The analysis of information," *J. Inst. Electr. Eng.* **93**(III-26), 429–441 (1946). doi:10.1049/ji-3-2.1946.0074
+* J. Ville, "Théorie et applications de la notion de signal analytique," *Câbles et Transmission* **2**, 61–74 (1948). Sources disagree on whether "61" is a volume or an issue number; check the original before citing precisely. English translation: RAND Corp. T-92 (1958).
+* B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal. Part 1: Fundamentals," *Proc. IEEE* **80**(4), 520–538 (1992), doi:10.1109/5.135376; "Part 2: Algorithms and applications," *ibid.* 540–568.
+* L. Cohen, *Time-Frequency Analysis* (Prentice Hall PTR, 1995); chapter 2, "Instantaneous frequency and the complex signal".
+* P. Maragos, J. F. Kaiser, T. F. Quatieri, "Energy separation in signal modulations with application to speech analysis," *IEEE Trans. Signal Process.* **41**(10), 3024–3051 (1993). doi:10.1109/78.277799
+* N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A* **454**, 903–995 (1998). doi:10.1098/rspa.1998.0193
+* N. E. Huang, Z. Wu, S. R. Long, K. C. Arnold, X. Chen, K. Blank, "On instantaneous frequency," *Adv. Adapt. Data Anal.* **1**(2), 177–229 (2009). doi:10.1142/S1793536909000096

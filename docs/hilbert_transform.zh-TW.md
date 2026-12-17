@@ -209,7 +209,7 @@ Exp H2b：取樣率 100 Hz 的 tone 在紀錄內部的最大誤差，依 tap 數
 ## 8. Bedrosian 定理：何時 $`\mathcal H[a\cos\phi]=a\sin\phi`$
 
 我們通常*希望* Hilbert transform 把 $`a(t)\cos\phi(t)`$ 映到 $`a(t)\sin\phi(t)`$ ，
-讓 $`z=a\,e^{i\phi}`$ 帶有我們想要的振幅與相位。這**只在某個頻譜條件下成立**（Bedrosian）：
+讓 $`z=a\,e^{i\phi}`$ 帶有我們想要的振幅與相位。這**只在某個頻譜條件下成立**（Bedrosian；完整證明與範例見 [bedrosian.zh-TW.md](bedrosian.zh-TW.md)）：
 若 $`a(t)`$ 的頻譜位於 $`|\omega|<\omega_0`$ ，且 $`\cos\phi(t)`$ 的頻譜完全位於 $`|\omega|>\omega_0`$ ，
 則等式精確成立。換句話說：**包絡必須比載波變化得慢，且頻譜不可重疊。**
 
@@ -257,10 +257,13 @@ r = instantaneous_frequency(x, fs=100.0)   # .frequency, .amplitude, .phase
 4. 用*頻率調變*的載波重做 Exp H3。您能找出類似 Bedrosian 的門檻嗎？
 5. 由 $`Z=2U\hat x`$ 證明 $`\int x\,\mathcal Hx\,dt=0`$ 。
 
-## 12. 參考文獻（憑記憶列出，請自行核對引用資訊）
+## 12. 參考文獻（已對照出版紀錄核對）
 
-* R. N. Bracewell, *The Fourier Transform and Its Applications*（第 3 版，2000），Hilbert transform 一章。
-* D. Gabor, "Theory of communication," *J. IEE* 93, 429 (1946)：analytic signal 的起源。
-* E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* 51, 868 (1963).
-* A. V. Oppenheim, R. W. Schafer, *Discrete-Time Signal Processing*，Hilbert transform 關係與 Type III FIR 設計相關章節。
-* B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal," *Proc. IEEE* 80, 520 (1992).
+以下各條皆已對照出版商、索引或圖書館書目核對；無法確認的細節在條目中註明。
+
+* R. N. Bracewell, *The Fourier Transform and Its Applications*, 3rd ed. (McGraw-Hill, 2000). Edition confirmed; chapter and page not checked. Note that Bracewell's sign convention for the Hilbert transform is the opposite of the one used here.
+* D. Gabor, "Theory of communication. Part 1: The analysis of information," *J. Inst. Electr. Eng.* **93**(III-26), 429–441 (1946). doi:10.1049/ji-3-2.1946.0074
+* E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* **51**(5), 868–869 (1963). doi:10.1109/PROC.1963.2308 (an earlier RAND memorandum RM-3439, 1962, covers the same result)
+* Y. Xu, D. Yan, "The Bedrosian identity for the Hilbert transform of product functions," *Proc. Am. Math. Soc.* **134**(9) (2006). (volume and issue from the AMS listing; page range not checked)
+* A. V. Oppenheim, R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed. (Pearson, 2010), chapter "Discrete Hilbert Transforms" (chapter numbering differs between editions; check your copy).
+* B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal. Part 1: Fundamentals," *Proc. IEEE* **80**(4), 520–538 (1992), doi:10.1109/5.135376; "Part 2: Algorithms and applications," *ibid.* 540–568.

@@ -232,9 +232,11 @@ f1 = instantaneous_frequency(res.imfs[0], fs=100.0)   # .frequency, .amplitude
    （這預告了 noise-assisted 方法。）
 5. 證明：對相位單調的 IMF，週期數等於過零點數的一半。
 
-## 10. 參考文獻（憑記憶列出，請自行核對引用資訊）
+## 10. 參考文獻（已對照出版紀錄核對）
 
-* N. E. Huang et al., *Proc. R. Soc. Lond. A* 454, 903 (1998)：IMF 與 sifting 程序的原始定義。
-* N. E. Huang, Z. Wu, "A review on Hilbert–Huang transform: method and its applications to geophysical studies," *Rev. Geophys.* 46, RG2006 (2008).
-* G. Rilling, P. Flandrin, P. Gonçalvès, "On empirical mode decomposition and its algorithms," *IEEE-EURASIP Workshop on Nonlinear Signal and Image Processing* (2003).
-* P. Flandrin, G. Rilling, P. Gonçalvès, *IEEE Signal Process. Lett.* 11, 112 (2004).
+以下各條皆已對照出版商、索引或圖書館書目核對；無法確認的細節在條目中註明。
+
+* N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A* **454**, 903–995 (1998). doi:10.1098/rspa.1998.0193
+* N. E. Huang, Z. Wu, "A review on Hilbert–Huang transform: method and its applications to geophysical studies," *Rev. Geophys.* **46**, RG2006 (2008). doi:10.1029/2007RG000228
+* G. Rilling, P. Flandrin, P. Gonçalvès, "On empirical mode decomposition and its algorithms," *IEEE-EURASIP Workshop on Nonlinear Signal and Image Processing (NSIP-03)*, Grado, Italy, June 2003.
+* P. Flandrin, G. Rilling, P. Gonçalves, "Empirical mode decomposition as a filter bank," *IEEE Signal Process. Lett.* **11**(2), 112–114 (2004). doi:10.1109/LSP.2003.821662

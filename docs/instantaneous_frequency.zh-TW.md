@@ -282,8 +282,9 @@ $`L\approx`$ 20–40 能把雜訊降到 mHz 以下，同時仍能解析以週期
 原始 light curve 的雜訊是 Poisson，所以 $`\sigma/a`$ 會隨計數率變動。
 這一切都必須**用同一條流程做模擬來驗證**，並與獨立方法（sliding-window periodogram、Lomb–Scargle、wavelet）交叉檢查。
 
-**尚未在套件中：** lag-$`L`$ 估計器、spectral-derivative 估計器、振幅加權與 Hilbert spectrum，
-目前只存在於示範腳本。`instantaneous_frequency()` 提供的是 phase-gradient 估計器。
+**已在套件中：** `instantaneous_frequency()`（phase-gradient 估計器）與採用 $`a^2`$ 加權的
+`hilbert_spectrum()` / `marginal_spectrum()`（見 [hilbert_spectrum.zh-TW.md](hilbert_spectrum.zh-TW.md)）。
+**只在示範腳本中：** lag-$`L`$ 估計器與 spectral-derivative 估計器。
 
 ---
 
@@ -299,12 +300,14 @@ $`L\approx`$ 20–40 能把雜訊降到 mHz 以下，同時仍能解析以週期
 6. 由某個 IMF 的 IF 與振幅，實作以振幅平方加權的 marginal spectrum，
    並與同一個 IMF 的 Fourier periodogram 比較。
 
-## 12. 參考文獻（憑記憶列出，請自行核對引用資訊）
+## 12. 參考文獻（已對照出版紀錄核對）
 
-* D. Gabor, "Theory of communication," *J. IEE* 93, 429 (1946).
-* J. Ville, "Théorie et applications de la notion de signal analytique," *Câbles et Transmission* 2A, 61 (1948).
-* B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal," *Proc. IEEE* 80, 520 and 540 (1992).
-* L. Cohen, *Time-Frequency Analysis* (Prentice Hall, 1995).
-* P. Maragos, J. F. Kaiser, T. F. Quatieri, "Energy separation in signal modulations with application to speech analysis," *IEEE Trans. Signal Process.* 41, 3024 (1993).
-* N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum…," *Proc. R. Soc. Lond. A* 454, 903 (1998).
-* N. E. Huang, Z. Wu, S. R. Long, K. C. Arnold, X. Chen, K. Blank, "On instantaneous frequency," *Adv. Adapt. Data Anal.* 1, 177 (2009).
+以下各條皆已對照出版商、索引或圖書館書目核對；無法確認的細節在條目中註明。
+
+* D. Gabor, "Theory of communication. Part 1: The analysis of information," *J. Inst. Electr. Eng.* **93**(III-26), 429–441 (1946). doi:10.1049/ji-3-2.1946.0074
+* J. Ville, "Théorie et applications de la notion de signal analytique," *Câbles et Transmission* **2**, 61–74 (1948). Sources disagree on whether "61" is a volume or an issue number; check the original before citing precisely. English translation: RAND Corp. T-92 (1958).
+* B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal. Part 1: Fundamentals," *Proc. IEEE* **80**(4), 520–538 (1992), doi:10.1109/5.135376; "Part 2: Algorithms and applications," *ibid.* 540–568.
+* L. Cohen, *Time-Frequency Analysis* (Prentice Hall PTR, 1995); chapter 2, "Instantaneous frequency and the complex signal".
+* P. Maragos, J. F. Kaiser, T. F. Quatieri, "Energy separation in signal modulations with application to speech analysis," *IEEE Trans. Signal Process.* **41**(10), 3024–3051 (1993). doi:10.1109/78.277799
+* N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A* **454**, 903–995 (1998). doi:10.1098/rspa.1998.0193
+* N. E. Huang, Z. Wu, S. R. Long, K. C. Arnold, X. Chen, K. Blank, "On instantaneous frequency," *Adv. Adapt. Data Anal.* **1**(2), 177–229 (2009). doi:10.1142/S1793536909000096

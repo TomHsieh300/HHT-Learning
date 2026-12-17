@@ -273,9 +273,11 @@ conditions. **That is the entire reason HHT is "EMD, then Hilbert".**
 5. Prove that for an IMF with a monotone phase, the number of cycles equals
    half the number of zero crossings.
 
-## 10. References (from memory — please verify citations)
+## 10. References (checked against published records)
 
-* N. E. Huang et al., *Proc. R. Soc. Lond. A* 454, 903 (1998): the original definition of IMF and the sifting process.
-* N. E. Huang, Z. Wu, "A review on Hilbert–Huang transform: method and its applications to geophysical studies," *Rev. Geophys.* 46, RG2006 (2008).
-* G. Rilling, P. Flandrin, P. Gonçalvès, "On empirical mode decomposition and its algorithms," *IEEE-EURASIP Workshop on Nonlinear Signal and Image Processing* (2003).
-* P. Flandrin, G. Rilling, P. Gonçalvès, *IEEE Signal Process. Lett.* 11, 112 (2004).
+Every entry below was checked against a publisher, index or library record; the notes say where a detail could not be confirmed.
+
+* N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A* **454**, 903–995 (1998). doi:10.1098/rspa.1998.0193
+* N. E. Huang, Z. Wu, "A review on Hilbert–Huang transform: method and its applications to geophysical studies," *Rev. Geophys.* **46**, RG2006 (2008). doi:10.1029/2007RG000228
+* G. Rilling, P. Flandrin, P. Gonçalvès, "On empirical mode decomposition and its algorithms," *IEEE-EURASIP Workshop on Nonlinear Signal and Image Processing (NSIP-03)*, Grado, Italy, June 2003.
+* P. Flandrin, G. Rilling, P. Gonçalves, "Empirical mode decomposition as a filter bank," *IEEE Signal Process. Lett.* **11**(2), 112–114 (2004). doi:10.1109/LSP.2003.821662
