@@ -1,0 +1,63 @@
+"""Reproduces the numbers quoted in docs/wavelet_analysis.md (and its zh-TW translation).
+
+Run:  python docs/solutions/wavelet_analysis.py
+"""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import numpy as np
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / "docs"))
+
+from _tfr import cwt, morlet_hat, stft  # noqa: E402
+from demo_wavelet import FS, W0, centre_frequency, haar_decompose, haar_reconstruct, morlet, test_signal, widths  # noqa: E402
+
+print("== Ex 1: the Morlet wavelet's frequency response peaks at w0 / (2 pi s)")
+for f in (0.5, 1.0, 2.0, 4.0):
+    s = W0 / (2 * np.pi * f)
+    om = np.linspace(0.01, 2 * np.pi * 10, 200000)
+    peak = om[np.argmax(morlet_hat(om, s))] / (2 * np.pi)
+    print(f"  f = {f} Hz: scale {s:.4f} s, peak of the response at {peak:.4f} Hz")
+
+print("== Ex 2: widths of the Morlet wavelet (sigma_t, sigma_f, their product 2 pi sigma_t sigma_f, sigma_f / f)")
+for f in (0.5, 1.0, 2.0, 4.0, 8.0):
+    st, sf = widths(f)
+    print(f"  f = {f:4.1f} Hz: sigma_t {st:.4f} s, sigma_f {sf:.4f} Hz, 2 pi product {2 * np.pi * st * sf:.4f}, sigma_f/f {sf / f:.4f}")
+
+print("== Ex 3: size of the response to a click at t = 10 s, as the standard deviation in time of |W|^2 at each frequency")
+t, x = test_signal()
+click = np.zeros_like(t)
+click[int(10 * FS)] = 1.0
+for f in (1.0, 2.0, 4.0, 8.0):
+    w = cwt(click, FS, np.array([f]))[0] ** 2
+    st = np.sqrt(np.sum(w * (t - 10) ** 2) / np.sum(w))
+    print(f"  Morlet at {f} Hz: {st:.3f} s")
+for win in (0.25, 1.0, 4.0):
+    f_, tt, S = stft(click, FS, win, hop_s=0.01)
+    p = S[np.argmin(np.abs(f_ - 4.0))] ** 2
+    print(f"  STFT window {win} s, at 4 Hz: {np.sqrt(np.sum(p * (tt - 10) ** 2) / np.sum(p)):.3f} s")
+
+print("== Ex 4: Haar transform (n = 64): orthonormality and perfect reconstruction")
+rng = np.random.default_rng(0)
+x = rng.standard_normal(64)
+det, a = haar_decompose(x, 4)
+print("  energy of x:", float(np.sum(x**2)), " energy of the coefficients:", float(sum(np.sum(d**2) for d in det) + np.sum(a**2)))
+print("  max reconstruction error:", float(np.max(np.abs(haar_reconstruct(det, a) - x))))
+step = np.where(np.arange(64) < 21, 0.0, 1.0)
+det, a = haar_decompose(step, 3)
+print("  step at sample 21: nonzero detail coefficients per level:", [int(np.sum(np.abs(d) > 1e-12)) for d in det], "of", [len(d) for d in det])
+
+print("== Ex 5: edge effect: |W| at 1.37 Hz of a unit tone of that frequency (30 s), zero-padded by 10 s each side")
+tt = np.arange(0, 30, 1 / FS)
+xx = np.cos(2 * np.pi * 1.37 * tt)
+w = cwt(xx, FS, np.array([1.37]), edge=1000)[0]
+mid = w[len(w) // 2]
+s_ = W0 / (2 * np.pi * 1.37)
+print("  scale s =", round(s_, 3), "s")
+for sec in (0.0, 0.25, 0.5, 1.0, 1.5, 2.0, 3.0):
+    print(f"  {sec} s from the start: {w[int(sec * FS)] / mid:.3f}")
