@@ -23,19 +23,45 @@ long window for low frequencies and a short one for high frequencies: the same s
 
 Before the definition, here is what the transform does, with nothing but multiplication and addition.
 
-**One measurement.** Take a short wave packet, the wavelet: a few oscillations under a bell-shaped
-envelope. Place it at time $`\tau`$ on the signal, multiply it with the signal point by point, and add up
-the products. The sum is one number, a **coefficient**. If the signal near $`\tau`$ oscillates like the
-packet (at its frequency, so that the crests line up) the products are mostly positive and the sum is large.
-If the signal oscillates faster or slower, positive and negative products cancel and the sum is
-small. If the signal is constant, they cancel as well, because the packet has zero mean. A coefficient
-therefore answers one question: *how much of this oscillation is in the signal, here?*
+**The symbols first.** $`t`$ is the time axis of the signal, in seconds. $`\tau`$ (tau) says **where** the
+measurement is made: the time on the signal's axis at which the centre of the packet is put. "$`\tau=10`$ s" means that the packet sits
+on the signal around the 10 s mark and only the data near 10 s take part. Changing $`\tau`$ slides the packet along the
+time axis, like moving a cursor; it is a position in time and has nothing to do with the frequency of the signal. The
+**scale** $`s`$ says **what size** the packet has (a larger $`s`$ is a longer, slower packet), and it is tied to a
+frequency by $`s=\omega_0/(2\pi f)`$, so "the 1 Hz wavelet" is the packet tuned to 1 Hz oscillations.
+
+**One measurement, in three moves.** Take a short wave packet, the wavelet: a few oscillations under a bell-shaped
+envelope.
+
+1. Put its centre at time $`\tau`$ on the signal.
+2. At every instant, multiply the signal's value by the packet's value (the packet is nearly zero away from $`\tau`$,
+   so only the neighbourhood of $`\tau`$ counts).
+3. Add up all the products. The sum is one number, a **coefficient**.
+
+![the same measurement, with the 1 Hz wavelet at tau = 10 s, on four signals: wavelet over signal, and the product](figures/wavelet_one.png)
+
+The figure does this for four signals. The top row shows the signal (grey) and the packet (blue, real part only for now), the
+bottom row their product, green where it is positive and red where it is negative; the sum is the green area minus the red area. Call this sum $`a`$.
+
+- **The signal oscillates like the packet** (1 Hz, crests line up with the packet's crests): where the packet is positive the
+  signal is positive, where it is negative the signal is negative, so every product is positive. The sum is large,
+  $`a=0.9414`$.
+- **The signal is faster** (3 Hz): the signal changes sign several times inside each lobe of the packet, so green and red
+  areas appear in equal amounts and cancel, $`a=0.0000`$. A slower signal cancels in the same way.
+- **The signal is constant**: the packet has as much positive as negative area (its mean is zero), so the products cancel,
+  $`a=3\times10^{-8}`$.
+- **The signal is 1 Hz but a quarter period late** (a sine instead of a cosine): the crests no longer line up and the sum of
+  the cosine packet is again $`a=0.0000`$, although the oscillation is there. That is why a second packet, shifted by a quarter
+  period, is used next.
+
+A coefficient therefore answers one question: *how much of this oscillation is in the signal, around $`\tau`$?*
 
 **Two numbers, not one.** The Morlet wavelet is complex: a cosine packet (real part) and a sine packet
 (imaginary part). The coefficient is then complex, $`W=a+ib`$, where $`a`$ is the match with the cosine
 packet and $`b`$ the match with the sine packet. The modulus $`|W|=\sqrt{a^2+b^2}`$ is the amount of the oscillation,
 whatever its phase; the angle of $`W`$ is the phase. A real wavelet alone would make the answer rise and fall as
-the crests of the signal move past the crests of the packet. For $`x(t)=\cos2\pi t`$ and the 1 Hz wavelet
+the crests of the signal move past the crests of the packet (the fourth signal of the figure, the sine, has $`a=0`$ and $`b=-0.9414`$: all
+of the match is in the sine packet). For $`x(t)=\cos2\pi t`$ and the 1 Hz wavelet
 (scale 0.9549 s), computed from the definition by a sum on a 100 Hz grid:
 
 | $`\tau`$ | 10 s | 10.25 s | 10.5 s | 10.75 s |
@@ -276,7 +302,8 @@ within 0.2 % after 2 s, about three scales.
 
 **Exercise 6.** The table and the numbers of section 2: $`|W|=0.9414`$ at the four times, with $`W`$ running through
 $`+0.9414,\ +0.9414i,\ -0.9414,\ -0.9414i`$; the other wavelets give $`1.4\times10^{-8}`$, 0.9414, 0.0105 and $`3.8\times10^{-5}`$. The FFT
-computation gives 0.941396 and 0.010458 for the 1 Hz and 2 Hz wavelets, the same six digits as the sum.
+computation gives 0.941396 and 0.010458 for the 1 Hz and 2 Hz wavelets, the same six digits as the sum. For the four signals of the
+figure at $`\tau=10`$ s, $`(a,b)`$ is $`(+0.9414,0)`$, $`(0,0)`$, $`(0,0)`$ and $`(0,-0.9414)`$ for the 1 Hz cosine, the 3 Hz cosine, the constant and the 1 Hz sine.
 
 ## 14. References
 

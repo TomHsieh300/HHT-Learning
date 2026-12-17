@@ -126,6 +126,48 @@ def fig_wavelets():
     plt.close(fig)
 
 
+def one_measurement_cases():
+    """Four signals measured with the 1 Hz wavelet placed at tau = 10 s: (label, signal on the grid t)."""
+    t = np.arange(0, 20, 1 / FS)
+    return t, [
+        ("1 Hz, crests line up", np.cos(2 * np.pi * t)),
+        ("faster: 3 Hz", np.cos(2 * np.pi * 3 * t)),
+        ("constant", np.ones_like(t)),
+        ("1 Hz, shifted a quarter period", np.sin(2 * np.pi * t)),
+    ]
+
+
+def fig_one():
+    """One measurement, four signals: the wavelet at tau, the point-by-point product, and its sum."""
+    tau, scale = 10.0, W0 / (2 * np.pi * 1.0)
+    t, cases = one_measurement_cases()
+    pk = morlet(t - tau, scale).real
+    fig, ax = plt.subplots(2, 4, figsize=(12, 5.2), sharex=True, sharey="row")
+    for j, (label, x) in enumerate(cases):
+        w = coefficient(x, t, tau, scale)
+        ax[0, j].plot(t, x, color="0.55", lw=1.0, label="signal")
+        ax[0, j].plot(t, pk, "C0", lw=1.4, label="wavelet (real part)")
+        ax[0, j].axvline(tau, color="k", ls=":", lw=0.8)
+        ax[0, j].set_title(label, fontsize=9)
+        prod = x * pk
+        ax[1, j].fill_between(t, 0, prod, where=prod >= 0, color="C2", alpha=0.7)
+        ax[1, j].fill_between(t, 0, prod, where=prod < 0, color="C3", alpha=0.7)
+        ax[1, j].axhline(0, color="k", lw=0.5)
+        ax[1, j].set_xlabel("t (s)")
+        ax[1, j].text(0.5, 0.97, f"sum: a = {round(w.real, 4) + 0.0:+.4f},  b = {round(w.imag, 4) + 0.0:+.4f}", transform=ax[1, j].transAxes,
+                      ha="center", va="top", fontsize=9, bbox={"fc": "white", "ec": "none", "alpha": 0.8})
+    ax[0, 0].text(tau + 0.1, 1.55, "tau = 10 s", fontsize=8)
+    ax[0, 0].legend(fontsize=7, loc="lower left")
+    ax[0, 0].set_ylabel("signal and wavelet")
+    ax[1, 0].set_ylabel("product (green +, red -)")
+    ax[0, 0].set_xlim(tau - 3, tau + 3)
+    ax[0, 0].set_ylim(-1.2, 1.8)
+    ax[1, 0].set_ylim(-0.8, 1.2)
+    fig.tight_layout()
+    fig.savefig(OUT / "wavelet_one.png", dpi=110)
+    plt.close(fig)
+
+
 def fig_how():
     """The method in one picture: a wavelet slides along the signal, one coefficient per position."""
     t, x = two_tone_signal()
@@ -198,6 +240,7 @@ def fig_haar():
 
 def main():
     fig_wavelets()
+    fig_one()
     fig_how()
     fig_scalogram()
     fig_haar()

@@ -15,7 +15,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "docs"))
 
 from _tfr import cwt, morlet_hat, stft  # noqa: E402
-from demo_wavelet import FS, W0, centre_frequency, coefficient, haar_decompose, haar_reconstruct, morlet, test_signal, widths  # noqa: E402
+from demo_wavelet import FS, W0, centre_frequency, coefficient, haar_decompose, haar_reconstruct, morlet, one_measurement_cases, test_signal, widths  # noqa: E402
 
 print("== Ex 1: the Morlet wavelet's frequency response peaks at w0 / (2 pi s)")
 for f in (0.5, 1.0, 2.0, 4.0):
@@ -78,3 +78,8 @@ fast = cwt(xc, FS, [1.0, 2.0])[:, 1500]
 print("  FFT computation vs the definition at tau = 15 s (1 Hz, 2 Hz):", [f"{v:.6f}" for v in fast],
       [f"{abs(coefficient(xc, tt, 15.0, W0 / (2 * np.pi * f))):.6f}" for f in (1.0, 2.0)])
 print("  sqrt(2) pi^(1/4) / 2 =", round(float(np.sqrt(2) * np.pi**0.25 / 2), 4))
+print("  one measurement, the 1 Hz wavelet at tau = 10 s: a (cosine packet) and b (sine packet) for four signals:")
+t10, cases10 = one_measurement_cases()
+for label, x10 in cases10:
+    w10 = coefficient(x10, t10, 10.0, s1)
+    print(f"    {label}: a = {w10.real + 0.0:+.4f}, b = {w10.imag + 0.0:+.4f}")
