@@ -228,13 +228,157 @@ f1 = instantaneous_frequency(res.imfs[0], fs=100.0)   # .frequency, .amplitude
 2. 建構一個滿足條件 1 但不滿足條件 2 的訊號，以及一個平均而言滿足條件 2 但不滿足條件 1 的訊號。
    各畫出它們的 $`z`$ 。
 3. 取第 4 節的 IMF1 計算 Fourier 頻譜。一個振幅調變的 IMF 有多少條顯著的譜線？
-4. 對第 4 節的訊號加入白雜訊（ $`\sigma=0.3`$ ）。各 IMF 的能量與 IMF2 的 IF 如何改變？
+4. 對第 4 節的訊號加入白雜訊（ $`\sigma=0.3`$ ）。各 IMF 的能量與承載 chirp 的那個 IMF 的 IF 如何改變？
    （這預告了 noise-assisted 方法。）
-5. 證明：對相位單調的 IMF，週期數等於過零點數的一半。
+5. 證明：對相位單調的 IMF，週期數等於過零點數的一半（誤差在半個週期以內）。
 
-## 10. 參考文獻（已對照出版紀錄核對）
+## 10. 解答
 
-以下各條皆已對照出版商、索引或圖書館書目核對；無法確認的細節在條目中註明。
+以下所有數字皆由 `hht` 套件與 [`demo_imf.py`](demo_imf.py) 的訊號
+（`make_three_components`，取樣 100 Hz）產生；統計皆取內部區間：40 s 的訊號兩端各裁掉 4 s，
+8 s 的訊號兩端各裁掉 1 s。
+
+### 習題 1
+
+*詮釋。* 令 $`a_1`$ 與 $`a_2`$ 分別為成分 1（AM 8 Hz 音調）與 chirp 的振幅，chirp 從 1 Hz 掃到
+$`f_{\mathrm{top}}`$。以 0.05 Hz 為步長掃描 $`f_{\mathrm{top}}`$，回報 `corr(IMF1, 成分 1)`
+第一次低於 0.99 的值。
+
+```python
+import numpy as np
+from demo_imf import make_three_components
+from hht import emd
+
+t, c1, _, _ = make_three_components()
+core = slice(400, -400)
+
+def corr_imf1(top, a1=1.0, a2=1.5):
+    rate = (top - 1.0) / 40 / 2
+    c2 = a2 * np.cos(2 * np.pi * (t + rate * t**2))
+    res = emd(a1 * c1 + c2 + 0.05 * t, t=t)
+    return np.corrcoef(res.imfs[0][core], a1 * c1[core])[0, 1]
+
+first = next(f for f in np.arange(2.6, 7.0, 0.05) if corr_imf1(f) < 0.99)
+```
+
+使用教材的振幅（$`a_1=1`$、$`a_2=1.5`$）時，第一個低於 0.99 的值是 **4.35 Hz**
+（相關係數 0.976；4.25 Hz 時仍為 0.995，4.5 Hz 時為 0.969）。
+
+與振幅的關係（$`a_1=1`$）：
+
+| chirp 振幅 $`a_2`$ | 0.5 | 1.0 | 1.5 | 2.0 | 3.0 |
+|---|---|---|---|---|---|
+| 相關係數 < 0.99 的第一個 $`f_{\mathrm{top}}`$（Hz） | 5.40 | 4.75 | 4.35 | 3.45 | 2.80 |
+
+chirp 越強，分離越早失效：chirp 振幅相對於 8 Hz 音調越大，兩者開始混合的頻率就越低，
+因為 chirp 洩漏進 IMF1 的量隨其振幅增加。只有比值 $`a_2/a_1`$ 重要：
+$`a_1=2`$、$`a_2=3`$ 得到與 $`a_1=1`$、$`a_2=1.5`$ 相同的 4.35 Hz。
+注意：當 $`a_2`$ 很大時曲線並不單調（$`a_2=3`$ 時，3.25 Hz 的相關係數是 0.819，
+3.0 Hz 卻是 1.000），所以題目問的是「第一次」低於，而不是「那一個」交叉點。
+
+### 習題 2
+
+*詮釋。*「平均而言滿足條件 2」解讀為：local mean 的時間平均為零，但逐點不為零。
+
+**滿足條件 1 但不滿足條件 2。** $`x=\cos 2\pi 3t+0.5`$（8 s、100 Hz）：47 個極值、48 個過零點
+（差 1，所以條件 1 成立），但最大 local mean 是振幅的 0.334，所以條件 2 不成立。
+在複數平面上，$`z=0.5+e^{i2\pi 3t}`$ 是半徑 1、圓心在 0.5 的圓。它仍然包含原點，
+所以相位會繞圈（6 s 內 17.98 個週期，正確），IF 從不為負，但有失真：
+範圍是 2.00 到 5.90 Hz，而不是維持在 3 Hz。offset 取 0.9 時圓幾乎碰到原點，
+IF 範圍變成 1.58 到 18.41 Hz。offset 取 1.5（訊號 B）時，圓把原點留在外面，IF 就變成負的。
+所以只要原點還在圈內，非零的 local mean 就不致命；原點越靠近圓，失真越大。
+
+**平均而言滿足條件 2 但不滿足條件 1。** 第 2 節的訊號 C，
+$`x=\cos 2\pi t+0.3\cos 2\pi 9t`$：local mean 就是那個慢波，其內部平均為 $`6.6\times10^{-10}`$
+（平均為零），但逐點可達 1.0，而且計數不成立（143 個極值對 16 個過零點）。
+它的 $`z`$ 是一個大圓加上小的反向迴圈；IF 有 32 % 的時間為負，範圍 −2.03 到 2.81 Hz。
+
+```python
+import matplotlib.pyplot as plt
+from hht import analytic_signal
+
+for x in (np.cos(2*np.pi*3*t8) + 0.5,
+          np.cos(2*np.pi*t8) + 0.3*np.cos(2*np.pi*9*t8)):   # t8 = np.arange(0, 8, 0.01)
+    z = analytic_signal(x)[100:-100]
+    plt.figure(); plt.plot(z.real, z.imag); plt.plot(0, 0, "r+")
+```
+
+### 習題 3
+
+把 IMF 寫成 $`(1+m\cos\Omega t)\cos\omega t`$，$`m=0.3`$、$`\Omega=2\pi\,0.25`$、
+$`\omega=2\pi\,8`$。積化和差恆等式給出
+
+```math
+(1+m\cos\Omega t)\cos\omega t=\cos\omega t+\tfrac{m}{2}\cos(\omega+\Omega)t+\tfrac{m}{2}\cos(\omega-\Omega)t ,
+```
+
+所以振幅調變的 IMF 有**三條**譜線：8 Hz 的載波，以及 $`8\pm0.25`$ Hz 的兩條邊帶，
+振幅各為 $`m/2=0.15`$。
+
+```python
+res = emd(x, t=t)
+X = np.abs(np.fft.rfft(res.imfs[0])) * 2 / t.size
+f = np.fft.rfftfreq(t.size, 1 / 100.0)
+```
+
+IMF1 的實測：8.00 Hz 振幅 0.9997，7.75 Hz 為 0.1499，8.25 Hz 為 0.1498。
+其餘每個 bin 都低於 0.01（載波的 1 %）；最大的是 DC bin，為 0.0092。
+若把門檻降到載波的 0.1 %，會有 305 個 bin 被算進來，
+可見「顯著」一定要說明所用的門檻。
+
+### 習題 4
+
+```python
+rng = np.random.default_rng(0)
+xn = x + 0.3 * rng.standard_normal(x.size)
+res = emd(xn, t=t)
+```
+
+結果（seed 0；seed 1 到 4 圖像相同）：無雜訊時有 3 個 IMF（能量 18.3 %、39.4 %、0.0 %），
+residue 為 42.4 %。加入雜訊後有 **7 個 IMF**（seed 1 到 4 為 6 個），能量為
+2.1、19.1、40.1、8.4、0.3、0.2、0.2 %，residue 為 39.3 %。
+
+* IMF1 現在是純雜訊：IF 中位數 31 Hz，有 12 % 的時間為負。
+* 8 Hz 音調移到 **IMF2**（與成分 1 的相關係數 0.952），chirp 移到 **IMF3**（相關係數 0.892）。
+  索引位移了，所以不能拿「IMF2」的 IF 去和 chirp 比（它對 $`1+0.04t`$ 的 RMS 誤差會是 7.1 Hz）；
+  因此題目文字改成指承載 chirp 的那個 IMF。
+* chirp 有一部分洩漏到 IMF4（與 chirp 的相關係數 0.233）：這是 mode mixing。
+  IMF3 的 IF 對真實 chirp 的 RMS 誤差為 1.37 Hz（seed 1 到 4 為 1.4 到 1.6 Hz），
+  無雜訊時是 0.015 Hz。
+* residue 仍與趨勢吻合（相關係數 0.991）。
+
+因此雜訊會增加多餘的 IMF、把真正的成分推到較高的索引，並使 chirp IMF 的 IF
+RMS 誤差變差約 90 倍。這正是 EEMD 與 CEEMDAN 要處理的問題。
+
+### 習題 5
+
+*詮釋。* IMF 寫成 $`x=A\cos\theta`$，振幅 $`A>0`$，相位 $`\theta`$（analytic signal 的角度）
+連續且嚴格遞增。在 $`[0,T]`$ 上的週期數是 $`\Delta\theta/2\pi`$，其中
+$`\Delta\theta=\theta(T)-\theta(0)`$。令 $`N`$ 為過零點數。此結論**在半個週期的誤差內**成立；
+當紀錄從極值開始、也在極值結束時恰好成立（例如訊號 A 的 48 個過零點對應 24 個週期）。
+
+*證明。* 因為 $`A>0`$，$`x(t)=0`$ 恰好發生在 $`\cos\theta(t)=0`$，也就是
+$`\theta(t)\in\{\pi/2+k\pi:k\in\mathbb Z\}`$。由於 $`\theta`$ 連續且嚴格遞增，
+這個格點集合中的每個值最多被取到一次；若落在 $`(\theta(0),\theta(T))`$ 內，則恰好被取到一次。
+在那個時刻 $`\cos\theta`$ 會變號（那裡是單根，而 $`\theta`$ 穿過它），所以每一個都是真正的過零。
+因此 $`N`$ 等於格點集合 $`\pi/2+\pi\mathbb Z`$ 落在長度為 $`\Delta\theta`$ 的區間
+$`(\theta(0),\theta(T))`$ 內的點數。相鄰格點相距 $`\pi`$，所以長度 $`\Delta\theta`$ 的區間
+包含 $`\lfloor\Delta\theta/\pi\rfloor`$ 或 $`\lfloor\Delta\theta/\pi\rfloor+1`$ 個格點，於是
+
+```math
+\left|N-\frac{\Delta\theta}{\pi}\right|<1
+\quad\Longrightarrow\quad
+\left|\frac{\Delta\theta}{2\pi}-\frac{N}{2}\right|<\frac12 .
+```
+
+所以週期數等於 $`N/2`$，誤差小於半個週期。當 $`\Delta\theta`$ 是 $`\pi`$ 的整數倍、
+且兩端點都是極值（$`\theta(0)=k\pi`$、$`\theta(T)=k'\pi`$）時，開區間恰好包含
+$`k'-k=\Delta\theta/\pi`$ 個格點，故 $`N=\Delta\theta/\pi`$，等號成立。$`\blacksquare`$
+
+若相位不單調，論證就失效：反向迴圈會讓 $`\theta`$ 重複經過格點值，
+於是每個淨週期的過零點被重複計算（訊號 C）。
+
+## 11. 參考文獻
 
 * N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A* **454**, 903–995 (1998). doi:10.1098/rspa.1998.0193
 * N. E. Huang, Z. Wu, "A review on Hilbert–Huang transform: method and its applications to geophysical studies," *Rev. Geophys.* **46**, RG2006 (2008). doi:10.1029/2007RG000228

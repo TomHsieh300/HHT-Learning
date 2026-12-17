@@ -344,8 +344,8 @@ lag-$`L`$ estimator and the spectral-derivative estimator.
 
 1. Reproduce the closed-form IF of Section 3 for $`a_2=0.5`$ (smaller second tone).
    Does the IF still leave the interval $`[f_2,f_1]`$? Derive the condition on $`a_1/a_2`$.
-2. Show analytically that the Section 4 spike has area $`\pm\pi`$ (the phase jump)
-   regardless of how it is sampled.
+2. Show analytically that the Section 4 spike has area $`\pm\pi`$ (the phase jump), and
+   explain why this holds only modulo $`2\pi`$ once the signal is sampled.
 3. Re-run Exp I4 with $`\sigma=0.1`$ but amplitude $`a=0.3`$. Does std scale as $`1/a`$?
 4. Add an AM tone to Exp I3: $`a(t)=1+0.5\cos(2\pi t/8)`$ with a constant-frequency
    carrier. Which estimator gets worse, and why?
@@ -355,12 +355,284 @@ lag-$`L`$ estimator and the spectral-derivative estimator.
 6. Implement the amplitude²-weighted marginal spectrum from an IMF's IF and
    amplitude, and compare it to the Fourier periodogram of the same IMF.
 
-## 12. References (checked against published records)
+## 12. Solutions
 
-Every entry below was checked against a publisher, index or library record; the notes say where a detail could not be confirmed.
+All numbers below come from scripts run with the `hht` package. Code snippets
+assume `import numpy as np` and `from hht import *`; `lag_if` and `desa2` are the
+helper functions defined in [`demo_hilbert_if.py`](demo_hilbert_if.py).
+
+### Exercise 1
+
+Notation of Section 3: $`\omega_1>\omega_2`$, $`\Delta\omega=\omega_1-\omega_2`$, $`u=\cos\Delta`$,
+$`D=a_1^2+a_2^2+2a_1a_2u`$ and $`N`$ the numerator, so $`\dot\theta=N/D`$.
+Direct subtraction gives two identities:
+
+```math
+\dot\theta-\omega_2=\frac{a_1\,\Delta\omega\,(a_1+a_2u)}{D},\qquad
+\omega_1-\dot\theta=\frac{a_2\,\Delta\omega\,(a_2+a_1u)}{D}.
+```
+
+(Check the first: $`N-\omega_2D=a_1^2(\omega_1-\omega_2)+a_1a_2(\omega_1-\omega_2)u`$.)
+For $`a_1\neq a_2`$ we have $`D=|a_1+a_2e^{-i\Delta}|^2>0`$, so the signs are those of
+the brackets:
+
+* $`\dot\theta<\omega_2`$ is possible iff $`a_1+a_2u<0`$ for some $`u\in[-1,1]`$, i.e. iff $`a_2>a_1`$.
+* $`\dot\theta>\omega_1`$ is possible iff $`a_2+a_1u<0`$ for some $`u`$, i.e. iff $`a_1>a_2`$.
+
+So **the answer to "does the IF still leave $`[f_2,f_1]`$?" is yes, and the condition
+on $`a_1/a_2`$ is only $`a_1\neq a_2`$**: the IF escapes the interval on the side of the
+*weaker* tone for every amplitude ratio. (For $`a_1=a_2`$ it does not escape by a finite
+amount but has the spikes of Section 4.) The ratio only controls how far it escapes.
+$`\dot\theta`$ is a ratio of two functions linear in $`u`$, hence monotone in $`u`$, so
+the extremes are at $`u=\pm1`$:
+
+```math
+\dot\theta\big|_{u=-1}=\frac{a_1\omega_1-a_2\omega_2}{a_1-a_2},\qquad
+\dot\theta\big|_{u=+1}=\frac{a_1\omega_1+a_2\omega_2}{a_1+a_2}.
+```
+
+The second lies inside $`[\omega_2,\omega_1]`$ (a weighted mean). With
+$`r=a_1/a_2`$ the first equals $`f_1+(f_1-f_2)/(r-1)`$ for $`r>1`$ (above $`f_1`$) and
+$`f_2-(f_1-f_2)\,r/(1-r)`$ for $`r<1`$ (below $`f_2`$).
+
+For $`a_1=1,\ a_2=0.5`$ ($`r=2`$, $`f_1=10`$, $`f_2=1`$): the IF runs from
+$`(10+0.5)/1.5=7`$ Hz to $`10+9/1=19`$ Hz. It does leave $`[1,10]`$, but now on the
+**upper** side, whereas for $`a_2=2`$ (Section 3) it left on the lower side.
+
+```python
+fs = 100.0; t = np.arange(0, 10, 1 / fs); a1, a2, f1, f2 = 1.0, 0.5, 10.0, 1.0
+d = 2 * np.pi * (f1 - f2) * t
+f_th = (a1**2 * f1 + a2**2 * f2 + a1 * a2 * (f1 + f2) * np.cos(d)) / (
+    a1**2 + a2**2 + 2 * a1 * a2 * np.cos(d))
+x = a1 * np.cos(2 * np.pi * f1 * t) + a2 * np.cos(2 * np.pi * f2 * t)
+f_num = instantaneous_frequency(x, fs).frequency[100:-100]
+print(f_th.min(), f_th.max(), f_num.min(), f_num.max())
+```
+
+Output: closed form $`7.00\ldots19.00`$ Hz; `instantaneous_frequency()` gives
+$`7.04\ldots16.91`$ Hz, again underestimating the sharp excursion (maximum difference
+2.09 Hz), as in Section 3. Other ratios agree with the formula: $`a_2=0.1`$ gives
+$`9.18\ldots11.00`$ Hz.
+
+### Exercise 2
+
+Write $`z=e^{i\theta_2}w`$ with $`w=a_2+a_1e^{i\Delta}`$, so
+$`\dot\theta=\omega_2+\tfrac{d}{dt}\arg w`$. The first term is smooth; the spike
+belongs to $`\arg w`$. Let $`d=a_1-a_2`$ (small) and put $`\Delta=\pi+\delta`$ with
+$`\delta=\Delta\omega\,(t-t_0)`$ small. To leading order
+$`w=a_2-a_1e^{i\delta}\approx-(d+i\,a_1\delta)`$, hence, up to a constant,
+
+```math
+\arg w=\arctan\frac{a_1\delta}{d}
+\ \Longrightarrow\
+\frac{d}{d\delta}\arg w=\frac{a_1d}{d^2+a_1^2\delta^2}.
+```
+
+This is a Lorentzian in $`\delta`$ of width $`|d|/a_1`$ and area
+
+```math
+\int_{-\infty}^{\infty}\frac{a_1d}{d^2+a_1^2\delta^2}\,d\delta=\pi\,\mathrm{sgn}(d),
+```
+
+**independent of $`d`$**. In time, $`\dot\theta`$ has area $`\pm\pi`$ (rad; $`\pm\tfrac12`$
+cycle for $`f=\dot\theta/2\pi`$): it is the continuous version of the phase jump.
+As $`d\to0`$ the width shrinks, the height $`\Delta\omega\,a_1/|d|`$ grows, and the area stays
+$`\pi\,\mathrm{sgn}(a_1-a_2)`$, which becomes the delta-like spike of Section 4.
+The sign says that the trajectory of $`z`$ winds once around the origin per beat
+(counter-clockwise relative to the $`\theta_2`$ frame) if $`a_1>a_2`$, and passes beside
+it without winding if $`a_1<a_2`$.
+
+**Sampling.** The sum $`\sum\hat\theta'[n]\,\Delta t`$ of the central-difference estimate
+telescopes to the unwrapped phase difference, and unwrapping chooses each increment
+modulo $`2\pi`$. So the sampled area is $`\pm\pi`$ only **modulo $`2\pi`$**: it is
+$`\pi\,\mathrm{sgn}(a_1-a_2)`$ if the samples resolve the dip, but can come out as the
+opposite sign if they do not. The text of the exercise was adjusted accordingly.
+Experiment: 12 Hz (amplitude 1) plus 8 Hz (amplitude $`a_2`$); extra unwrapped phase per
+beat period beyond the smooth part $`2\pi\cdot10\,\mathrm{Hz}\cdot t`$, in units of $`\pi`$:
+
+```python
+f1, f2 = 12.0, 8.0; T = 1 / (f1 - f2)
+for fs in (100.0, 400.0, 2000.0):
+    for a2 in (0.9, 0.999, 1.0, 1.001, 1.1):
+        t = np.arange(0, 10, 1 / fs)
+        x = np.cos(2*np.pi*f1*t) + a2*np.cos(2*np.pi*f2*t)
+        ph = np.unwrap(np.angle(analytic_signal(x)))
+        i0, i1 = int(3 * fs), int(7 * fs)
+        extra = ph[i1] - ph[i0] - 2*np.pi*10*(t[i1] - t[i0])
+        print(fs, a2, extra / ((t[i1] - t[i0]) / T) / np.pi)
+```
+
+| $`f_s`$ (Hz) | $`a_2=0.9`$ | 0.999 | 1.0 | 1.001 | 1.1 |
+|---|---|---|---|---|---|
+| 100 | +1.000 | **−1.000** | −1.000 | −1.000 | −1.000 |
+| 400 | +1.000 | +1.000 | −0.500 | −1.000 | −1.000 |
+| 2000 | +1.000 | +1.000 | −0.875 | −1.000 | −1.000 |
+
+The value is $`+\pi`$ for $`a_2<a_1`$ and $`-\pi`$ for $`a_2>a_1`$, as derived. For
+$`a_2=0.999`$ the dip (width $`\sim d/(a_1\Delta\omega)`$, far below one sample) is not
+resolved, and the sampled jump can fall on either side of $`\pi`$: it comes out as $`-\pi`$
+at $`f_s=100`$ Hz but $`+\pi`$ at 400 and 2000 Hz (the same value modulo $`2\pi`$). For exactly $`a_1=a_2`$ the continuous area is
+undefined and the sampled value depends on where the samples fall (here
+$`-1`$, $`-0.5`$, $`-0.875`$). This is the origin of the plain mean of 8 Hz instead of
+10 Hz in Exp I2: each beat adds a phase jump of $`-\pi`$, which lowers the mean frequency by
+$`\pi/(2\pi T)=2`$ Hz.
+
+### Exercise 3
+
+Interpretation: Exp I4 with $`a=0.3`$ and $`\sigma=0.1`$ (so $`\sigma/a=0.33`$), standard
+deviation of the lag-$`L`$ estimate in mHz, averaged over 20 noise realisations.
+
+```python
+fs, n, f0 = 1.0, 6000, 1 / 125.0; t = np.arange(n) / fs
+def row(a, sigma, seed):
+    x = a * np.cos(2*np.pi*f0*t) + sigma * np.random.default_rng(seed).standard_normal(n)
+    return [1e3 * np.nanstd(lag_if(x, fs, L)[200:-200]) for L in (1, 5, 10, 20, 40)]
+mean_row = lambda a, s: np.mean([row(a, s, k) for k in range(20)], axis=0)
+```
+
+| $`L`$ | 1 | 5 | 10 | 20 | 40 |
+|---|---|---|---|---|---|
+| $`a=1,\ \sigma=0.1`$ | 11.30 | 2.26 | 1.13 | 0.56 | 0.28 |
+| $`a=0.3,\ \sigma=0.1`$ | 41.39 | 9.41 | 5.32 | 3.18 | 1.98 |
+| ratio | 3.66 | 4.16 | 4.72 | 5.63 | 7.01 |
+| $`1/a`$ law predicts | 3.33 | 3.33 | 3.33 | 3.33 | 3.33 |
+
+**Not exactly.** The result depends only on $`\sigma/a`$ (the rows for $`a=0.3,\sigma=0.1`$
+and $`a=1,\sigma=0.333`$ are identical), and the $`1/a`$ law, which is a first-order
+small-noise result (Section 6), holds when $`\sigma/a`$ is small: at
+$`\sigma=0.03`$ the $`a=0.3`$ run ($`\sigma/a=0.1`$) is 3.35 times the $`a=1`$ run at every
+$`L`$, and the ratio is 3.33 at $`\sigma=0.01`$ ($`\sigma/a=0.033`$). At $`\sigma/a=0.33`$ the standard deviation
+is larger than the formula predicts, and the excess grows with $`L`$ (7.0 instead of
+3.3 at $`L=40`$), so the benefit of long lags is smaller than the $`1/L`$ law
+suggests. The estimate is also biased: the mean IF is about 8.5 mHz instead of 8.00
+mHz. Rule of thumb: keep $`\sigma/a\lesssim0.1`$ when using the Section 6
+formula.
+
+### Exercise 4
+
+Interpretation: the carrier has constant frequency ($`\varepsilon=0`$, true IF
+$`=1`$ Hz) and amplitude $`a(t)=1+0.5\cos(2\pi t/8)`$, same grid as Exp I3 (64 cycles).
+Maximum interior error in Hz versus samples per cycle:
+
+```python
+ppc = 32; fs = float(ppc); n = ppc * 64; t = np.arange(n) / fs
+x = (1 + 0.5*np.cos(2*np.pi*t/8)) * np.cos(2*np.pi*t)
+# estimators of Section 7: instantaneous_frequency, spectral derivative, desa2
+```
+
+| samples/cycle | 4 | 6 | 8 | 12 | 16 | 32 | 64 |
+|---|---|---|---|---|---|---|---|
+| phase gradient | $`<10^{-12}`$ | $`<10^{-12}`$ | $`<10^{-12}`$ | $`<10^{-12}`$ | $`<10^{-12}`$ | $`<10^{-12}`$ | $`<10^{-12}`$ |
+| spectral derivative | $`<10^{-12}`$ | $`<10^{-12}`$ | $`<10^{-12}`$ | $`<10^{-12}`$ | $`<10^{-12}`$ | $`<10^{-12}`$ | $`<10^{-12}`$ |
+| DESA-2 | 0.1015 | 0.0241 | 0.0166 | 0.0194 | 0.0204 | 0.0213 | 0.0217 |
+
+**Only DESA-2 gets worse.** The AM spectrum ($`1\pm0.125`$ Hz) stays at positive
+frequencies, so the Bedrosian condition holds and the analytic signal is exactly
+$`a(t)e^{i2\pi t}`$: its phase is linear and both Hilbert-based estimators are exact (errors below
+$`10^{-12}`$ Hz at every sampling rate in the table, including 4 samples/cycle). DESA-2 estimates the
+frequency from a three-point Teager energy ratio that assumes the amplitude is
+constant over its neighbourhood; the amplitude change leaves a residual. The error
+grows roughly as the square of the modulation rate: with the AM period 16, 8, 4, 2 s (at 32
+samples/cycle) it is 0.0057, 0.0213, 0.0716, 0.2076 Hz (successive ratios 3.7, 3.4, 2.9).
+
+Adding the same AM to the FM tone of Exp I3 ($`\varepsilon=0.4`$) is different: the floors
+of the Hilbert-based estimators rise from 0.045 Hz to about 0.147 Hz at 16 or more
+samples/cycle (phase gradient 0.1469, spectral derivative 0.1471 at 64), and DESA-2 from 0.209 to 0.265 Hz.
+The largest errors occur where $`a(t)`$ is small (0.146 Hz for $`a<0.75`$, 0.081 Hz for
+$`a>1.25`$), a reminder that IF errors are worst at low amplitude.
+
+### Exercise 5
+
+Interpretation: the chirp of Exp I5 (2 to 6 Hz, 200 samples/s), RMS error in Hz for
+each $`\sigma`$ averaged over 10 noise seeds, with the interior trimmed as in Section 8, "zc
+smoothed" meaning a 9-point moving average applied to the data before counting crossings,
+and the Hilbert IF filtered by the 11-point median of Section 8.
+
+```python
+def zc_error(x):   # half-cycle frequency minus truth, for 1 s < t < 19 s
+    idx = np.nonzero(np.sign(x[:-1]) * np.sign(x[1:]) < 0)[0]
+    tz = t[idx] - x[idx] * (t[idx + 1] - t[idx]) / (x[idx + 1] - x[idx])
+    tm = 0.5 * (tz[1:] + tz[:-1]); f = 1 / (2 * np.diff(tz)); ok = (tm > 1) & (tm < 19)
+    return f[ok] - (2.0 + 0.2 * tm[ok])
+smooth = lambda x, k=9: np.convolve(np.pad(x, k // 2, mode="edge"), np.ones(k) / k, mode="valid")
+```
+
+| $`\sigma`$ | zero-crossing | zc smoothed (9) | Hilbert raw | Hilbert, median 11 |
+|---|---|---|---|---|
+| 0.02 | 0.032 | 0.014 | 0.452 | 0.118 |
+| 0.05 | 35.3 | 0.035 | 1.13 | 0.296 |
+| 0.1 | 356 | 0.070 | 2.27 | 0.596 |
+| 0.2 | 12 479 | 0.142 | 4.61 | 1.22 |
+| 0.3 | 2 224 | 2.80 | 7.20 | 1.91 |
+| 0.5 | 9 465 | 352 | 15.0 | 4.50 |
+
+Results:
+
+* **Raw zero-crossing** is good only for very small noise ($`\sigma=0.02`$: 0.032 Hz,
+  no spurious crossings, 160 found). From $`\sigma=0.05`$ on spurious crossings
+  appear (162, 196, 318 crossings at $`\sigma=0.05,0.1,0.2`$ instead of 160) and a few
+  gigantic values dominate the RMS (which is why it is not monotone in $`\sigma`$); its
+  median absolute error is a moderate 0.02 to 0.125 Hz for $`\sigma\le0.1`$ but 8 to 57 Hz for
+  $`\sigma\ge0.2`$.
+* The **median-filtered Hilbert IF** degrades smoothly, roughly in proportion to
+  $`\sigma`$ (0.12 to 4.5 Hz).
+* **Yes, pre-smoothing changes the picture completely.** With a 9-point moving
+  average the zero-crossing method has 160 crossings up to $`\sigma=0.2`$ and RMS 0.07
+  Hz at $`\sigma=0.1`$, 8 times better than the median-filtered Hilbert IF, and is better
+  than it up to $`\sigma\approx0.2`$. It fails at $`\sigma\ge0.3`$ (2.8 Hz, then 352 Hz),
+  where occasional extra crossings return (170 on average at $`\sigma=0.5`$). The comparison
+  is fair only if the Hilbert IF gets the same smoothing: Hilbert IF of the smoothed data
+  gives 0.320, 0.970, 1.653 Hz for $`\sigma=0.1,0.3,0.5`$ (0.138, 0.414, 0.696 with the
+  median filter as well), which still does not beat the smoothed zero-crossing at
+  $`\sigma\le0.2`$ but is much more robust at $`\sigma\ge0.3`$.
+
+```python
+for sigma in (0.02, 0.05, 0.1, 0.2, 0.3, 0.5):
+    ...  # 10 seeds; rms(zc_error(x)), rms(zc_error(smooth(x))), Hilbert IF raw / median(11)
+```
+
+### Exercise 6
+
+Normalisation. For the IMF $`c`$ with analytic signal $`z`$,
+`marginal_spectrum` satisfies $`\int h\,df=\sum_n a_n^2/f_s`$ with $`a^2=c^2+y^2`$ ($`y`$ the Hilbert transform of $`c`$), and
+for an oscillation $`y^2`$ has on average the same value as $`c^2`$, so
+$`\int h\,df\approx2\sum c^2/f_s`$. The one-sided Fourier energy density
+$`P(f)=2|C_k|^2/f_s^2`$ ($`C_k`$ the DFT) integrates to $`\sum c^2/f_s`$. Hence
+**$`h(f)`$ should be compared with $`2P(f)`$** (factor 2).
+
+```python
+fs, n = 100.0, 4000; t = np.arange(n) / fs
+def marginal_vs_fourier(x, df=0.5, trim=200):
+    imf = emd(x).imfs[0]
+    hs = hilbert_spectrum(imf, fs, n_freq=int(fs / 2 / df), trim=trim)   # a^2 weights
+    h = marginal_spectrum(hs)
+    xs = imf[trim:-trim]; f = np.fft.rfftfreq(xs.size, 1 / fs)
+    P = 2 * np.abs(np.fft.rfft(xs))**2 / fs**2           # one-sided energy density
+    Pb = np.array([P[(f >= lo) & (f < lo + df)].sum() * (f[1] - f[0]) / df
+                   for lo in hs.freq - df / 2])           # same 0.5 Hz bins
+    return hs.freq, h, Pb
+```
+
+| IMF | $`\int h\,df\,/\!\int P\,df`$ | correlation of $`h/2`$ with $`P`$ | where is the weight? |
+|---|---|---|---|
+| tone 5.25 Hz | 2.000 | 1.000 | both in the single bin containing 5.25 Hz |
+| chirp 2 to 6 Hz (0.1 Hz/s, 40 s) | 2.001 | 0.999 | both spread over 2 to 6 Hz |
+| FM tone $`\cos(2\pi5t+0.5\sin2\pi5t)`$ | 1.714 | 0.292 | $`h`$: 2.5 to 8.0 Hz; $`P`$: 0.25, 5.25, 10.25 Hz bins only |
+
+Interpretation. For a stationary tone and for a slow chirp the two agree (apart from
+the factor 2), because a slowly varying frequency can be read either as "time spent at
+$`f`$" or as spectral content at $`f`$. For the intra-wave modulated tone they disagree
+fundamentally: Fourier puts the energy at the fundamental and its harmonics (peaks at
+about 0, 5, 10 Hz), while the Hilbert marginal spectrum reports the frequency actually
+swinging between $`5(1\pm0.5)`$ Hz, i.e. a continuous band from 2.5 to 8 Hz with no
+harmonics (this is the Section 2 picture of intra-wave FM). The energy ratio also falls to
+1.71 instead of 2: for such a non-sinusoidal waveform $`a^2`$ is no longer twice the
+local mean of $`c^2`$.
+
+## 13. References
 
 * D. Gabor, "Theory of communication. Part 1: The analysis of information," *J. Inst. Electr. Eng.* **93**(III-26), 429–441 (1946). doi:10.1049/ji-3-2.1946.0074
-* J. Ville, "Théorie et applications de la notion de signal analytique," *Câbles et Transmission* **2**, 61–74 (1948). Sources disagree on whether "61" is a volume or an issue number; check the original before citing precisely. English translation: RAND Corp. T-92 (1958).
+* J. Ville, "Théorie et applications de la notion de signal analytique," *Câbles et Transmission* **2**, 61–74 (1948). Some sources list "61" as an issue number. English translation: RAND Corp. T-92 (1958).
 * B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal. Part 1: Fundamentals," *Proc. IEEE* **80**(4), 520–538 (1992), doi:10.1109/5.135376; "Part 2: Algorithms and applications," *ibid.* 540–568.
 * L. Cohen, *Time-Frequency Analysis* (Prentice Hall PTR, 1995); chapter 2, "Instantaneous frequency and the complex signal".
 * P. Maragos, J. F. Kaiser, T. F. Quatieri, "Energy separation in signal modulations with application to speech analysis," *IEEE Trans. Signal Process.* **41**(10), 3024–3051 (1993). doi:10.1109/78.277799

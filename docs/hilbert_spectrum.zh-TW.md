@@ -262,14 +262,152 @@ FFT 型 Hilbert transform 的 end effect（週期性環繞）影響。
 
 ---
 
-## 12. 參考文獻（已對照出版紀錄核對）
+## 12. 解答
+
+本節所有數字都來自實際執行所示的程式碼片段（取樣率 100 Hz，
+`from hht import emd, hilbert_spectrum, marginal_spectrum, instantaneous_frequency`）。
+
+### 習題 1
+
+取第 7 節 3→7 Hz 的 chirp（100 s、100 Hz）、它唯一的 IMF，以及 `trim=300`。
+
+```python
+fs = 100.0
+t = np.arange(0, 100, 1 / fs)
+imf = emd(np.cos(2 * np.pi * (3.0 * t + 0.02 * t**2)), t=t).imfs[0]
+a = instantaneous_frequency(imf, fs).amplitude[300:-300]
+ref = np.sum(a**2) / fs
+for n_time in (10, 100, 333):
+    hs = hilbert_spectrum(imf, fs, n_freq=200, fmax=20.0, n_time=n_time, trim=300)
+    print(n_time, marginal_spectrum(hs).sum() * hs.df, ref, hs.dropped)
+```
+
+| 要求的 `n_time` | 實際使用的 bin 數 | `marginal.sum()*df` | `sum(a**2)/fs` | `dropped` |
+|---|---|---|---|---|
+| 10 | 10 | 94.0014 | 94.0014 | 0 |
+| 100 | 100 | 94.0014 | 94.0014 | 0 |
+| 333 | 323 | 94.0014 | 94.0014 | 0 |
+
+所有印出的位數都一致。對任何 `n_time` 恆等式都成立，因為程式只是把每個樣本的權重 $`a_n^2/f_s`$ 放進某個 bin，
+再除以 $`\Delta f\,\Delta t_j`$；`marginal_spectrum` 又乘上 $`\Delta t_j`$，對 $`i`$ 求和時再乘 $`\Delta f`$（第 5 節），
+bin 的大小剛好消掉。注意 `n_time=333` 並不整除 10000 個樣本：程式每個 bin 用 31 個樣本，得到 323 個 bin，
+最後一個 bin 為 0.18 s，恆等式仍然成立，因為 $`\Delta t_j`$ 用的是每個 bin 的真實寬度。這裡 `dropped` 為 0，
+所以「被放上網格的樣本」就等於「修剪後的全部樣本」；若有權重被丟棄，左邊會恰好少掉那一部分。
+
+### 習題 2
+
+直接給出兩個 IMF（不需要 EMD），`trim=200`，比較每條線的權重。
+
+```python
+t = np.arange(0, 20, 1 / fs)
+c = np.stack([np.cos(2 * np.pi * 10 * t), 3 * np.cos(2 * np.pi * 1 * t)])
+for p in (1, 2):
+    hs = hilbert_spectrum(c, fs, n_freq=100, fmax=20.0, trim=200, power=p)
+    h = marginal_spectrum(hs) * hs.df
+    print(p, h[hs.freq > 5].sum(), h[hs.freq <= 5].sum())
+```
+
+| `power` | 10 Hz 的權重 | 1 Hz 的權重 | 比例 10 Hz : 1 Hz |
+|---|---|---|---|
+| 1 | 16.000 | 48.000 | 1 : 3.000 |
+| 2 | 16.000 | 144.000 | 1 : 9.000 |
+
+推導。定振幅 tone $`a\cos(2\pi f_0t)`$ 的 analytic signal 為 $`a\,e^{i2\pi f_0t}`$，所以它的瞬時振幅恰為 $`a`$、
+瞬時頻率恰為 $`f_0`$（端點效應已由 `trim` 去除）。因此 $`M`$ 個保留的樣本全部落在同一個頻率 bin，
+各貢獻 $`a^p`$，該線的權重為 $`M a^p/f_s`$（此處 $`M=1600`$，$`a=1`$ 時 16 = 1600/100）。
+兩個 IMF 的樣本數相同，所以比例為 $`a_1^p:a_2^p=1:3^p`$，即 $`p=1`$ 時 $`1:3`$、$`p=2`$ 時 $`1:9`$。
+10 Hz 的占比為 $`1/(1+3^p)`$，即 0.25 與 0.10，與第 4 節一致。
+
+### 習題 3
+
+詮釋：對每個網格，重做 8.3 節的量測，但把 tone 移到包含 5.03 Hz 的那個 bin 的中心
+（bin 中心為 $`(k+\tfrac12)\Delta f`$；五個網格對應的 bin 中心 tone 分別是 5.5、5.1、5.05、5.0375 與 5.0325 Hz）。
+
+```python
+t = np.arange(0, 20, 1 / fs)
+for nf in (10, 50, 100, 400, 2000):
+    df = 10 / nf
+    fc = (np.floor(5.03 / df) + 0.5) * df           # 包含 5.03 Hz 的 bin 的中心
+    counts = []
+    for f0 in (5.03, fc):
+        hs = hilbert_spectrum(np.cos(2 * np.pi * f0 * t), fs, n_freq=nf, fmax=10.0, trim=100)
+        h = marginal_spectrum(hs)
+        counts.append(int(np.sum(h > 0.01 * h.max())))
+    print(nf, counts)
+```
+
+| `n_freq` | 10 | 50 | 100 | 400 | 2000 |
+|---|---|---|---|---|---|
+| 超過峰值 1% 的 bin 數，tone 在 5.03 Hz | 1 | 1 | 1 | 2 | 8 |
+| 超過峰值 1% 的 bin 數，tone 在 bin 中心 | 1 | 1 | 1 | 3 | 9 |
+
+幾乎沒有改變。把線放在 bin 中心並不會讓它在細網格上變成單一 bin：對 5.03 Hz 的 tone，瞬時頻率的估計值本身
+就在 5.003 到 5.060 Hz 之間起伏（最大偏差 0.030 Hz），這個起伏在 $`\Delta f=0.025`$ Hz 時使線展開成 2 到 3 個 bin，
+在 0.005 Hz 時展開成 8 到 9 個 bin，與 tone 相對於 bin 邊界的位置無關。在粗網格（$`\Delta f\ge0.1`$ Hz）上，
+起伏小於一個 bin，tone 不論是否置中都留在單一 bin。只有細網格會不同，而且只差一個 bin，因為起伏相對於 bin 邊界的位置
+決定它跨過幾條邊界。所以 8.3 節的教訓不是置中就能消除的量化效應，而是：比起伏還窄的 bin 解析出的是估計器的雜訊。
+
+### 習題 4
+
+詮釋：對第 6 節的三成分訊號加入 $`0.2\,\mathcal N(0,1)`$（10 個雜訊實現，seed 0 到 9），以 `emd(x, t=t)` 分解，
+依各 IMF 的瞬時頻率中位數辨識它們，然後只對含有 chirp 的那個 IMF **單獨**量測 chirp 脊線，
+網格與 `trim=300` 同第 6 節（200 個時間 bin，脊線 = 每個時間 bin 中密度最大的頻率 bin，排除頭尾各 16 個 bin）。
+
+```python
+x = x0 + 0.2 * np.random.default_rng(seed).standard_normal(t.size)   # x0 = c1 + c2 + trend
+res = emd(x, t=t)
+med = [np.median(instantaneous_frequency(im, fs).frequency[300:-300]) for im in res.imfs]
+hs = hilbert_spectrum(res.imfs[k_chirp], fs, n_freq=200, fmax=20.0, n_time=200, trim=300)
+ridge = hs.freq[np.argmax(hs.spectrum, axis=0)]
+err = (ridge - (1 + 0.04 * hs.time))[16:-16]
+```
+
+改變如下：
+
+* IMF 數從 3 增加到 6 或 7。IMF1 是雜訊（頻率中位數約 25 Hz，占 5 到 7% 的能量）。
+* 每個實現中，IMF2 都含有 8 Hz 載波（與真實載波的相關係數 0.88 到 0.94；marginal 峰值落在 7.75 到 8.25 Hz，
+  無雜訊時為 8.05 Hz），IMF3 含有 chirp（相關係數 0.94 到 0.95，占 60 到 63% 的能量）。
+  其餘 IMF 都低於 1 Hz，是趨勢與雜訊的殘留。
+* chirp 脊線的 RMS 誤差從 0.032 Hz 增加到 0.18 至 0.60 Hz（10 個實現的平均為 0.37 Hz），約為十倍，達到數個 0.1 Hz 的 bin。
+  單一最差時間 bin 的誤差為 0.7 到 5.8 Hz（平均 3.3 Hz）：在少數時刻，帶雜訊的 IMF 的能量集中在錯誤的頻率，
+  使 argmax 脊線跳動。中位數或能量加權的脊線會比較不敏感，但原因出在 IMF 中的雜訊，而不是讀取脊線的方式。
+
+即使能挑出正確的 IMF，頻譜仍明顯劣化，正如第 9 節第 1 項所警告的。
+
+### 習題 5
+
+單一 IMF 的分析方式同第 7 節（100 s、`trim=300`、到 5 Hz 共 100 個 bin）。
+$`\cos(2\pi t+\varepsilon\sin2\pi t)`$ 的精確相位導數為 $`1+\varepsilon\cos2\pi t`$，範圍 $`[1-\varepsilon,1+\varepsilon]`$。
+Fourier 各欄為 0、1、2、3 Hz 的 $`\pm0.2`$ Hz 內的功率占比。
+
+| $`\varepsilon`$ | IMF 數 | Fourier 0 / 1 / 2 / 3 Hz | Hilbert：98% 權重位於 | 精確 IF 範圍 | 1.8 Hz 以上的占比 | analytic signal 的振幅範圍 |
+|---|---|---|---|---|---|---|
+| 0.1 | 1 | 0.8% / 98.9% / 0.25% / 0.00% | [0.93, 1.12] | [0.90, 1.10] | 0 | 1.000 到 1.002 |
+| 0.4 | 1 | 11.4% / 85.2% / 3.4% / 0.03% | [0.62, 1.43] | [0.60, 1.40] | 0 | 1.000 到 1.037 |
+| 0.8 | 1 | 31.5% / 59.1% / 8.9% / 0.41% | [0.43, 1.93] | [0.20, 1.80] | 10.0% | 1.000 到 1.120 |
+
+* $`\varepsilon=0.1`$：Fourier 已幾乎是單一線（1 Hz 處占 99%），Hilbert marginal 是以 1 Hz 為中心、寬 0.2 Hz 的窄帶。
+  兩種描述一樣好；「擺動」非常小。
+* $`\varepsilon=0.4`$：第 7 節的情形。Fourier 需要 0、1、2 Hz 三條線；Hilbert 只需要一個在 $`[0.6,1.4]`$ Hz 間移動的頻率。
+* $`\varepsilon=0.8`$：Hilbert 的圖像不再是忠實的描述。它回報了 1.8 Hz 以上（10%）以及低至 0.43 Hz 的權重，
+  但真實的相位導數從未超過 1.8 Hz，也只在一瞬間到達 0.2 Hz；而這個波的 analytic signal 振幅理應恰為 1，
+  卻變動了 12%。原因是 $`\cos\theta`$ 是 $`e^{i\theta}`$ 的實部，而 Hilbert transform 要能還原 $`e^{i\theta}`$，
+  必須 $`\cos\theta`$ 的頻譜位於正頻率（Bedrosian 條件，[bedrosian.zh-TW.md](bedrosian.zh-TW.md)）。深度為 $`\varepsilon`$ 的相位調變會在 $`1+n`$ Hz 產生旁帶；
+  $`\varepsilon=0.8`$ 時下旁帶到達 0 Hz 甚至以下（表中 0 Hz 的 0.2 Hz 內有 31.5% 的功率，$`\varepsilon=0.1`$ 時只有 0.8%），
+  Hilbert transform 把 0 Hz 以下的部分當成鏡像處理，因此 analytic signal 不再是 $`e^{i\theta}`$。
+  再多測一個 $`\varepsilon=1.5`$（精確相位導數會變成負值）：得到 22 個 IMF，振幅介於 0.43 與 0.68：
+  這個波根本沒有單一振盪的描述。
+
+從這些執行可得一個可用的經驗法則：只要波離 Bedrosian 條件的違反還很遠（此處為 $`\varepsilon\lesssim0.4`$），
+intrawave 頻率描述就可信；對更大的 $`\varepsilon`$，在相信它之前應先檢查
+（analytic signal 的振幅是否為常數、是否有權重落在精確 IF 範圍之外）。
+
+---
+
+## 13. 參考文獻
 
 * N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A* **454**, 903–995 (1998). doi:10.1098/rspa.1998.0193
 * N. E. Huang, Z. Wu, "A review on Hilbert–Huang transform: method and its applications to geophysical studies," *Rev. Geophys.* **46**, RG2006 (2008). doi:10.1029/2007RG000228
 * N. E. Huang, Z. Wu, S. R. Long, K. C. Arnold, X. Chen, K. Blank, "On instantaneous frequency," *Adv. Adapt. Data Anal.* **1**(2), 177–229 (2009). doi:10.1142/S1793536909000096
 * Z. Wu, N. E. Huang, "Ensemble empirical mode decomposition: a noise-assisted data analysis method," *Adv. Adapt. Data Anal.* **1**(1), 1–41 (2009). doi:10.1142/S1793536909000047
 * M. E. Torres, M. A. Colominas, G. Schlotthauer, P. Flandrin, "A complete ensemble empirical mode decomposition with adaptive noise," *Proc. IEEE ICASSP 2011*, Prague, 4144–4147. doi:10.1109/ICASSP.2011.5947265
-
-*以上文獻細節已對照出版商／索引紀錄核對。上述數值結果來自 `demo_hilbert_spectrum.py`；
-關於 Huang 等人所稱 intrawave modulation 的說法，反映的是 HHT 文獻的一般論述，
-並未從這幾篇論文重新逐字核對。*

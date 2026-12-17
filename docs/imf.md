@@ -269,13 +269,173 @@ conditions. **That is the entire reason HHT is "EMD, then Hilbert".**
 3. Take IMF1 from Section 4 and compute the Fourier spectrum. How many
    significant lines does an amplitude-modulated IMF have?
 4. Add white noise ($`\sigma=0.3`$) to the Section 4 signal. How do the energies of
-   the IMFs and the IF of IMF2 change? (This previews the noise-assisted methods.)
+   the IMFs and the IF of the IMF that carries the chirp change? (This previews the noise-assisted methods.)
 5. Prove that for an IMF with a monotone phase, the number of cycles equals
-   half the number of zero crossings.
+   half the number of zero crossings, to within half a cycle.
 
-## 10. References (checked against published records)
+## 10. Solutions
 
-Every entry below was checked against a publisher, index or library record; the notes say where a detail could not be confirmed.
+All numbers below were produced with the `hht` package and the signals of
+[`demo_imf.py`](demo_imf.py) (`make_three_components`, 100 Hz sampling; statistics in
+the interior, 4 s trimmed at each end for the 40 s signal and 1 s for the 8 s ones).
+
+### Exercise 1
+
+*Interpretation.* Let $`a_1`$ and $`a_2`$ be the amplitudes of component 1 (the AM
+8 Hz tone) and of the chirp, which starts at 1 Hz and ends at $`f_{\mathrm{top}}`$.
+Scan $`f_{\mathrm{top}}`$ in steps of 0.05 Hz and report the first value at which
+`corr(IMF1, component 1)` is below 0.99.
+
+```python
+import numpy as np
+from demo_imf import make_three_components
+from hht import emd
+
+t, c1, _, _ = make_three_components()
+core = slice(400, -400)
+
+def corr_imf1(top, a1=1.0, a2=1.5):
+    rate = (top - 1.0) / 40 / 2
+    c2 = a2 * np.cos(2 * np.pi * (t + rate * t**2))
+    res = emd(a1 * c1 + c2 + 0.05 * t, t=t)
+    return np.corrcoef(res.imfs[0][core], a1 * c1[core])[0, 1]
+
+first = next(f for f in np.arange(2.6, 7.0, 0.05) if corr_imf1(f) < 0.99)
+```
+
+With the tutorial's amplitudes ($`a_1=1`$, $`a_2=1.5`$) the first value below 0.99 is
+**4.35 Hz** (correlation 0.976; it is still 0.995 at 4.25 Hz and 0.969 at 4.5 Hz).
+
+Dependence on the amplitudes, with $`a_1=1`$:
+
+| chirp amplitude $`a_2`$ | 0.5 | 1.0 | 1.5 | 2.0 | 3.0 |
+|---|---|---|---|---|---|
+| first $`f_{\mathrm{top}}`$ with corr < 0.99 (Hz) | 5.40 | 4.75 | 4.35 | 3.45 | 2.80 |
+
+A stronger chirp breaks the separation earlier: the larger the chirp amplitude
+relative to the 8 Hz tone, the lower the frequency at which the two start to mix,
+because the chirp's leakage into IMF1 grows with its amplitude. Only the ratio
+$`a_2/a_1`$ matters: $`a_1=2`$, $`a_2=3`$ gives the same 4.35 Hz as $`a_1=1`$, $`a_2=1.5`$.
+Caution: the curve is not monotone for large $`a_2`$ (with $`a_2=3`$ the correlation
+is 0.819 at 3.25 Hz but 1.000 at 3.0 Hz), which is why the exercise asks for the
+*first* crossing and not "the" crossing.
+
+### Exercise 2
+
+*Interpretation.* "Condition 2 on average" is read as: the time average of the local
+mean is zero while the local mean is not zero pointwise.
+
+**Condition 1 but not condition 2.** $`x=\cos 2\pi 3t+0.5`$ (8 s, 100 Hz): 47 extrema
+and 48 zero crossings (difference 1, so condition 1 holds), but the maximum local
+mean is 0.334 of the amplitude, so condition 2 fails. In the plane, $`z=0.5+e^{i2\pi 3t}`$
+is a circle of radius 1 centred at 0.5. It still contains the origin, so the phase
+winds (17.98 cycles in 6 s, correct), the IF is never negative, but it is distorted:
+it ranges from 2.00 to 5.90 Hz instead of staying at 3 Hz. With offset 0.9 the circle
+nearly touches the origin and the IF range becomes 1.58 to 18.41 Hz. With offset 1.5
+(signal B) the circle leaves the origin outside and the IF goes negative. So a nonzero local
+mean is harmless only as long as the origin stays inside the loop; the amount of
+distortion grows as the origin approaches the circle.
+
+**Condition 2 on average but not condition 1.** Signal C of Section 2,
+$`x=\cos 2\pi t+0.3\cos 2\pi 9t`$: the local mean is the slow wave, whose interior
+average is $`6.6\times10^{-10}`$ (zero on average), yet it reaches 1.0 pointwise, and the
+counting fails (143 extrema against 16 zero crossings). Its $`z`$ is a big circle with
+small backward loops; the IF is negative 32 % of the time and ranges from −2.03 to 2.81 Hz.
+
+```python
+import matplotlib.pyplot as plt
+from hht import analytic_signal
+
+for x in (np.cos(2*np.pi*3*t8) + 0.5,
+          np.cos(2*np.pi*t8) + 0.3*np.cos(2*np.pi*9*t8)):   # t8 = np.arange(0, 8, 0.01)
+    z = analytic_signal(x)[100:-100]
+    plt.figure(); plt.plot(z.real, z.imag); plt.plot(0, 0, "r+")
+```
+
+### Exercise 3
+
+Write the IMF as $`(1+m\cos\Omega t)\cos\omega t`$ with $`m=0.3`$, $`\Omega=2\pi\,0.25`$,
+$`\omega=2\pi\,8`$. The product-to-sum identity gives
+
+```math
+(1+m\cos\Omega t)\cos\omega t=\cos\omega t+\tfrac{m}{2}\cos(\omega+\Omega)t+\tfrac{m}{2}\cos(\omega-\Omega)t ,
+```
+
+so an amplitude-modulated IMF has **three** lines: the carrier at 8 Hz and two
+sidebands at $`8\pm0.25`$ Hz with amplitude $`m/2=0.15`$ each.
+
+```python
+res = emd(x, t=t)
+X = np.abs(np.fft.rfft(res.imfs[0])) * 2 / t.size
+f = np.fft.rfftfreq(t.size, 1 / 100.0)
+```
+
+Measured on IMF1: 8.00 Hz with amplitude 0.9997, 7.75 Hz with 0.1499, 8.25 Hz with
+0.1498. Every other bin is below 0.01 (1 % of the carrier); the largest is the DC bin
+at 0.0092. If the threshold is lowered to 0.1 % of the carrier, 305 bins count, which
+shows that "significant" always needs a stated threshold.
+
+### Exercise 4
+
+```python
+rng = np.random.default_rng(0)
+xn = x + 0.3 * rng.standard_normal(x.size)
+res = emd(xn, t=t)
+```
+
+Result (seed 0; seeds 1 to 4 give the same picture): the clean signal had 3 IMFs
+(18.3 %, 39.4 %, 0.0 % of the energy) and a residue of 42.4 %. With noise there are
+**7 IMFs** (6 for seeds 1 to 4), with energies 2.1, 19.1, 40.1, 8.4, 0.3, 0.2, 0.2 %
+and a residue of 39.3 %.
+
+* IMF1 is now pure noise: median IF 31 Hz, negative 12 % of the time.
+* The 8 Hz tone has moved to **IMF2** (correlation 0.952 with component 1), and the
+  chirp has moved to **IMF3** (correlation 0.892). The indices shifted, so the IF of
+  "IMF2" must not be compared with the chirp (its RMS error against $`1+0.04t`$ would
+  be 7.1 Hz); the exercise text refers to the IMF that carries the chirp.
+* Part of the chirp leaks into IMF4 (correlation 0.233 with the chirp): mode mixing.
+  The IF of IMF3 against the true chirp has RMS error 1.37 Hz (1.4 to 1.6 Hz for
+  seeds 1 to 4), against 0.015 Hz without noise.
+* The residue still matches the trend (correlation 0.991).
+
+So noise adds extra IMFs, moves the real components to higher indices, and makes the
+IF of the chirp IMF about 90 times worse in RMS error. This is the problem that
+EEMD and CEEMDAN address.
+
+### Exercise 5
+
+*Interpretation.* The IMF is $`x=A\cos\theta`$ with amplitude $`A>0`$ and a strictly
+increasing continuous phase $`\theta`$ (the angle of the analytic signal). Over
+$`[0,T]`$ the number of cycles is $`\Delta\theta/2\pi`$ with $`\Delta\theta=\theta(T)-\theta(0)`$.
+Let $`N`$ be the number of zero crossings. The claim holds *to within half a cycle*; it
+is exact when the record starts and ends at zero crossings (for example 48 crossings
+and 24 cycles in signal A).
+
+*Proof.* Since $`A>0`$, $`x(t)=0`$ exactly when $`\cos\theta(t)=0`$, that is when
+$`\theta(t)\in\{\pi/2+k\pi:k\in\mathbb Z\}`$. Because $`\theta`$ is continuous and strictly
+increasing, it takes each value of this lattice at most once, and each such value is
+taken exactly once if it lies inside $`(\theta(0),\theta(T))`$. At such a time $`\cos\theta`$
+changes sign (it has a simple zero there and $`\theta`$ passes through it), so every one
+is a genuine crossing. Hence $`N`$ equals the number of lattice points of
+$`\pi/2+\pi\mathbb Z`$ in the interval $`(\theta(0),\theta(T))`$ of length $`\Delta\theta`$.
+Consecutive lattice points are $`\pi`$ apart, so an interval of length $`\Delta\theta`$
+contains either $`\lfloor\Delta\theta/\pi\rfloor`$ or $`\lfloor\Delta\theta/\pi\rfloor+1`$ of them, so
+
+```math
+\left|N-\frac{\Delta\theta}{\pi}\right|<1
+\quad\Longrightarrow\quad
+\left|\frac{\Delta\theta}{2\pi}-\frac{N}{2}\right|<\frac12 .
+```
+
+The number of cycles therefore equals $`N/2`$ up to less than half a cycle. Equality
+holds exactly when $`\Delta\theta`$ is a multiple of $`\pi`$ and both endpoints are
+extrema ($`\theta(0)=k\pi`$, $`\theta(T)=k'\pi`$): the open interval then contains
+exactly $`k'-k=\Delta\theta/\pi`$ lattice points, so $`N=\Delta\theta/\pi`$. $`\blacksquare`$
+
+Without monotone phase the argument fails: a backward loop makes $`\theta`$ revisit
+lattice values, so zero crossings are counted more than once per net cycle (signal C).
+
+## 11. References
 
 * N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A* **454**, 903–995 (1998). doi:10.1098/rspa.1998.0193
 * N. E. Huang, Z. Wu, "A review on Hilbert–Huang transform: method and its applications to geophysical studies," *Rev. Geophys.* **46**, RG2006 (2008). doi:10.1029/2007RG000228

@@ -300,13 +300,176 @@ r = instantaneous_frequency(x, fs=100.0)   # .frequency, .amplitude, .phase
    Bedrosian-type threshold?
 5. Prove from $`Z=2U\hat x`$ that $`\int x\,\mathcal Hx\,dt=0`$.
 
-## 12. References (checked against published records)
+## 12. Solutions
 
-Every entry below was checked against a publisher, index or library record; the notes say where a detail could not be confirmed.
+All numbers below were produced by the snippets shown (NumPy, `hht`,
+sampling rate 100 Hz unless stated).
 
-* R. N. Bracewell, *The Fourier Transform and Its Applications*, 3rd ed. (McGraw-Hill, 2000). Edition confirmed; chapter and page not checked. Note that Bracewell's sign convention for the Hilbert transform is the opposite of the one used here.
+### Exercise 1
+
+**Setup.** Take $`x(t)=\mathrm{sgn}\sin\theta`$ with $`\theta=2\pi\cdot5\,t`$, 5 whole cycles on $`N=1000`$
+samples (so the record wraps without a jump). Its Fourier series is
+$`x=\tfrac4\pi\sum_{k\ge0}\sin((2k+1)\theta)/(2k+1)`$. Since $`\mathcal H[\sin m\theta]=-\cos m\theta`$,
+
+```math
+\mathcal H[x]=-\frac4\pi\sum_{k\ge0}\frac{\cos((2k+1)\theta)}{2k+1}
+=-\frac2\pi\ln\Bigl\lvert\cot\frac\theta2\Bigr\rvert
+=\frac2\pi\ln\Bigl\lvert\tan\frac\theta2\Bigr\rvert ,
+```
+
+using $`\sum_{k\ge0}\cos((2k+1)\theta)/(2k+1)=\tfrac12\ln\lvert\cot(\theta/2)\rvert`$. This has a
+logarithmic singularity at every jump of $`x`$.
+
+```python
+N = 1000
+t = (np.arange(N) + 0.5) / N          # half-sample offset: no sample sits on a jump
+x = np.sign(np.sin(2*np.pi*5*t))
+ideal = (2/np.pi) * np.log(np.abs(np.tan(np.pi*5*t)))
+err = np.abs(hilbert(x) - ideal)
+```
+
+**Result.** The error is largest **right next to the jumps** and falls roughly as
+the inverse of the distance to the nearest jump (jumps are 100 samples apart):
+
+| distance from a jump (samples) | 0–2 | 2–5 | 5–10 | 10–20 | 20–50 |
+|---|---|---|---|---|---|
+| max error | 0.367 | 0.119 | 0.059 | 0.031 | 0.017 |
+
+The median error over the record is 0.014. The largest value, 0.367, occurs at the
+sample half a step from a jump.
+
+**Why.** The ideal transform diverges logarithmically at a jump, but the discrete
+transform sees only the DFT bins up to Nyquist. The harmonics of the square wave
+decay only like $`1/m`$, so the part above Nyquist is not small: it is aliased into the
+band, and the log singularity is replaced by a finite value. The mismatch is
+concentrated where the singularity is, and its tail decays like $`1/\text{distance}`$ (the
+same kernel behaviour as in Section 6). Interpretation note: if a sample falls
+exactly on a jump, $`\mathrm{sgn}(0)=0`$ and the ideal value is infinite, so the
+comparison is meaningless there; the half-sample offset avoids that case.
+
+### Exercise 2
+
+```python
+fs, n = 100.0, 1000
+t = np.arange(n) / fs
+for cycles in (52, 52.5):
+    f0 = cycles / 10.0
+    x = np.cos(2*np.pi*f0*t)
+    err = np.abs(hilbert(x) - np.sin(2*np.pi*f0*t))
+    plt.semilogy(t, np.maximum(err, 1e-17), label=f"{cycles} cycles")
+plt.legend(); plt.xlabel("time (s)"); plt.ylabel("|H[x] - sin|")
+```
+
+| record | $`x[0]`$ | $`x[N-1]`$ | max error | where | samples with error above $`10^{-3}`$ |
+|---|---|---|---|---|---|
+| 52 cycles | 1.000 | 0.947 | $`5\times10^{-14}`$ | everywhere (round-off) | 0 |
+| 52.5 cycles | 1.000 | $`-0.946`$ | 1.404 | the last sample (1.14 at the start) | 428 of 1000 |
+
+For 52 cycles the periodic extension is continuous (the last sample is one
+ordinary step before $`x[0]`$), so the error is round-off over the whole record
+and the curve is flat near $`10^{-14}`$. For 52.5 cycles the wrap goes from
+$`-0.946`$ to $`1`$, a jump of 1.946; the error is of order 1 at both ends and decays
+roughly as the inverse distance from the ends (about 0.002 in the middle of the
+record, samples 250 to 750).
+
+### Exercise 3
+
+```python
+taps, m = 63, 31
+k = np.arange(-m, m + 1)
+h = np.zeros(taps); odd = k % 2 != 0
+h[odd] = 2 / (np.pi * k[odd]); h *= np.hamming(taps)
+
+fs, n = 100.0, 4000
+t = np.arange(n) / fs
+gain = []
+for f in np.linspace(0.5, 49.5, 40):           # 40 test tones
+    y = np.convolve(np.cos(2*np.pi*f*t), h, mode="same")
+    gain.append(np.sqrt(2*np.mean(y[200:-200]**2)))   # amplitude of the output tone
+```
+
+The measured gain is between 0.997 and 1.003 for every tone from 3.0 Hz to 47.0 Hz
+(ripple of about $`\pm0.3\%`$). It falls below 0.99 at exactly four of the 40 tones:
+
+| frequency (Hz) | 0.5 | 1.76 | 48.24 | 49.5 |
+|---|---|---|---|---|
+| gain | 0.328 | 0.881 | 0.881 | 0.328 |
+
+Evaluating the exact frequency response $`\lvert\sum_n h[n]e^{-i\omega n}\rvert`$ on a dense
+grid gives the band where the gain is at least 0.99: **2.6 Hz to 47.4 Hz**, i.e. about
+2.6 percent of the sampling rate from either end (peak gain 1.004). The failure is
+at both ends because an odd-length antisymmetric FIR has zero gain at DC and at
+Nyquist (Section 7); 63 taps simply give a transition band about 2.6 Hz wide.
+
+### Exercise 4
+
+**Experiment.** Constant amplitude and a sinusoidally frequency-modulated carrier,
+$`\phi(t)=2\pi f_0t+\beta\sin 2\pi f_mt`$ with $`f_0=20`$ Hz, 10 s, and the error
+$`\max\lvert\mathcal H[\cos\phi]-\sin\phi\rvert`$:
+
+```python
+ph = 2*np.pi*f0*t + beta*np.sin(2*np.pi*fm*t)
+err = np.max(np.abs(hilbert(np.cos(ph)) - np.sin(ph)))
+```
+
+Here the Bedrosian-type requirement is that $`e^{i\phi}`$ has no negative-frequency
+content. The spectrum of an FM tone has sidebands $`f_0\pm nf_m`$ with weights
+$`J_n(\beta)`$ (Bessel functions), which decay fast once $`n>\beta`$. A natural
+threshold is therefore Carson's bandwidth rule: the lower edge $`f_0-(\beta+1)f_m`$ must stay
+positive. Measured error against $`(\beta+1)f_m/f_0`$:
+
+| $`(\beta+1)f_m/f_0`$ | 0.3 | 0.5 | 0.7 | 0.8 | 0.9 | 1.0 | 1.1 | 1.3 | 1.6 |
+|---|---|---|---|---|---|---|---|---|---|
+| error, $`f_m=1`$ | $`7\!\times\!10^{-12}`$ | $`8\!\times\!10^{-7}`$ | $`7\!\times\!10^{-4}`$ | $`7\!\times\!10^{-3}`$ | 0.046 | 0.19 | 0.56 | 1.79 | 2.06 |
+| error, $`f_m=2`$ | $`5\!\times\!10^{-8}`$ | $`8\!\times\!10^{-5}`$ | $`4\!\times\!10^{-3}`$ | 0.019 | 0.060 | 0.16 | 0.33 | 0.97 | 2.00 |
+| error, $`f_m=5`$ | $`2\!\times\!10^{-7}`$ | $`5\!\times\!10^{-4}`$ | $`9\!\times\!10^{-3}`$ | 0.023 | 0.051 | 0.096 | 0.16 | 0.37 | 0.93 |
+
+**Answer.** Yes, but it is a soft threshold, not the cliff of the AM case. The
+error is small (below about 0.02) while $`(\beta+1)f_m\lesssim0.8f_0`$, reaches the
+order of 0.1 at $`(\beta+1)f_m\approx f_0`$ and saturates near 2 (the whole signal
+mis-rotated) once the band is well past $`f_0`$. Equivalently: the frequency
+deviation $`\beta f_m`$ plus one modulation frequency must fit below the carrier. The
+reason there is no sharp edge is that the Bessel sideband weights taper
+continuously instead of stopping, so some energy always lies beyond Carson's band.
+
+### Exercise 5
+
+Let $`x`$ be real and in $`L^2`$, $`y=\mathcal Hx`$, $`z=x+iy`$ with
+$`Z=2U\hat x`$ ($`U`$ the unit step, so $`Z(\omega)=0`$ for $`\omega<0`$).
+
+Use the bilinear (non-conjugated) Parseval relation
+$`\int f(t)g(t)\,dt=\tfrac1{2\pi}\int F(\omega)G(-\omega)\,d\omega`$ with $`f=g=z`$:
+
+```math
+\int z(t)^2\,dt=\frac1{2\pi}\int Z(\omega)\,Z(-\omega)\,d\omega .
+```
+
+For every $`\omega\neq0`$ at least one of $`Z(\omega)`$, $`Z(-\omega)`$ lies on the negative
+half-line and vanishes, so the integrand is zero almost everywhere and
+$`\int z^2\,dt=0`$. Now $`z^2=(x^2-y^2)+2i\,xy`$ with $`x,y`$ real, so taking the
+imaginary part gives
+
+```math
+\int x\,y\,dt=0 ,
+```
+
+and the real part gives $`\int x^2\,dt=\int y^2\,dt`$ as a by-product.
+
+Alternative (same fact, directly): $`\int x\,y\,dt=\tfrac1{2\pi}\int\hat x\,\overline{\hat y}\,d\omega`$ with
+$`\hat y=-i\,\mathrm{sgn}(\omega)\hat x`$, so the integrand is $`+i\,\mathrm{sgn}(\omega)\lvert\hat x\rvert^2`$; for real $`x`$
+the factor $`\lvert\hat x\rvert^2`$ is even, so the integrand is odd and the integral vanishes.
+
+Discrete check: for random data with a nonzero mean, `np.sum(x*hilbert(x))` is
+$`3.6\times10^{-15}`$ ($`N=1024`$) and $`1.6\times10^{-14}`$ ($`N=1001`$), against
+$`\sum x^2\approx5\times10^3`$. The energy statement holds only after removing the bins
+the transform deletes: for zero-mean data $`\sum x^2-\sum y^2`$ is $`2\times10^{-13}`$ for odd
+$`N=1001`$, but 1.72 for even $`N=1024`$, which is exactly the energy of the Nyquist bin.
+
+## 13. References
+
+* R. N. Bracewell, *The Fourier Transform and Its Applications*, 3rd ed. (McGraw-Hill, 2000). Note that Bracewell's sign convention for the Hilbert transform is the opposite of the one used here.
 * D. Gabor, "Theory of communication. Part 1: The analysis of information," *J. Inst. Electr. Eng.* **93**(III-26), 429–441 (1946). doi:10.1049/ji-3-2.1946.0074
 * E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* **51**(5), 868–869 (1963). doi:10.1109/PROC.1963.2308 (an earlier RAND memorandum RM-3439, 1962, covers the same result)
-* Y. Xu, D. Yan, "The Bedrosian identity for the Hilbert transform of product functions," *Proc. Am. Math. Soc.* **134**(9) (2006). (volume and issue from the AMS listing; page range not checked)
-* A. V. Oppenheim, R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed. (Pearson, 2010), chapter "Discrete Hilbert Transforms" (chapter numbering differs between editions; check your copy).
+* Y. Xu, D. Yan, "The Bedrosian identity for the Hilbert transform of product functions," *Proc. Am. Math. Soc.* **134**(9) (2006).
+* A. V. Oppenheim, R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed. (Pearson, 2010), chapter "Discrete Hilbert Transforms".
 * B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal. Part 1: Fundamentals," *Proc. IEEE* **80**(4), 520–538 (1992), doi:10.1109/5.135376; "Part 2: Algorithms and applications," *ibid.* 540–568.

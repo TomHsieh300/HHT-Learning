@@ -337,12 +337,14 @@ Instantaneous frequency 另有專門教材：[instantaneous_frequency.zh-TW.md](
 ## 10. 練習題（每題用本專案的程式碼只要幾行）
 
 1. 在 Exp 2 中把 `sd_threshold` 改成 0.2 與 0.005。各用了幾次 sift？
-   哪一種振幅調變會被保留？
+   Exp 2 的 tone 振幅是常數，所以另取 20 秒的
+   $`(1+0.8\cos 2\pi f_m t)\cos 2\pi 8t`$，令 $`f_m=0.2`$ 與 2 Hz，
+   比較門檻 0.2、0.005 與 0（`max_sifts` 為 1000）。哪一種振幅調變會被保留？
 2. 在 Exp 1 中把慢 tone 振幅設為 0.2，重新計算原始 IF 有多少樣本是負值，
    並與公式 $`\omega\approx\omega_2+r(\omega_1-\omega_2)\cos\Delta`$ 比較。
    為什麼 $`r`$ 跨過 1 時，符號行為會改變？
 3. 以每個快週期 8 個與 50 個樣本重做 Exp 4。邊界會移動嗎？
-   （提示：關鍵在離散極值偵測。）
+   （提示：把三張圖逐格比較。）
 4. 在 Exp 6 中先對資料做 low-pass 平滑再重跑。相關係數有改善嗎？
    這樣做時，您對訊號做了什麼假設？
 5. 對 Exp 6 的最佳 IMF 計算 Hilbert spectrum，並說明若忽略第 9 節，
@@ -350,9 +352,205 @@ Instantaneous frequency 另有專門教材：[instantaneous_frequency.zh-TW.md](
 
 ---
 
-## 11. 參考文獻（已對照出版紀錄核對）
+## 11. 解答
 
-以下各條皆已對照出版商、索引或圖書館書目核對；無法確認的細節在條目中註明。
+以下所有數字皆由所示程式碼實際執行得出，訊號、隨機種子與取用的內部視窗都與 demo 腳本相同。
+`emd`、`instantaneous_frequency`、`hilbert_spectrum`、`marginal_spectrum` 皆來自 `hht`。
+
+### 習題 1
+
+*採取的解讀。* Exp 2 的訊號為 $`x=\cos 2\pi 8t+1.5\cos 2\pi t`$（每秒 100 個樣本，共 4 秒）。
+兩個 tone 的振幅都是常數，所以 Exp 2 本身沒有可以「被保留」的振幅調變。
+上方的習題文字已修改，加入一個被調變的 tone。
+
+*Sift 次數（IMF1）。* `sd_threshold=0.2` 與 `sd_threshold=0.005` 都在 **2 次 sift** 後結束 IMF1
+（完整的 `n_sifts` 為 `[2, 1, 2]`，每個 IMF 一項）。原因在 5.3 節的 SD 序列：
+第 1 次 sift 後為 0.683，第 2 次後為 0.0004。前者高於兩個門檻，後者低於兩個門檻，
+所以介於 0.0004 與 0.683 之間的任何門檻都得到相同結果。只有門檻低於 0.0004 才會有差別
+（`1e-4` 用 3 次 sift，`1e-6` 用 5 次），而且 IMF1 幾乎不變
+（與真實 8 Hz tone 的 RMS 距離依序為 0.009、0.010、0.011）。
+
+*振幅調變。* 取 20 秒、只含被調變快 tone 的記錄
+$`x=(1+0.8\cos 2\pi f_m t)\cos 2\pi 8t`$，真實 envelope 介於 0.2 與 1.8：
+
+```python
+fs = 100.0; t = np.arange(0, 20, 1 / fs)
+x = (1 + 0.8 * np.cos(2 * np.pi * fm * t)) * np.cos(2 * np.pi * 8 * t)
+for sd, ms in [(0.2, 100), (0.005, 100), (0.0, 100), (0.0, 1000)]:
+    r = emd(x, t=t, sd_threshold=sd, max_sifts=ms)
+    a = instantaneous_frequency(r.imfs[0], fs=fs).amplitude[200:-200]
+    print(sd, ms, r.n_sifts[0], a.min().round(3), a.max().round(3), a.std().round(3))
+```
+
+| $`f_m`$ | 門檻、最大 sift 數 | IMF1 的 sift 次數 | envelope 最小..最大 | 標準差 |
+|---|---|---|---|---|
+| 0.2 Hz | 0.2 或 0.005，100 | 1 | 0.199..1.812 | 0.577 |
+| 0.2 Hz | 0，1000 | 1000 | 0.198..1.826 | 0.577 |
+| 2 Hz | 0.2 或 0.005，100 | 1 | 0.199..1.788 | 0.557 |
+| 2 Hz | 0，100 | 100 | 0.856..1.253 | 0.128 |
+| 2 Hz | 0，1000 | 1000 | 1.049..1.125 | 0.014 |
+
+在一般門檻（0.2 到 0.005）下，兩種調變頻率的調變都完整保留。過度 sift
+（門檻 0、數百次 sift）會把**較快**的調變（2 Hz，為載波頻率的四分之一）壓平成幾乎固定的振幅，
+而 0.2 Hz 的調變即使 sift 1000 次也仍然保留。所以 5.4 節的警告是真的，
+但它針對的是相對載波而言不算慢的調變，而且需要極小的門檻才會顯現。
+
+### 習題 2
+
+*採取的解讀。* 「樣本」指內部樣本（兩端各去掉 1 秒），與第 3 節的表格相同。
+
+*量測。* 慢 tone 振幅 $`a_2=0.2`$（即 $`r=a_1/a_2=5`$）時，原始 IF 有 **0 個負值樣本**
+（$`a_2=2`$ 時為 248 個）。IF 範圍是 8.54 到 12.04 Hz，中位數 9.72 Hz，平均 10.00 Hz：
+訊號現在看起來像一個帶輕微漣漪的 10 Hz tone，IF 完全看不到 1 Hz 成分。
+
+*精確 IF 的推導。* 令 $`z=a_1e^{i\theta_1}+a_2e^{i\theta_2}`$、$`\Delta=\theta_1-\theta_2`$。
+使用 $`\omega=\mathrm{Im}(\dot z\,\bar z)/|z|^2`$。由
+$`\dot z=i(\omega_1a_1e^{i\theta_1}+\omega_2a_2e^{i\theta_2})`$，
+
+```math
+\dot z\,\bar z=i\bigl[\omega_1a_1^2+\omega_2a_2^2+a_1a_2e^{i\Delta}\omega_1+a_1a_2e^{-i\Delta}\omega_2\bigr],
+```
+
+取 $`i[\cdots]`$ 的虛部，也就是括號的實部，得
+
+```math
+\omega(t)=\frac{a_1^2\omega_1+a_2^2\omega_2+a_1a_2(\omega_1+\omega_2)\cos\Delta}
+{a_1^2+a_2^2+2a_1a_2\cos\Delta}.
+```
+
+極值出現在 $`\cos\Delta=\pm1`$：
+
+```math
+\frac{a_1\omega_1+a_2\omega_2}{a_1+a_2}\ \ (\cos\Delta=+1),\qquad
+\frac{a_1\omega_1-a_2\omega_2}{a_1-a_2}\ \ (\cos\Delta=-1).
+```
+
+$`a_2=2`$ 時為 4 Hz 與 $`(10-2)/(1-2)=-8`$ Hz（即第 3 節引用的精確範圍）。
+$`a_2=0.2`$ 時為 8.5 Hz 與 $`(10-0.2)/0.8=12.25`$ Hz，與量測的 8.54..12.04 Hz 吻合
+（中央差分估計器同樣會低估尖銳的偏移）。
+
+*一階公式。* 該公式是針對 $`r<1`$ 推導的，對 $`r=5`$ 不能照用；
+把兩個 tone 的角色對調即可。此時
+$`z=a_1e^{i\theta_1}(1+r^{-1}e^{-i\Delta})`$，其中 $`r^{-1}=0.2<1`$，所以
+$`\theta\approx\theta_1-r^{-1}\sin\Delta`$，
+
+```math
+\omega\approx\omega_1-r^{-1}(\omega_1-\omega_2)\cos\Delta .
+```
+
+以 Hz 表示為 $`10-1.8\cos\Delta`$，範圍 8.2 到 11.8 Hz，沒有負值樣本：
+與量測結果的正負號一致，大小也大致相符（精確範圍為 8.5 到 12.25 Hz）。
+作為對照，$`r=0.5`$ 時原公式給出 $`-3.5`$ 到 $`5.5`$ Hz 的範圍與 344 個負值樣本，
+精確 IF 為 232 個，量測為 248 個。
+
+*為什麼 $`r=1`$ 是轉折點。* 曲線 $`1+re^{i\Delta}`$ 是以 1 為圓心、半徑為 $`r`$ 的圓。
+$`r<1`$ 時它恆在原點右側，所以 $`\Delta`$ 每繞一圈，淨相位增量為零，平均 IF 是慢的 $`\omega_2`$；
+漣漪 $`r(\omega_1-\omega_2)`$ 可以大於 $`\omega_2`$，把 IF 推到負值。
+$`r>1`$ 時圓包住原點，$`z`$ 每個 $`\Delta`$ 週期多轉 $`2\pi`$，平均 IF 變成快的 $`\omega_1`$，
+擺幅 $`\omega_1\mp r^{-1}(\omega_1-\omega_2)`$ 小於 $`\omega_1`$，所以 IF 保持為正。
+$`r=1`$ 時圓通過原點：$`\Delta=\pi`$ 處 $`z=0`$，相位跳 $`\pi`$，IF 無界
+（量測範圍 $`-19.6`$ 到 $`30.5`$ Hz，142 個負值樣本）。另外，
+$`a_2>a_1`$ 時變負的條件是 $`a_2\omega_2<a_1\omega_1`$，在此即 $`a_2<10`$：
+$`a_2=5`$ 與 $`a_2=9`$ 分別有 216 與 72 個負值樣本，$`a_2=11`$ 與 $`a_2=20`$ 則沒有。
+
+### 習題 3
+
+*採取的解讀。* 保持 40 個快週期（所以記錄長度分別為 320、800、2000 個樣本），
+並使用與 demo 相同的慢 tone 相位、誤差判準與中間 60 % 視窗。
+
+```python
+def exp4(spc, cycles=40):
+    n = cycles * spc; t = np.arange(n) / spc
+    core = slice(int(0.2 * n), int(0.8 * n))
+    ok = np.zeros((11, 14), bool)
+    for j, f in enumerate(np.round(np.linspace(0.30, 0.95, 14), 3)):
+        for i, a in enumerate(np.logspace(-1, 1, 11)):
+            fast = np.cos(2 * np.pi * t)
+            r = emd(fast + a * np.cos(2 * np.pi * f * t + 0.7), t=t)
+            ok[i, j] = np.sqrt(np.mean((r.imfs[0][core] - fast[core]) ** 2)) < 0.2
+    return ok
+```
+
+結果：**邊界不會移動。** 154 個格子中成功的數目，每快週期 8 個樣本時為 68，
+20 個時為 69，50 個時為 69。50 與 20 的圖完全相同；8 的圖只差一格
+（$`a=6.31`$、$`f=0.30`$，在每週期 8 個樣本時失敗）。每一列的截止頻率都相同：
+$`a=1`$ 時，三種取樣率下 tone 都在 $`f=0.50`$ 以內可分離、從 $`f=0.55`$ 起失敗；
+$`a=0.4`$ 時界線為 $`f=0.55`$（成功）/ 0.60（失敗）；$`a=2.51`$ 時為 0.45 / 0.50。
+
+因此原習題的提示有誤導性：只要有足夠的樣本來定位極值（每個快週期 8 個就已足夠），
+分離極限是連續波形本身的性質（和訊號的極值位於何處有關），而不是取樣的性質。
+上方的習題文字已據此修改。
+
+### 習題 4
+
+*採取的解讀。* 訊號與種子同 Exp 6，IMF 的選取規則相同（IF 中位數最接近 8 mHz 的 IMF），
+內部視窗相同（去掉 200 個樣本）。基準重現了正文：7 個 IMF、選到 IMF5、相關係數 0.15。
+
+```python
+def lowpass(sig, fc):                      # 理想 FFT low-pass，fs = 1 Hz
+    X = np.fft.rfft(sig); fr = np.fft.rfftfreq(sig.size)
+    X[fr > fc] = 0
+    return np.fft.irfft(X, sig.size)
+x_s = lowpass(x, 0.015)                    # 再對 x_s 重做 Exp 6
+```
+
+| 前處理 | IMF 數 | 選到的 IMF | corr(IF, 真實 $`f`$) | RMS 誤差 (mHz) |
+|---|---|---|---|---|
+| 無 | 7 | IMF5 | 0.15 | 3.40 |
+| FFT low-pass 50 mHz | 4 | IMF2 | 0.76 | 1.02 |
+| FFT low-pass 30 mHz | 4 | IMF1 | $`-0.26`$ | 9.51 |
+| FFT low-pass 20 mHz | 3 | IMF1 | 0.85 | 0.74 |
+| FFT low-pass 15 mHz | 2 | IMF1 | 0.98 | 0.24 |
+| FFT low-pass 12 mHz | 3 | IMF1 | 0.99 | 0.18 |
+| 移動平均，5 個樣本 | 7 | IMF4 | 0.23 | 4.89 |
+| 移動平均，11 個樣本 | 6 | IMF4 | 0.21 | 2.15 |
+| 移動平均，21 個樣本 | 6 | IMF3 | $`-0.04`$ | 10.63 |
+
+有，可以大幅改善（截止頻率 15 mHz 時從 0.15 升到 0.98；無雜訊的 tone 則為 1.00），
+但條件很容易被忽略：
+
+* 改善**不是單調的**。截止頻率 30 mHz 時相關係數為 $`-0.26`$，比不濾波還差。
+  結果取決於分析者自行選定的自由參數。
+* 弱平滑（移動平均）沒有幫助；相關係數停留在 $`-0.04`$ 到 0.23 之間。
+* 好結果需要截止頻率剛好高於 tone（約 12 到 15 mHz，而 tone 在 6.5 到 9.5 mHz 之間移動）。
+  這就是您所做的假設：**您事先已知訊號所在的頻帶、該頻帶以上沒有值得關心的成分，
+  且截止頻率以上的雜訊功率不屬於訊號。** 5 到 12 mHz 的 band-pass 同樣給出 0.99，
+  這暗示主要是濾波器而非 EMD 在起作用。截止頻率以上若真有第二個振盪，
+  會被無聲地刪掉，所列出的相關係數便同時是對所選濾波器的陳述，而不只是對 EMD 的陳述。
+
+### 習題 5
+
+*採取的解讀。* 「最佳 IMF」指 Exp 6 選到的 IMF5。
+
+```python
+imf = res.imfs[4]
+hs = hilbert_spectrum(imf, fs=1.0, n_freq=100, fmin=0.0, fmax=0.05, trim=200)
+m = marginal_spectrum(hs)
+print(1e3 * hs.freq[np.argmax(m)])         # marginal 峰值，mHz
+```
+
+頻譜顯示的內容（內部樣本）：
+
+* marginal spectrum 在 **6.75 mHz** 有一個尖銳的單峰，加權平均 IF 為 6.5 mHz。
+  真實 tone 的平均為 8 mHz。
+* IMF5 的 IF 的 5 %、50 %、95 % 分位數分別為 3.7、6.7、9.5 mHz；
+  只有 54 % 的樣本（以及 53 % 的 marginal 權重）落在真實的 6.5 到 9.5 mHz 範圍內。
+  IF 與真實 $`f(t)`$ 的相關係數為 0.15。
+* 振幅最低掉到 0.02（tone 的振幅為 1；中位數 0.89），所以脊線時隱時現。
+* 脊線在記錄的不同段落之間於約 4 與 7 mHz 之間跳動，
+  而不是沿著平滑的 6.5 到 9.5 mHz 正弦曲線走。
+
+忽略第 9 節的讀者會得出結論：**6.7 mHz 附近有一個 QPO**，
+**它在約 4 到 9 mHz 之間不規則地游移、強度時有時無**，
+而且 marginal spectrum 上還有一個乾淨俐落的峰來「佐證」。
+這些細節全部是錯的。真實訊號是一個 8 mHz 的 tone，平滑地漂移 $`\pm1.5`$ mHz；
+那個「峰」偏低 1.3 mHz，是因為 tone 被拆到 IMF4 與 IMF5；
+不規則的游移與振幅掉落來自雜訊與 mode mixing；
+而且圖上沒有誤差棒、顯著性檢定或 end effect 警告（第 9 節的第 1、2、3、5 點）。
+
+---
+
+## 12. 參考文獻
 
 * N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A* **454**, 903–995 (1998). doi:10.1098/rspa.1998.0193
 * P. Flandrin, G. Rilling, P. Gonçalves, "Empirical mode decomposition as a filter bank," *IEEE Signal Process. Lett.* **11**(2), 112–114 (2004). doi:10.1109/LSP.2003.821662

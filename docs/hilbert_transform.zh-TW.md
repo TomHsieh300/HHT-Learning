@@ -257,13 +257,132 @@ r = instantaneous_frequency(x, fs=100.0)   # .frequency, .amplitude, .phase
 4. 用*頻率調變*的載波重做 Exp H3。您能找出類似 Bedrosian 的門檻嗎？
 5. 由 $`Z=2U\hat x`$ 證明 $`\int x\,\mathcal Hx\,dt=0`$ 。
 
-## 12. 參考文獻（已對照出版紀錄核對）
+## 12. 解答
 
-以下各條皆已對照出版商、索引或圖書館書目核對；無法確認的細節在條目中註明。
+以下所有數字皆由所示程式碼產生（NumPy、`hht`，除非另有說明，取樣率 100 Hz）。
 
-* R. N. Bracewell, *The Fourier Transform and Its Applications*, 3rd ed. (McGraw-Hill, 2000). Edition confirmed; chapter and page not checked. Note that Bracewell's sign convention for the Hilbert transform is the opposite of the one used here.
+### 習題 1
+
+**設定。** 取 $`x(t)=\mathrm{sgn}\sin\theta`$，$`\theta=2\pi\cdot5\,t`$，在 $`N=1000`$ 個取樣上含 5 個完整週期（因此紀錄首尾相接時沒有跳變）。其 Fourier 級數為
+$`x=\tfrac4\pi\sum_{k\ge0}\sin((2k+1)\theta)/(2k+1)`$。由於 $`\mathcal H[\sin m\theta]=-\cos m\theta`$，
+
+```math
+\mathcal H[x]=-\frac4\pi\sum_{k\ge0}\frac{\cos((2k+1)\theta)}{2k+1}
+=-\frac2\pi\ln\Bigl\lvert\cot\frac\theta2\Bigr\rvert
+=\frac2\pi\ln\Bigl\lvert\tan\frac\theta2\Bigr\rvert ,
+```
+
+此處用到 $`\sum_{k\ge0}\cos((2k+1)\theta)/(2k+1)=\tfrac12\ln\lvert\cot(\theta/2)\rvert`$。它在 $`x`$ 的每個跳變處都有對數奇異點。
+
+```python
+N = 1000
+t = (np.arange(N) + 0.5) / N          # 偏移半個取樣：沒有取樣點落在跳變上
+x = np.sign(np.sin(2*np.pi*5*t))
+ideal = (2/np.pi) * np.log(np.abs(np.tan(np.pi*5*t)))
+err = np.abs(hilbert(x) - ideal)
+```
+
+**結果。** 誤差在**緊鄰跳變處**最大，並大致隨與最近跳變的距離成反比下降（跳變相隔 100 個取樣）：
+
+| 與跳變的距離（取樣數） | 0–2 | 2–5 | 5–10 | 10–20 | 20–50 |
+|---|---|---|---|---|---|
+| 最大誤差 | 0.367 | 0.119 | 0.059 | 0.031 | 0.017 |
+
+整段紀錄的誤差中位數為 0.014。最大值 0.367 出現在距跳變半個取樣的位置。
+
+**原因。** 理想轉換在跳變處以對數發散，但離散轉換只看得到 Nyquist 以下的 DFT bin。方波的諧波只以 $`1/m`$ 衰減，所以 Nyquist 以上的部分並不小：它會 alias 回頻帶內，使對數奇異點被一個有限值取代。差異集中在奇異點所在之處，其尾端以 $`1/\text{距離}`$ 衰減（與第 6 節相同的核行為）。詮釋說明：若某取樣點正好落在跳變上，則 $`\mathrm{sgn}(0)=0`$ 而理想值為無限大，此處的比較沒有意義；半個取樣的偏移即是為了避開這種情形。
+
+### 習題 2
+
+```python
+fs, n = 100.0, 1000
+t = np.arange(n) / fs
+for cycles in (52, 52.5):
+    f0 = cycles / 10.0
+    x = np.cos(2*np.pi*f0*t)
+    err = np.abs(hilbert(x) - np.sin(2*np.pi*f0*t))
+    plt.semilogy(t, np.maximum(err, 1e-17), label=f"{cycles} cycles")
+plt.legend(); plt.xlabel("time (s)"); plt.ylabel("|H[x] - sin|")
+```
+
+| 紀錄 | $`x[0]`$ | $`x[N-1]`$ | 最大誤差 | 位置 | 誤差大於 $`10^{-3}`$ 的取樣數 |
+|---|---|---|---|---|---|
+| 52 個週期 | 1.000 | 0.947 | $`5\times10^{-14}`$ | 整段（round-off） | 0 |
+| 52.5 個週期 | 1.000 | $`-0.946`$ | 1.404 | 最後一個取樣（起點處為 1.14） | 1000 中的 428 個 |
+
+52 個週期時，週期延拓是連續的（最後一個取樣只比 $`x[0]`$ 早一個正常步長），所以整段紀錄的誤差只是 round-off，曲線在 $`10^{-14}`$ 附近維持平坦。52.5 個週期時，首尾相接處從 $`-0.946`$ 跳到 $`1`$，跳變量為 1.946；兩端的誤差達 1 的量級，並大致隨與端點的距離成反比衰減（紀錄中段，即取樣 250 到 750，約為 0.002）。
+
+### 習題 3
+
+```python
+taps, m = 63, 31
+k = np.arange(-m, m + 1)
+h = np.zeros(taps); odd = k % 2 != 0
+h[odd] = 2 / (np.pi * k[odd]); h *= np.hamming(taps)
+
+fs, n = 100.0, 4000
+t = np.arange(n) / fs
+gain = []
+for f in np.linspace(0.5, 49.5, 40):           # 40 個測試 tone
+    y = np.convolve(np.cos(2*np.pi*f*t), h, mode="same")
+    gain.append(np.sqrt(2*np.mean(y[200:-200]**2)))   # 輸出 tone 的振幅
+```
+
+從 3.0 Hz 到 47.0 Hz 的每個 tone，量測到的增益都在 0.997 到 1.003 之間（漣波約 $`\pm0.3\%`$）。40 個 tone 中恰有四個低於 0.99：
+
+| 頻率（Hz） | 0.5 | 1.76 | 48.24 | 49.5 |
+|---|---|---|---|---|
+| 增益 | 0.328 | 0.881 | 0.881 | 0.328 |
+
+在密集的格點上計算精確頻率響應 $`\lvert\sum_n h[n]e^{-i\omega n}\rvert`$，得到增益至少為 0.99 的頻帶為 **2.6 Hz 到 47.4 Hz**，即距兩端各約取樣率的 2.6%（峰值增益 1.004）。兩端都會失效，是因為奇數長度的反對稱 FIR 在 DC 與 Nyquist 的增益為零（第 7 節）；63 tap 只是讓過渡帶約 2.6 Hz 寬。
+
+### 習題 4
+
+**實驗。** 固定振幅、以正弦做頻率調變的載波 $`\phi(t)=2\pi f_0t+\beta\sin 2\pi f_mt`$，取 $`f_0=20`$ Hz、10 s，量測誤差 $`\max\lvert\mathcal H[\cos\phi]-\sin\phi\rvert`$：
+
+```python
+ph = 2*np.pi*f0*t + beta*np.sin(2*np.pi*fm*t)
+err = np.max(np.abs(hilbert(np.cos(ph)) - np.sin(ph)))
+```
+
+此處類似 Bedrosian 的要求是 $`e^{i\phi}`$ 不含負頻率成分。FM tone 的頻譜有旁帶 $`f_0\pm nf_m`$，權重為 $`J_n(\beta)`$（Bessel 函數），當 $`n>\beta`$ 後迅速衰減。因此自然的門檻是 Carson 頻寬規則：下緣 $`f_0-(\beta+1)f_m`$ 必須保持為正。對 $`(\beta+1)f_m/f_0`$ 量測到的誤差如下：
+
+| $`(\beta+1)f_m/f_0`$ | 0.3 | 0.5 | 0.7 | 0.8 | 0.9 | 1.0 | 1.1 | 1.3 | 1.6 |
+|---|---|---|---|---|---|---|---|---|---|
+| 誤差，$`f_m=1`$ | $`7\!\times\!10^{-12}`$ | $`8\!\times\!10^{-7}`$ | $`7\!\times\!10^{-4}`$ | $`7\!\times\!10^{-3}`$ | 0.046 | 0.19 | 0.56 | 1.79 | 2.06 |
+| 誤差，$`f_m=2`$ | $`5\!\times\!10^{-8}`$ | $`8\!\times\!10^{-5}`$ | $`4\!\times\!10^{-3}`$ | 0.019 | 0.060 | 0.16 | 0.33 | 0.97 | 2.00 |
+| 誤差，$`f_m=5`$ | $`2\!\times\!10^{-7}`$ | $`5\!\times\!10^{-4}`$ | $`9\!\times\!10^{-3}`$ | 0.023 | 0.051 | 0.096 | 0.16 | 0.37 | 0.93 |
+
+**答案。** 可以，但這是一個軟性門檻，不像 AM 情形那樣是懸崖。當 $`(\beta+1)f_m\lesssim0.8f_0`$ 時誤差很小（約低於 0.02）；在 $`(\beta+1)f_m\approx f_0`$ 時達到 0.1 的量級；頻帶遠超過 $`f_0`$ 後則飽和於約 2（整個訊號被轉錯方向）。換句話說：頻率偏移 $`\beta f_m`$ 加上一個調變頻率必須落在載波以下。之所以沒有銳利的邊界，是因為 Bessel 旁帶權重是連續漸減而非突然截止，所以 Carson 頻帶之外總是有一些能量。
+
+### 習題 5
+
+令 $`x`$ 為實數且屬於 $`L^2`$，$`y=\mathcal Hx`$，$`z=x+iy`$，其中 $`Z=2U\hat x`$（$`U`$ 為單位步階，故 $`\omega<0`$ 時 $`Z(\omega)=0`$）。
+
+使用雙線性（不取共軛）的 Parseval 關係
+$`\int f(t)g(t)\,dt=\tfrac1{2\pi}\int F(\omega)G(-\omega)\,d\omega`$，取 $`f=g=z`$：
+
+```math
+\int z(t)^2\,dt=\frac1{2\pi}\int Z(\omega)\,Z(-\omega)\,d\omega .
+```
+
+對每個 $`\omega\neq0`$，$`Z(\omega)`$ 與 $`Z(-\omega)`$ 中至少有一個落在負半軸上而為零，所以被積函數幾乎處處為零，故 $`\int z^2\,dt=0`$。又 $`z^2=(x^2-y^2)+2i\,xy`$，其中 $`x,y`$ 為實數，取虛部得
+
+```math
+\int x\,y\,dt=0 ,
+```
+
+取實部則順帶得到 $`\int x^2\,dt=\int y^2\,dt`$。
+
+另一種做法（同一事實，直接推導）：$`\int x\,y\,dt=\tfrac1{2\pi}\int\hat x\,\overline{\hat y}\,d\omega`$，其中 $`\hat y=-i\,\mathrm{sgn}(\omega)\hat x`$，所以被積函數為 $`+i\,\mathrm{sgn}(\omega)\lvert\hat x\rvert^2`$；對實數 $`x`$，因子 $`\lvert\hat x\rvert^2`$ 為偶函數，被積函數為奇函數，積分為零。
+
+離散檢查：對均值不為零的隨機資料，`np.sum(x*hilbert(x))` 在 $`N=1024`$ 時為 $`3.6\times10^{-15}`$，在 $`N=1001`$ 時為 $`1.6\times10^{-14}`$，而 $`\sum x^2\approx5\times10^3`$。能量等式則只有在移除轉換所刪除的 bin 之後才成立：對零均值資料，$`\sum x^2-\sum y^2`$ 在奇數 $`N=1001`$ 時為 $`2\times10^{-13}`$，在偶數 $`N=1024`$ 時為 1.72，恰好等於 Nyquist bin 的能量。
+
+## 13. 參考文獻
+
+* R. N. Bracewell, *The Fourier Transform and Its Applications*, 3rd ed. (McGraw-Hill, 2000). Note that Bracewell's sign convention for the Hilbert transform is the opposite of the one used here.
 * D. Gabor, "Theory of communication. Part 1: The analysis of information," *J. Inst. Electr. Eng.* **93**(III-26), 429–441 (1946). doi:10.1049/ji-3-2.1946.0074
 * E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* **51**(5), 868–869 (1963). doi:10.1109/PROC.1963.2308 (an earlier RAND memorandum RM-3439, 1962, covers the same result)
-* Y. Xu, D. Yan, "The Bedrosian identity for the Hilbert transform of product functions," *Proc. Am. Math. Soc.* **134**(9) (2006). (volume and issue from the AMS listing; page range not checked)
-* A. V. Oppenheim, R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed. (Pearson, 2010), chapter "Discrete Hilbert Transforms" (chapter numbering differs between editions; check your copy).
+* Y. Xu, D. Yan, "The Bedrosian identity for the Hilbert transform of product functions," *Proc. Am. Math. Soc.* **134**(9) (2006).
+* A. V. Oppenheim, R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed. (Pearson, 2010), chapter "Discrete Hilbert Transforms".
 * B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal. Part 1: Fundamentals," *Proc. IEEE* **80**(4), 520–538 (1992), doi:10.1109/5.135376; "Part 2: Algorithms and applications," *ibid.* 540–568.

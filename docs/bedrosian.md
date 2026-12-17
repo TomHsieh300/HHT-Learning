@@ -338,7 +338,7 @@ carrier.
 ## 6. Exercises
 
 1. Prove directly (without Fourier transforms) that $`\mathcal H\{\cos(\omega_W t)\cos(\omega_0 t)\}=\cos(\omega_Wt)\sin(\omega_0t)`$ for $`\omega_W<\omega_0`$
-   using the product-to-sum identity, and find the first $`\omega_W`$ where it fails.
+   using the product-to-sum identity, and find for which $`\omega_W`$ it fails.
 2. Let $`m=1.5`$ so the envelope $`1+m\cos Wt`$ changes sign. Is the identity still
    valid for $`W<f_0`$? What do $`|z|`$ and $`\arg z`$ report for the amplitude and the
    phase when the envelope crosses zero?
@@ -352,14 +352,130 @@ carrier.
 
 ---
 
-## 7. References
+## 7. Solutions
+
+### Exercise 1
+
+Write $`\omega_W<\omega_0`$ and use $`\cos A\cos B=\tfrac12\cos(A-B)+\tfrac12\cos(A+B)`$:
+
+```math
+\cos\omega_Wt\,\cos\omega_0t=\tfrac12\cos(\omega_0-\omega_W)t+\tfrac12\cos(\omega_0+\omega_W)t .
+```
+
+Both frequencies $`\omega_0\mp\omega_W`$ are positive, and $`\mathcal H\{\cos\omega t\}=\sin\omega t`$ for $`\omega>0`$, so
+
+```math
+\mathcal H\{\cos\omega_Wt\,\cos\omega_0t\}=\tfrac12\sin(\omega_0-\omega_W)t+\tfrac12\sin(\omega_0+\omega_W)t=\cos\omega_Wt\,\sin\omega_0t ,
+```
+
+where the last step is $`\sin A\cos B=\tfrac12\bigl(\sin(A-B)+\sin(A+B)\bigr)`$ with $`A=\omega_0t`$, $`B=\omega_Wt`$. $`\blacksquare`$
+
+**Where it fails.** The proof only needs $`\omega_0-\omega_W\ge0`$. At $`\omega_W=\omega_0`$ the lower line becomes a constant, $`\tfrac12\cos0=\tfrac12`$, and $`\mathcal H\{\text{const}\}=0=\tfrac12\sin0`$, so the identity **still holds** at $`\omega_W=\omega_0`$ (the table in Example 1 shows round-off error at $`W=20`$). For $`\omega_W>\omega_0`$ the lower line $`\tfrac12\cos(\omega_0-\omega_W)t=\tfrac12\cos(\omega_W-\omega_0)t`$ is mapped to $`+\tfrac12\sin(\omega_W-\omega_0)t`$ instead of $`\tfrac12\sin(\omega_0-\omega_W)t=-\tfrac12\sin(\omega_W-\omega_0)t`$, giving an error $`\sin(\omega_W-\omega_0)t`$ of amplitude $`1`$. So there is no "first failing $`\omega_W`$": the identity holds for every $`\omega_W\le\omega_0`$ and fails for every $`\omega_W>\omega_0`$. Numerically ($`f_0=20`$ Hz, $`f_s=100`$ Hz, $`T=10`$ s):
+
+```python
+import numpy as np
+from hht import hilbert
+fs, f0 = 100.0, 20.0
+t = np.arange(0, 10, 1 / fs)
+for W in (10, 19, 20, 20.5, 21, 28):
+    x = np.cos(2*np.pi*W*t) * np.cos(2*np.pi*f0*t)
+    print(W, np.max(np.abs(hilbert(x) - np.cos(2*np.pi*W*t) * np.sin(2*np.pi*f0*t))))
+```
+
+The maximum error is $`1.2\times10^{-13}`$ to $`3.1\times10^{-13}`$ for $`W=5,\,10,\,15,\,19,\,20`$ and jumps to between $`0.998`$ and $`1.000`$ for every $`W\ge20.5`$ tested (20.5, 21, 22, 25, 28), the amplitude $`1`$ predicted above.
+
+### Exercise 2
+
+**Validity.** Yes. Bedrosian's theorem constrains only the *spectrum* of the envelope, not its sign. With $`m=1.5`$ and $`W<f_0`$ the three lines of $`x=(1+m\cos Wt)\cos\omega_0t`$ are still at positive frequencies, so $`\mathcal H\{x\}=a\sin\omega_0t`$ with $`a=1+m\cos Wt`$ exactly. Measured $`\max|\mathcal H\{x\}-a\sin\omega_0t|`$ for $`f_0=20`$ Hz: $`5.2\times10^{-13}`$ ($`W=2`$), $`3.2\times10^{-13}`$ ($`W=5`$), $`3.2\times10^{-13}`$ ($`W=10`$), $`5.3\times10^{-13}`$ ($`W=19`$).
+
+**What $`z`$ reports.** Since $`z=a\,e^{i\omega_0t}`$ and $`a`$ can be negative, $`z=|a|\,e^{i(\omega_0t+\pi)}`$ wherever $`a<0`$. Therefore $`|z|=|a|`$ (not $`a`$): the amplitude is the *absolute value* of the envelope, with a kink at each zero crossing, and $`\arg z=\omega_0t+\pi`$ (mod $`2\pi`$): the phase jumps by $`\pi`$ at every zero crossing. The phase is therefore not the carrier phase $`\omega_0t`$, and the instantaneous frequency (derivative of the unwrapped phase) gets a spurious spike at each crossing. For $`W=2`$ Hz, $`f_0=20`$ Hz, $`f_s=100`$ Hz:
+
+```python
+from hht import analytic_signal, instantaneous_frequency
+a = 1 + 1.5*np.cos(2*np.pi*2*t)
+x = a * np.cos(2*np.pi*20*t)
+z = analytic_signal(x)
+r = instantaneous_frequency(x, fs)
+```
+
+gives $`\max\bigl||z|-|a|\bigr|=1.7\times10^{-13}`$; $`\arg z-\omega_0t`$ equals $`0`$ (to $`7\times10^{-13}`$) where $`a>0`$ and $`\pm\pi`$ where $`a<0`$ (26% of the samples); and the instantaneous frequency equals 20 Hz (to $`5\times10^{-12}`$) except for 2 samples at each of the 32 interior zero crossings (64 samples in all), where it reads $`-5`$ Hz. So the identity $`\mathcal H\{x\}=a\sin\omega_0t`$ survives, but reading $`|z|`$ and $`\arg z`$ as $`a`$ and $`\varphi`$ is correct only while the envelope keeps one sign.
+
+### Exercise 3
+
+**Error term.** From the boxed series with $`n=-2`$ and $`J_{-2}=J_2`$,
+
+```math
+\mathrm{err}\approx-2J_{-2}(\varepsilon)\sin\bigl((1-2)\omega_0t\bigr)=2J_2(\varepsilon)\sin\omega_0t .
+```
+
+**Phase error.** Write the analytic signal as $`z=\cos\varphi+i(\sin\varphi+\mathrm{err})`$. Its phase is $`\theta=\varphi+\delta\theta`$ with, to first order in $`\mathrm{err}`$,
+
+```math
+\delta\theta=\arg\bigl(e^{i\varphi}+i\,\mathrm{err}\bigr)-\varphi\approx\mathrm{err}\,\cos\varphi .
+```
+
+For small $`\varepsilon`$, $`\varphi\approx\omega_0t`$, so
+
+```math
+\delta\theta\approx2J_2\sin\omega_0t\,\cos\omega_0t=J_2(\varepsilon)\sin2\omega_0t .
+```
+
+**Frequency error.** The instantaneous-frequency error is $`\frac1{2\pi}\frac{d}{dt}\delta\theta`$:
+
+```math
+\delta f=\frac1{2\pi}\,2\omega_0J_2(\varepsilon)\cos2\omega_0t=2J_2(\varepsilon)f_0\cos2\omega_0t ,
+```
+
+whose peak is $`2J_2(\varepsilon)f_0`$. $`\blacksquare`$
+
+**Comparison** ($`f_0=1`$ Hz; the "$`n=-2`$ only" row differentiates $`\mathrm{err}_{n=-2}\cos\varphi`$ numerically with the true $`\varphi`$; "measured" is the last row of the Example 4 table):
+
+| $`\varepsilon`$ | 0.1 | 0.2 | 0.4 | 0.8 | 1.5 |
+|---|---|---|---|---|---|
+| $`2J_2(\varepsilon)f_0`$ | 0.00250 | 0.00997 | 0.03947 | 0.15164 | 0.46418 |
+| $`n=-2`$ only, true $`\varphi`$ | 0.0025 | 0.0102 | 0.0430 | 0.1951 | 0.7573 |
+| measured IF error (Hz) | 0.0026 | 0.0107 | 0.0452 | 0.1996 | 0.7956 |
+| measured / $`2J_2f_0`$ | 1.04 | 1.07 | 1.15 | 1.32 | 1.71 |
+
+The formula is accurate to about 4% at $`\varepsilon=0.1`$ and 7% at $`0.2`$ and then underestimates: for large $`\varepsilon`$ the approximation $`\varphi\approx\omega_0t`$ fails (the factor $`\cos\varphi`$ contains $`\varepsilon\sin\omega_0t`$) and the higher terms $`n\le-3`$ also matter. Keeping the true $`\varphi`$ but only the $`n=-2`$ term already gives $`0.1951`$ against the measured $`0.1996`$ at $`\varepsilon=0.8`$, so the leading discrepancy comes from the approximation $`\varphi\approx\omega_0t`$, not from the neglected terms $`n\le-3`$.
+
+### Exercise 4
+
+Interpretation: change $`m`$ in B1 (and the literal $`0.5`$ in B5, which is a separate constant in the script). B2, B3 and B4 do not use $`m`$.
+
+* **Unchanged:** the B1 error for $`W\le20`$ Hz (round-off, below $`5\times10^{-13}`$), the location of the transition (between $`W=20`$ and $`W=21`$), and all of B2, B3 and B4.
+* **Changed:** the B1 error above the transition equals $`m`$, so it becomes $`0.900`$ at $`W=21`$ and $`25`$ and $`0.898`$ at $`W=28`$ instead of $`0.500`$ and $`0.499`$; the "predicted" row becomes $`0.9`$; the sideband heights in the spectra figure grow from $`0.25`$ to $`0.45`$.
+* **B5:** the negative-frequency energy fraction is $`\dfrac{(m/2)^2}{1+2(m/2)^2}=\dfrac{m^2/4}{1+m^2/2}`$, i.e. $`5.6\%`$ for $`m=0.5`$ and $`14.4\%`$ for $`m=0.9`$ whenever $`W>f_0`$ (measured: $`0.0556`$ and $`0.1441`$ at $`W=21,\,25`$); for $`W\le f_0`$ it stays at round-off ($`1.4\times10^{-27}`$ at $`W=20`$ vs $`1.1\times10^{-27}`$).
+
+The mechanism is the boxed formula: the error is $`-2\,\mathrm{Im}\,u_-`$ with $`u_-=\tfrac m2e^{i(\omega_0-\omega_W)t}`$, so its size is proportional to $`m`$ and its onset to the sideband crossing zero, which does not depend on $`m`$.
+
+### Exercise 5
+
+$`\omega_0s=1`$ means $`s=1/\omega_0=T_0/2\pi`$ with $`T_0`$ the carrier period, so one standard deviation spans only $`1/(2\pi)\approx0.16`$ carrier cycles (the full width at half maximum, $`2.355\,s`$, is about $`0.37`$ cycle). The envelope changes substantially within a single carrier cycle, i.e. it is not slowly varying at all.
+
+Measured at $`\omega_0s=1`$ (5 Hz carrier, $`f_s=200`$ Hz, $`T=40`$ s): $`\max|\mathcal H\{x\}-a\sin\omega_0t|=0.177`$ and $`\max\bigl||z|-a\bigr|=0.175`$, against the bound $`\mathrm{erfc}(1/\sqrt2)=0.317`$. A 17.5% amplitude error is far from 1%: **not acceptable**.
+
+For a 1% target, the measured error first drops below $`0.01`$ at $`\omega_0s\approx2.35`$ (amplitude error $`0.0098`$); the guaranteed bound reaches $`1\%`$ at $`\omega_0s=\sqrt2\,\mathrm{erfc}^{-1}(0.01)=2.576`$. In carrier cycles that is $`s\approx0.37`$ to $`0.41`$ cycle, about 2.4 to 2.6 times the $`\omega_0s=1`$ width.
+
+```python
+import math
+from hht import analytic_signal, hilbert
+fs, f0 = 200.0, 5.0
+t = np.arange(-20, 20, 1 / fs); w0 = 2*np.pi*f0
+for k in (1.0, 2.0, 2.5):
+    a = np.exp(-t**2 / (2 * (k / w0)**2)); x = a * np.cos(w0 * t)
+    print(k, np.max(np.abs(hilbert(x) - a*np.sin(w0*t))),
+          np.max(np.abs(np.abs(analytic_signal(x)) - a)), math.erfc(k/math.sqrt(2)))
+```
+
+prints $`0.177,\ 0.175,\ 0.317`$ for $`k=1`$; $`0.0242,\ 0.0241,\ 0.0455`$ for $`k=2`$; $`0.00652,\ 0.00651,\ 0.0124`$ for $`k=2.5`$.
+
+---
+
+## 8. References
 
 * E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* **51**(5), 868–869 (1963). doi:10.1109/PROC.1963.2308 (an earlier RAND memorandum RM-3439, 1962, covers the same result)
-* Y. Xu, D. Yan, "The Bedrosian identity for the Hilbert transform of product functions," *Proc. Am. Math. Soc.* **134**(9) (2006). (volume and issue from the AMS listing; page range not checked)
+* Y. Xu, D. Yan, "The Bedrosian identity for the Hilbert transform of product functions," *Proc. Am. Math. Soc.* **134**(9) (2006).
 * D. Gabor, "Theory of communication. Part 1: The analysis of information," *J. Inst. Electr. Eng.* **93**(III-26), 429–441 (1946). doi:10.1049/ji-3-2.1946.0074
 * B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal. Part 1: Fundamentals," *Proc. IEEE* **80**(4), 520–538 (1992), doi:10.1109/5.135376.
 * N. E. Huang, Z. Wu, S. R. Long, K. C. Arnold, X. Chen, K. Blank, "On instantaneous frequency," *Adv. Adapt. Data Anal.* **1**(2), 177–229 (2009). doi:10.1142/S1793536909000096
-
-*Reference details were checked against publisher/index records. The error
-formula $`-2\,\mathrm{Im}\,u_-`$ and the erfc bound in this tutorial are derived here
-and verified numerically; they are not quoted from the references.*

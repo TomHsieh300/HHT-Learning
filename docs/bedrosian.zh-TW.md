@@ -299,7 +299,7 @@ $`W=20`$ 時 $`1.1\times10^{-27}`$，$`W=25`$ 時 **5.6%**。
 ## 6. 習題
 
 1. 不用 Fourier transform，利用積化和差，直接證明 $`\omega_W<\omega_0`$ 時
-   $`\mathcal H\{\cos(\omega_W t)\cos(\omega_0 t)\}=\cos(\omega_Wt)\sin(\omega_0t)`$，並找出第一個失敗的 $`\omega_W`$。
+   $`\mathcal H\{\cos(\omega_W t)\cos(\omega_0 t)\}=\cos(\omega_Wt)\sin(\omega_0t)`$，並找出在哪些 $`\omega_W`$ 時它會失敗。
 2. 令 $`m=1.5`$，使包絡 $`1+m\cos Wt`$ 會變號。$`W<f_0`$ 時恆等式仍成立嗎？
    包絡過零時，$`|z|`$ 與 $`\arg z`$ 對振幅與相位報告了什麼？
 3. 對 FM 範例，只保留誤差的 $`n=-2`$ 項，並對 $`\delta\theta\approx\mathrm{err}\cdot\cos\varphi`$ 微分，
@@ -310,13 +310,130 @@ $`W=20`$ 時 $`1.1\times10^{-27}`$，$`W=25`$ 時 **5.6%**。
 
 ---
 
-## 7. 參考文獻（已對照出版紀錄核對）
+## 7. 解答
+
+### 習題 1
+
+令 $`\omega_W<\omega_0`$，利用 $`\cos A\cos B=\tfrac12\cos(A-B)+\tfrac12\cos(A+B)`$：
+
+```math
+\cos\omega_Wt\,\cos\omega_0t=\tfrac12\cos(\omega_0-\omega_W)t+\tfrac12\cos(\omega_0+\omega_W)t .
+```
+
+兩個頻率 $`\omega_0\mp\omega_W`$ 都是正的，而 $`\omega>0`$ 時 $`\mathcal H\{\cos\omega t\}=\sin\omega t`$，所以
+
+```math
+\mathcal H\{\cos\omega_Wt\,\cos\omega_0t\}=\tfrac12\sin(\omega_0-\omega_W)t+\tfrac12\sin(\omega_0+\omega_W)t=\cos\omega_Wt\,\sin\omega_0t ,
+```
+
+最後一步是 $`\sin A\cos B=\tfrac12\bigl(\sin(A-B)+\sin(A+B)\bigr)`$，其中 $`A=\omega_0t`$、$`B=\omega_Wt`$。$`\blacksquare`$
+
+**何時失敗。** 證明只需要 $`\omega_0-\omega_W\ge0`$。在 $`\omega_W=\omega_0`$ 時，下旁帶變成常數 $`\tfrac12\cos0=\tfrac12`$，而 $`\mathcal H\{\text{const}\}=0=\tfrac12\sin0`$，所以恆等式在 $`\omega_W=\omega_0`$ **仍然成立**（範例 1 的表在 $`W=20`$ 處只有 round-off 誤差）。當 $`\omega_W>\omega_0`$ 時，下旁帶 $`\tfrac12\cos(\omega_0-\omega_W)t=\tfrac12\cos(\omega_W-\omega_0)t`$ 被映成 $`+\tfrac12\sin(\omega_W-\omega_0)t`$，而不是 $`\tfrac12\sin(\omega_0-\omega_W)t=-\tfrac12\sin(\omega_W-\omega_0)t`$，誤差為振幅 $`1`$ 的 $`\sin(\omega_W-\omega_0)t`$。因此並不存在「第一個失敗的 $`\omega_W`$」：恆等式對所有 $`\omega_W\le\omega_0`$ 成立，對所有 $`\omega_W>\omega_0`$ 失敗。數值實驗（$`f_0=20`$ Hz、$`f_s=100`$ Hz、$`T=10`$ s）：
+
+```python
+import numpy as np
+from hht import hilbert
+fs, f0 = 100.0, 20.0
+t = np.arange(0, 10, 1 / fs)
+for W in (10, 19, 20, 20.5, 21, 28):
+    x = np.cos(2*np.pi*W*t) * np.cos(2*np.pi*f0*t)
+    print(W, np.max(np.abs(hilbert(x) - np.cos(2*np.pi*W*t) * np.sin(2*np.pi*f0*t))))
+```
+
+$`W=5,\,10,\,15,\,19,\,20`$ 時最大誤差為 $`1.2\times10^{-13}`$ 到 $`3.1\times10^{-13}`$；所測試的每個 $`W\ge20.5`$（20.5、21、22、25、28）都跳到 $`0.998`$ 至 $`1.000`$ 之間，即上面預測的振幅 $`1`$。
+
+### 習題 2
+
+**恆等式是否成立。** 成立。Bedrosian 定理只限制包絡的*頻譜*，不限制其正負號。$`m=1.5`$ 且 $`W<f_0`$ 時，$`x=(1+m\cos Wt)\cos\omega_0t`$ 的三條譜線仍在正頻率，所以 $`\mathcal H\{x\}=a\sin\omega_0t`$（$`a=1+m\cos Wt`$）精確成立。$`f_0=20`$ Hz 時實測 $`\max|\mathcal H\{x\}-a\sin\omega_0t|`$：$`5.2\times10^{-13}`$（$`W=2`$）、$`3.2\times10^{-13}`$（$`W=5`$）、$`3.2\times10^{-13}`$（$`W=10`$）、$`5.3\times10^{-13}`$（$`W=19`$）。
+
+**$`z`$ 報告了什麼。** 因為 $`z=a\,e^{i\omega_0t}`$ 而 $`a`$ 可為負，所以 $`a<0`$ 處 $`z=|a|\,e^{i(\omega_0t+\pi)}`$。因此 $`|z|=|a|`$（不是 $`a`$）：振幅是包絡的*絕對值*，在每個過零點有一個尖角；而 $`\arg z=\omega_0t+\pi`$（mod $`2\pi`$）：相位在每個過零點跳 $`\pi`$。所以相位不是載波相位 $`\omega_0t`$，瞬時頻率（unwrapped 相位的微分）在每個過零點出現假的尖峰。取 $`W=2`$ Hz、$`f_0=20`$ Hz、$`f_s=100`$ Hz：
+
+```python
+from hht import analytic_signal, instantaneous_frequency
+a = 1 + 1.5*np.cos(2*np.pi*2*t)
+x = a * np.cos(2*np.pi*20*t)
+z = analytic_signal(x)
+r = instantaneous_frequency(x, fs)
+```
+
+得到 $`\max\bigl||z|-|a|\bigr|=1.7\times10^{-13}`$；$`\arg z-\omega_0t`$ 在 $`a>0`$ 處為 $`0`$（誤差 $`7\times10^{-13}`$），在 $`a<0`$ 處為 $`\pm\pi`$（占 26% 的取樣點）；瞬時頻率等於 20 Hz（誤差 $`5\times10^{-12}`$），唯獨在 32 個內部過零點，每處有 2 個取樣點（共 64 個）讀成 $`-5`$ Hz。所以恆等式 $`\mathcal H\{x\}=a\sin\omega_0t`$ 仍然成立，但只有在包絡不變號時，才能把 $`|z|`$ 與 $`\arg z`$ 讀成 $`a`$ 與 $`\varphi`$。
+
+### 習題 3
+
+**誤差項。** 由框起來的級數取 $`n=-2`$，並用 $`J_{-2}=J_2`$：
+
+```math
+\mathrm{err}\approx-2J_{-2}(\varepsilon)\sin\bigl((1-2)\omega_0t\bigr)=2J_2(\varepsilon)\sin\omega_0t .
+```
+
+**相位誤差。** 解析訊號為 $`z=\cos\varphi+i(\sin\varphi+\mathrm{err})`$，其相位 $`\theta=\varphi+\delta\theta`$，對 $`\mathrm{err}`$ 取一階：
+
+```math
+\delta\theta=\arg\bigl(e^{i\varphi}+i\,\mathrm{err}\bigr)-\varphi\approx\mathrm{err}\,\cos\varphi .
+```
+
+$`\varepsilon`$ 小時 $`\varphi\approx\omega_0t`$，故
+
+```math
+\delta\theta\approx2J_2\sin\omega_0t\,\cos\omega_0t=J_2(\varepsilon)\sin2\omega_0t .
+```
+
+**頻率誤差。** 瞬時頻率誤差為 $`\frac1{2\pi}\frac{d}{dt}\delta\theta`$：
+
+```math
+\delta f=\frac1{2\pi}\,2\omega_0J_2(\varepsilon)\cos2\omega_0t=2J_2(\varepsilon)f_0\cos2\omega_0t ,
+```
+
+峰值為 $`2J_2(\varepsilon)f_0`$。$`\blacksquare`$
+
+**比較**（$`f_0=1`$ Hz；「只取 $`n=-2`$」一列是以真實的 $`\varphi`$ 對 $`\mathrm{err}_{n=-2}\cos\varphi`$ 做數值微分；「實測」為範例 4 表的最後一列）：
+
+| $`\varepsilon`$ | 0.1 | 0.2 | 0.4 | 0.8 | 1.5 |
+|---|---|---|---|---|---|
+| $`2J_2(\varepsilon)f_0`$ | 0.00250 | 0.00997 | 0.03947 | 0.15164 | 0.46418 |
+| 只取 $`n=-2`$、真實 $`\varphi`$ | 0.0025 | 0.0102 | 0.0430 | 0.1951 | 0.7573 |
+| 實測 IF 誤差 (Hz) | 0.0026 | 0.0107 | 0.0452 | 0.1996 | 0.7956 |
+| 實測 / $`2J_2f_0`$ | 1.04 | 1.07 | 1.15 | 1.32 | 1.71 |
+
+此公式在 $`\varepsilon=0.1`$ 時約準確到 4%，$`0.2`$ 時 7%，之後開始低估：$`\varepsilon`$ 大時 $`\varphi\approx\omega_0t`$ 的近似失效（因子 $`\cos\varphi`$ 含有 $`\varepsilon\sin\omega_0t`$）。若保留真實的 $`\varphi`$ 但只取 $`n=-2`$ 項，在 $`\varepsilon=0.8`$ 得 $`0.1951`$，實測為 $`0.1996`$，可見主要差異來自 $`\varphi\approx\omega_0t`$ 這個近似，而不是被忽略的 $`n\le-3`$ 項。
+
+### 習題 4
+
+詮釋：改 B1 中的 $`m`$（以及 B5 中的字面常數 $`0.5`$，它在腳本裡是獨立的常數）。B2、B3、B4 不使用 $`m`$。
+
+* **不變：** $`W\le20`$ Hz 時 B1 的誤差（round-off，小於 $`5\times10^{-13}`$）、轉折位置（在 $`W=20`$ 與 $`W=21`$ 之間），以及整個 B2、B3、B4。
+* **改變：** 轉折之後 B1 的誤差等於 $`m`$，所以在 $`W=21`$ 與 $`25`$ 為 $`0.900`$、$`W=28`$ 為 $`0.898`$，而不是 $`0.500`$ 與 $`0.499`$；「predicted」列變成 $`0.9`$；頻譜圖中旁帶高度由 $`0.25`$ 增為 $`0.45`$。
+* **B5：** 負頻率能量比例為 $`\dfrac{(m/2)^2}{1+2(m/2)^2}=\dfrac{m^2/4}{1+m^2/2}`$，即 $`W>f_0`$ 時 $`m=0.5`$ 為 $`5.6\%`$、$`m=0.9`$ 為 $`14.4\%`$（實測 $`W=21,\,25`$ 為 $`0.0556`$ 與 $`0.1441`$）；$`W\le f_0`$ 時仍為 round-off（$`W=20`$ 時 $`1.4\times10^{-27}`$，$`m=0.5`$ 為 $`1.1\times10^{-27}`$）。
+
+機制就是框起來的公式：誤差為 $`-2\,\mathrm{Im}\,u_-`$，其中 $`u_-=\tfrac m2e^{i(\omega_0-\omega_W)t}`$，所以大小正比於 $`m`$，而出現的時機（旁帶穿越零頻率）與 $`m`$ 無關。
+
+### 習題 5
+
+$`\omega_0s=1`$ 即 $`s=1/\omega_0=T_0/2\pi`$（$`T_0`$ 為載波週期），所以一個標準差只涵蓋 $`1/(2\pi)\approx0.16`$ 個載波週期（半高全寬 $`2.355\,s`$ 約為 $`0.37`$ 個週期）。包絡在一個載波週期內就有顯著變化，完全不是慢變。
+
+在 $`\omega_0s=1`$ 的實測（5 Hz 載波、$`f_s=200`$ Hz、$`T=40`$ s）：$`\max|\mathcal H\{x\}-a\sin\omega_0t|=0.177`$，$`\max\bigl||z|-a\bigr|=0.175`$，上界 $`\mathrm{erfc}(1/\sqrt2)=0.317`$。17.5% 的振幅誤差遠大於 1%：**不可接受**。
+
+若目標為 1%，實測誤差首次低於 $`0.01`$ 是在 $`\omega_0s\approx2.35`$（振幅誤差 $`0.0098`$）；上界保證達到 $`1\%`$ 則在 $`\omega_0s=\sqrt2\,\mathrm{erfc}^{-1}(0.01)=2.576`$。以載波週期計，即 $`s\approx0.37`$ 到 $`0.41`$ 個週期，約為 $`\omega_0s=1`$ 寬度的 2.4 到 2.6 倍。
+
+```python
+import math
+from hht import analytic_signal, hilbert
+fs, f0 = 200.0, 5.0
+t = np.arange(-20, 20, 1 / fs); w0 = 2*np.pi*f0
+for k in (1.0, 2.0, 2.5):
+    a = np.exp(-t**2 / (2 * (k / w0)**2)); x = a * np.cos(w0 * t)
+    print(k, np.max(np.abs(hilbert(x) - a*np.sin(w0*t))),
+          np.max(np.abs(np.abs(analytic_signal(x)) - a)), math.erfc(k/math.sqrt(2)))
+```
+
+輸出：$`k=1`$ 為 $`0.177,\ 0.175,\ 0.317`$；$`k=2`$ 為 $`0.0242,\ 0.0241,\ 0.0455`$；$`k=2.5`$ 為 $`0.00652,\ 0.00651,\ 0.0124`$。
+
+---
+
+## 8. 參考文獻
 
 * E. Bedrosian, "A product theorem for Hilbert transforms," *Proc. IEEE* **51**(5), 868–869 (1963). doi:10.1109/PROC.1963.2308 (an earlier RAND memorandum RM-3439, 1962, covers the same result)
-* Y. Xu, D. Yan, "The Bedrosian identity for the Hilbert transform of product functions," *Proc. Am. Math. Soc.* **134**(9) (2006). (volume and issue from the AMS listing; page range not checked)
+* Y. Xu, D. Yan, "The Bedrosian identity for the Hilbert transform of product functions," *Proc. Am. Math. Soc.* **134**(9) (2006).
 * D. Gabor, "Theory of communication. Part 1: The analysis of information," *J. Inst. Electr. Eng.* **93**(III-26), 429–441 (1946). doi:10.1049/ji-3-2.1946.0074
 * B. Boashash, "Estimating and interpreting the instantaneous frequency of a signal. Part 1: Fundamentals," *Proc. IEEE* **80**(4), 520–538 (1992), doi:10.1109/5.135376.
 * N. E. Huang, Z. Wu, S. R. Long, K. C. Arnold, X. Chen, K. Blank, "On instantaneous frequency," *Adv. Adapt. Data Anal.* **1**(2), 177–229 (2009). doi:10.1142/S1793536909000096
-
-*以上文獻細節已對照出版商／索引紀錄核對。本教材中的誤差公式 $`-2\,\mathrm{Im}\,u_-`$ 與
-erfc 上界是在此推導並以數值驗證，並非引自參考文獻。*

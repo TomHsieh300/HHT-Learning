@@ -382,13 +382,15 @@ or wavelet spectrum) and with noise simulations.
 ## 10. Exercises (each is a few lines with the code here)
 
 1. Change `sd_threshold` to 0.2 and to 0.005 in Exp 2. How many sifts are used?
-   Which amplitude modulation survives?
+   Exp 2's tones have constant amplitude, so also take a 20 s record of
+   $`(1+0.8\cos 2\pi f_m t)\cos 2\pi 8t`$ with $`f_m=0.2`$ and 2 Hz, and compare
+   thresholds 0.2, 0.005 and 0 (with `max_sifts` 1000). Which amplitude modulation survives?
 2. In Exp 1, set the slow amplitude to 0.2 and re-measure how many raw-IF
    samples are negative. Compare to the formula
    $`\omega\approx\omega_2+r(\omega_1-\omega_2)\cos\Delta`$. Why does it change
    sign behaviour when $`r`$ crosses 1?
 3. Reproduce Exp 4 at 8 and at 50 samples per fast cycle. Does the boundary
-   move? (Hint: it is the discrete extrema detection that matters.)
+   move? (Hint: compare the three maps cell by cell.)
 4. In Exp 6, low-pass smooth the data first and rerun. Does the correlation
    improve? What have you assumed about the signal by doing so?
 5. Compute the Hilbert spectrum for Exp 6's best IMF and describe what a
@@ -396,9 +398,229 @@ or wavelet spectrum) and with noise simulations.
 
 ---
 
-## 11. References (checked against published records)
+## 11. Solutions
 
-Every entry below was checked against a publisher, index or library record; the notes say where a detail could not be confirmed.
+All numbers below were produced by running the snippets shown, with the same
+signals, seeds and interior windows as the demo script. `emd`, `instantaneous_frequency`,
+`hilbert_spectrum` and `marginal_spectrum` come from `hht`.
+
+### Exercise 1
+
+*Interpretation.* Exp 2 is $`x=\cos 2\pi 8t+1.5\cos 2\pi t`$ (100 samples/s, 4 s).
+Both tones have constant amplitude, so Exp 2 has no amplitude modulation to
+"survive". The exercise text above was amended to add a modulated tone.
+
+*Sift counts (IMF1).* Both `sd_threshold=0.2` and `sd_threshold=0.005` stop IMF1
+after **2 sifts** (the full `n_sifts` list is `[2, 1, 2]`, one entry per IMF).
+The reason is the SD sequence of Section 5.3: 0.683 after sift 1, then
+0.0004 after sift 2. The first value is above both thresholds, the second below
+both, so every threshold between 0.0004 and 0.683 gives the same answer. Only a
+threshold below 0.0004 changes anything (`1e-4` gives 3 sifts, `1e-6` gives 5),
+and the resulting IMF1 barely moves (RMS distance to the true 8 Hz tone 0.009,
+then 0.010, then 0.011).
+
+*Amplitude modulation.* Take a 20 s record of a modulated fast tone only,
+$`x=(1+0.8\cos 2\pi f_m t)\cos 2\pi 8t`$, true envelope between 0.2 and 1.8:
+
+```python
+fs = 100.0; t = np.arange(0, 20, 1 / fs)
+x = (1 + 0.8 * np.cos(2 * np.pi * fm * t)) * np.cos(2 * np.pi * 8 * t)
+for sd, ms in [(0.2, 100), (0.005, 100), (0.0, 100), (0.0, 1000)]:
+    r = emd(x, t=t, sd_threshold=sd, max_sifts=ms)
+    a = instantaneous_frequency(r.imfs[0], fs=fs).amplitude[200:-200]
+    print(sd, ms, r.n_sifts[0], a.min().round(3), a.max().round(3), a.std().round(3))
+```
+
+| $`f_m`$ | threshold, max sifts | sifts (IMF1) | envelope min..max | std |
+|---|---|---|---|---|
+| 0.2 Hz | 0.2 or 0.005, 100 | 1 | 0.199..1.812 | 0.577 |
+| 0.2 Hz | 0, 1000 | 1000 | 0.198..1.826 | 0.577 |
+| 2 Hz | 0.2 or 0.005, 100 | 1 | 0.199..1.788 | 0.557 |
+| 2 Hz | 0, 100 | 100 | 0.856..1.253 | 0.128 |
+| 2 Hz | 0, 1000 | 1000 | 1.049..1.125 | 0.014 |
+
+At the usual thresholds (0.2 down to 0.005) the modulation survives intact for
+both modulation rates. Over-sifting (threshold 0, hundreds of sifts) flattens
+the **faster** modulation (2 Hz, a quarter of the carrier frequency) to an almost
+constant amplitude, while the 0.2 Hz modulation survives even 1000 sifts. So the
+Section 5.4 warning is real, but it concerns modulation that is not slow
+compared with the carrier, and it needs a very small threshold to show up.
+
+### Exercise 2
+
+*Interpretation.* "Samples" means interior samples (1 s trimmed at each end),
+as in the table of Section 3.
+
+*Measurement.* With the slow amplitude $`a_2=0.2`$ (so $`r=a_1/a_2=5`$) the raw
+IF has **0 negative samples** (against 248 for $`a_2=2`$). It ranges from 8.54 to
+12.04 Hz, median 9.72 Hz, mean 10.00 Hz: the signal now looks like a 10 Hz tone
+with a mild ripple, and the 1 Hz component is invisible to the IF.
+
+*Derivation of the exact IF.* Write $`z=a_1e^{i\theta_1}+a_2e^{i\theta_2}`$ and
+$`\Delta=\theta_1-\theta_2`$. Use $`\omega=\mathrm{Im}(\dot z\,\bar z)/|z|^2`$. With
+$`\dot z=i(\omega_1a_1e^{i\theta_1}+\omega_2a_2e^{i\theta_2})`$,
+
+```math
+\dot z\,\bar z=i\bigl[\omega_1a_1^2+\omega_2a_2^2+a_1a_2e^{i\Delta}\omega_1+a_1a_2e^{-i\Delta}\omega_2\bigr],
+```
+
+and taking the imaginary part of $`i[\cdots]`$, i.e. the real part of the bracket,
+
+```math
+\omega(t)=\frac{a_1^2\omega_1+a_2^2\omega_2+a_1a_2(\omega_1+\omega_2)\cos\Delta}
+{a_1^2+a_2^2+2a_1a_2\cos\Delta}.
+```
+
+The extremes are at $`\cos\Delta=\pm1`$:
+
+```math
+\frac{a_1\omega_1+a_2\omega_2}{a_1+a_2}\ \ (\cos\Delta=+1),\qquad
+\frac{a_1\omega_1-a_2\omega_2}{a_1-a_2}\ \ (\cos\Delta=-1).
+```
+
+For $`a_2=2`$ these are 4 Hz and $`(10-2)/(1-2)=-8`$ Hz (the exact range quoted in
+Section 3). For $`a_2=0.2`$ they are 8.5 Hz and $`(10-0.2)/0.8=12.25`$ Hz,
+matching the measured 8.54..12.04 Hz (the central-difference estimator again
+underestimates the sharp excursion).
+
+*The first-order formula.* It was derived for $`r<1`$. For $`r=5`$ it does not
+apply as written; swap the roles of the two tones. Then
+$`z=a_1e^{i\theta_1}(1+r^{-1}e^{-i\Delta})`$ with $`r^{-1}=0.2<1`$, so
+$`\theta\approx\theta_1-r^{-1}\sin\Delta`$ and
+
+```math
+\omega\approx\omega_1-r^{-1}(\omega_1-\omega_2)\cos\Delta .
+```
+
+In Hz this is $`10-1.8\cos\Delta`$, range 8.2 to 11.8 Hz, no negative sample: the
+same sign as the measurement, and a rough size match (the exact range is 8.5 to
+12.25 Hz). For comparison, at $`r=0.5`$ the original formula gives a range of
+$`-3.5`$ to $`5.5`$ Hz and 344 negative samples, against 232 for the exact IF and
+248 measured.
+
+*Why $`r=1`$ is the transition.* The curve $`1+re^{i\Delta}`$ is a circle of
+radius $`r`$ centred at 1. For $`r<1`$ it stays to the right of the origin, so
+the net phase gain over one cycle of $`\Delta`$ is zero and the mean IF is the slow
+$`\omega_2`$; the ripple $`r(\omega_1-\omega_2)`$ can exceed $`\omega_2`$ and push
+the IF negative. For $`r>1`$ the circle encloses the origin, $`z`$ gains an extra
+$`2\pi`$ per cycle of $`\Delta`$, the mean IF switches to the fast $`\omega_1`$, and the
+swing $`\omega_1\mp r^{-1}(\omega_1-\omega_2)`$ is smaller than $`\omega_1`$, so the IF
+stays positive. At $`r=1`$ the circle passes through the origin: $`z=0`$ at
+$`\Delta=\pi`$, the phase jumps by $`\pi`$ and the IF is unbounded (measured range
+$`-19.6`$ to $`30.5`$ Hz, 142 negative samples). Note also that the sign condition for
+$`a_2>a_1`$ is $`a_2\omega_2<a_1\omega_1`$, i.e. $`a_2<10`$ here: $`a_2=5`$ and
+$`a_2=9`$ give 216 and 72 negative samples, $`a_2=11`$ and $`a_2=20`$ give none.
+
+### Exercise 3
+
+*Interpretation.* Keep 40 fast cycles (so the record has 320, 800 and 2000
+samples) and the same slow phase, error criterion and middle 60 % window as the
+demo.
+
+```python
+def exp4(spc, cycles=40):
+    n = cycles * spc; t = np.arange(n) / spc
+    core = slice(int(0.2 * n), int(0.8 * n))
+    ok = np.zeros((11, 14), bool)
+    for j, f in enumerate(np.round(np.linspace(0.30, 0.95, 14), 3)):
+        for i, a in enumerate(np.logspace(-1, 1, 11)):
+            fast = np.cos(2 * np.pi * t)
+            r = emd(fast + a * np.cos(2 * np.pi * f * t + 0.7), t=t)
+            ok[i, j] = np.sqrt(np.mean((r.imfs[0][core] - fast[core]) ** 2)) < 0.2
+    return ok
+```
+
+Result: **the boundary does not move.** The number of successful cells out of
+154 is 68 at 8 samples per cycle, 69 at 20 and 69 at 50. The 50 and 20 maps are
+identical; the 8 map differs in one cell only ($`a=6.31`$, $`f=0.30`$, which fails at
+8 samples per cycle). In every row the cut-off frequency is the same: for
+$`a=1`$ the tones separate up to $`f=0.50`$ and fail from $`f=0.55`$ at all three
+sampling rates; for $`a=0.4`$ the limit is $`f=0.55`$ (succeeds) / 0.60 (fails);
+for $`a=2.51`$ it is 0.45 / 0.50.
+
+So the hint in the original exercise was misleading: the separation limit is a
+property of the continuous waveform (where the extrema of the sum lie), not of
+the sampling, as long as there are enough samples to locate the extrema (8 per
+fast cycle already is). The text above was amended accordingly.
+
+### Exercise 4
+
+*Interpretation.* Same signal and seed as Exp 6, same IMF choice rule (IMF with
+median IF closest to 8 mHz), same interior window (200 samples trimmed). The
+baseline reproduces the tutorial: 7 IMFs, IMF5 chosen, correlation 0.15.
+
+```python
+def lowpass(sig, fc):                      # ideal FFT low-pass, fs = 1 Hz
+    X = np.fft.rfft(sig); fr = np.fft.rfftfreq(sig.size)
+    X[fr > fc] = 0
+    return np.fft.irfft(X, sig.size)
+x_s = lowpass(x, 0.015)                    # then repeat Exp 6 on x_s
+```
+
+| pre-filter | IMFs | chosen IMF | corr(IF, true $`f`$) | RMS error (mHz) |
+|---|---|---|---|---|
+| none | 7 | IMF5 | 0.15 | 3.40 |
+| FFT low-pass 50 mHz | 4 | IMF2 | 0.76 | 1.02 |
+| FFT low-pass 30 mHz | 4 | IMF1 | $`-0.26`$ | 9.51 |
+| FFT low-pass 20 mHz | 3 | IMF1 | 0.85 | 0.74 |
+| FFT low-pass 15 mHz | 2 | IMF1 | 0.98 | 0.24 |
+| FFT low-pass 12 mHz | 3 | IMF1 | 0.99 | 0.18 |
+| moving average, 5 samples | 7 | IMF4 | 0.23 | 4.89 |
+| moving average, 11 samples | 6 | IMF4 | 0.21 | 2.15 |
+| moving average, 21 samples | 6 | IMF3 | $`-0.04`$ | 10.63 |
+
+Yes, it can improve dramatically (0.15 to 0.98 at a 15 mHz cut-off; the
+noise-free tone gives 1.00), but only under conditions that are easy to miss:
+
+* The improvement is **not monotonic** in the cut-off. At 30 mHz the correlation
+  is $`-0.26`$, worse than no filtering. The result depends on a free parameter
+  chosen by the analyst.
+* Weak smoothing (moving averages) does not help; the correlations stay between
+  $`-0.04`$ and 0.23.
+* The good results require a cut-off just above the tone (about 12 to 15 mHz,
+  against a tone that moves between 6.5 and 9.5 mHz). That is the assumption you
+  made: **you already know the signal band, that nothing of interest lies above
+  it, and that the noise power above the cut-off is not part of the signal.** A
+  band-pass for 5 to 12 mHz gives 0.99 as well, which suggests the filter, not EMD,
+  is doing most of the work. A genuine second oscillation above the cut-off would be
+  deleted silently, and the quoted correlation is then a statement about the
+  chosen filter as much as about EMD.
+
+### Exercise 5
+
+*Interpretation.* The "best IMF" is the one chosen in Exp 6: IMF5.
+
+```python
+imf = res.imfs[4]
+hs = hilbert_spectrum(imf, fs=1.0, n_freq=100, fmin=0.0, fmax=0.05, trim=200)
+m = marginal_spectrum(hs)
+print(1e3 * hs.freq[np.argmax(m)])         # marginal peak, mHz
+```
+
+What the spectrum shows (interior samples):
+
+* The marginal spectrum has a single sharp peak at **6.75 mHz**, and the
+  weighted mean IF is 6.5 mHz. The true tone averages 8 mHz.
+* The IF of IMF5 has 5 %, 50 % and 95 % percentiles of 3.7, 6.7 and 9.5 mHz; only
+  54 % of the samples (and 53 % of the marginal weight) fall inside the true
+  6.5 to 9.5 mHz range. The IF correlation with the true $`f(t)`$ is 0.15.
+* The amplitude falls as low as 0.02 (the tone has amplitude 1; median
+  0.89), so the ridge fades in and out.
+* The ridge jumps between about 4 and 7 mHz from one stretch of the record to
+  the next, instead of following the smooth 6.5 to 9.5 mHz sinusoid.
+
+A reader who ignores Section 9 would conclude that there is a **QPO near
+6.7 mHz** that **wanders irregularly between about 4 and 9 mHz and comes and
+goes in strength**, supported by a clean-looking peak in the marginal spectrum.
+All of it is wrong in detail. The real signal is an 8 mHz tone drifting smoothly
+by $`\pm1.5`$ mHz; the "peak" sits 1.3 mHz too low because the tone is split across
+IMF4 and IMF5; the irregular wandering and the amplitude dropouts are noise and
+mode mixing; and no error bar, no significance test and no end-effect warning
+accompanies the picture (points 1, 2, 3, 5 of Section 9).
+
+---
+
+## 12. References
 
 * N. E. Huang et al., "The empirical mode decomposition and the Hilbert spectrum for nonlinear and non-stationary time series analysis," *Proc. R. Soc. Lond. A* **454**, 903–995 (1998). doi:10.1098/rspa.1998.0193
 * P. Flandrin, G. Rilling, P. Gonçalves, "Empirical mode decomposition as a filter bank," *IEEE Signal Process. Lett.* **11**(2), 112–114 (2004). doi:10.1109/LSP.2003.821662
