@@ -297,6 +297,10 @@ IF 的 RMS 誤差（Hz）：
 * 在三個窄頻訊號上，一般的 analytic signal 基本上是精確的，因為它們滿足 Bedrosian 條件
   （包絡的最高頻率 1.1 Hz 遠低於載波）。**正規化在那裡沒有幫助，反而增加一點誤差**（0.002–0.005 Hz），
   來自 spline envelope。論文支持 NHT 與 DQ 的理由，在表現良好的資料上看不出來。
+  這是理論所預期的，並不是對論文的反例：論文的批評針對的是違反 Bedrosian 或 Nuttall 條件的資料，
+  而那正是下面幾個方法會分出高下的情況（Duffing 模型、intrawave 訊號）。窄頻、調變緩慢的訊號
+  正是一般 analytic signal 已經夠用的範圍（見 [bedrosian.zh-TW.md](bedrosian.zh-TW.md)）；
+  所以這張表檢查的是我們的實作在那裡沒有造成傷害，而不是它們勝出。
 * 在 intrawave 訊號上，analytic signal 與 NHT 的誤差相同（0.2281 Hz）：該訊號本來就是單位振幅，
   正規化什麼也沒改變，毛病在於非線性相位（Nuttall 項）。避開 Hilbert transform 的 DQ 則很準
   （0.0115 Hz，升取樣後 0.0070 Hz）。這與論文支持 DQ 的論點一致。
@@ -333,7 +337,7 @@ IF 的 RMS 誤差（Hz）：
 
 經過 $`n`$ 次正規化後最大的 $`|y_n|`$（在 $`10^{-6}`$ 停止）：
 
-| 訊號 | $`\max|y_1|`$ | $`\max|y_2|`$ | $`\max|y_3|`$ | 次數 | $`A`$ 的 rms 誤差 |
+| 訊號 | $`\max\|y_1\|`$ | $`\max\|y_2\|`$ | $`\max\|y_3\|`$ | 次數 | $`A`$ 的 rms 誤差 |
 |---|---|---|---|---|---|
 | 純弦波 | 1.0000 | 1.0000 | 1.0000 | 1 | 0.0057 |
 | AM | 1.0167 | 1.0000 | 1.0000 | 2 | 0.0060 |
@@ -452,7 +456,7 @@ $`\cos2\pi9t+\cos2\pi11t=2\cos2\pi10t\,\cos2\pi t`$。經過經驗 AM/FM 分離�
 | DQ 需要 arctangent 而非 arccosine，median filter 有幫助 | 重現（沒有象限步驟時 49% 為負樣本；加 median 後 0.0015 降到 0.0008） |
 | TEO 在振幅與波形失真下失效 | 重現（intrawave 0.6570 Hz；Duffing 上出現零）；TEO 還帶有 $`\sin(\omega\Delta)/\Delta`$ 的有限差分偏差 |
 | GZC 是穩健的平均，但沒有 intrawave 細節 | 重現（Duffing 平均 0.0156 對 0.0157；intrawave 標準差 0.75 對 1.77），但在 $`\sigma=0.05`$ 時它是最差的直接方法 |
-| Spline envelope 比 $`|z|`$ 更平滑、更好 | 在 Duffing 與 intrawave 上重現，在乾淨的 AM-FM 訊號上沒有 |
+| Spline envelope 比 $`\|z\|`$ 更平滑、更好 | 在 Duffing 與 intrawave 上重現，在乾淨的 AM-FM 訊號上沒有 |
 | 正規化兩到三次內收斂 | 重現（一到兩次） |
 | 以能量為基礎的誤差指標只是指引，不是 IF 誤差 | 與我們的數字一致 |
 | 印出的公式 (23)、(35)、(41) | 我們讀到的版本中的印刷形式，需要 3.2、4.2、4.5 節所述的修正，才與文字及數字相符 |

@@ -388,6 +388,13 @@ Reading the table honestly:
   frequency, 1.1 Hz, is far below the carrier). **Normalising does not help
   there; it adds a small error** (0.002–0.005 Hz) from the spline envelope. The
   paper's case for NHT and DQ does not show on well-behaved data.
+  This is what the theory predicts, not a counter-example to the paper. Its
+  criticism concerns data that break the Bedrosian or Nuttall conditions, and
+  those are exactly the cases below (the Duffing model, the intrawave signal)
+  where the methods separate. A narrow-band, slowly modulated signal is the
+  regime in which the plain analytic signal is already enough (see
+  [bedrosian.md](bedrosian.md)); the table therefore checks that our
+  implementations do no harm there, not that they win.
 * On the intrawave signal the analytic signal and NHT share the same error
   (0.2281 Hz): the signal has unit amplitude already, so normalisation changes
   nothing, and the fault is the nonlinear phase (the Nuttall term). DQ, which
@@ -436,7 +443,7 @@ which is also why the paper says its methods apply to IMFs.
 
 Largest $`|y_n|`$ after $`n`$ normalisation passes (stopping at $`10^{-6}`$):
 
-| signal | $`\max|y_1|`$ | $`\max|y_2|`$ | $`\max|y_3|`$ | passes | rms error of $`A`$ |
+| signal | $`\max\|y_1\|`$ | $`\max\|y_2\|`$ | $`\max\|y_3\|`$ | passes | rms error of $`A`$ |
 |---|---|---|---|---|---|
 | pure tone | 1.0000 | 1.0000 | 1.0000 | 1 | 0.0057 |
 | AM | 1.0167 | 1.0000 | 1.0000 | 2 | 0.0060 |
@@ -583,7 +590,7 @@ carrier after two passes and the product envelope (bottom).*
 | DQ needs an arctangent, not an arccosine, and a median filter helps | reproduced (49% negative samples without the quadrant step; 0.0015 to 0.0008 with the median) |
 | TEO fails with amplitude and waveform distortion | reproduced (intrawave 0.6570 Hz; zeros on the Duffing model); TEO also carries a finite-difference bias of $`\sin(\omega\Delta)/\Delta`$ |
 | GZC is a robust mean but shows no intrawave detail | reproduced (Duffing mean 0.0156 versus 0.0157; intrawave std 0.75 versus 1.77) but it is the worst direct method at $`\sigma=0.05`$ |
-| Spline envelope is smoother and better than $`|z|`$ | reproduced on Duffing and on intrawave, not on a clean AM-FM signal |
+| Spline envelope is smoother and better than $`\|z\|`$ | reproduced on Duffing and on intrawave, not on a clean AM-FM signal |
 | Normalisation converges in two or three passes | reproduced (one or two) |
 | Energy-based error indices are only a guide, not an IF error | consistent with our numbers |
 | Printed formulas (23), (35), (41) | the printed forms in the copy we read need the corrections noted in 3.2, 4.2 and 4.5 to match the text and the numbers |
@@ -755,7 +762,8 @@ themselves are only the sampled peaks, not the continuous ones, so some samples 
 $`y_1=x/e_1`$ exceed 1. Measured: $`\max|y_1|=1.0167`$ (AM) and 1.0147 (AM-FM).
 
 At the knots of pass 1, $`|y_1|=1`$ exactly, so the overshoot lies only between knots and
-is small. In the second pass the envelope $`e_2`$ is therefore within about 0.02 of 1, so the pass only has to remove
+is small. In the second pass the envelope $`e_2`$ is therefore within about 0.02 of 1, so the pass only has to remove
+
 an error of order 0.017; what remains is of second order, and the overshoot after it is below $`10^{-6}`$: $`\max|y_2|=1.0000`$ in both cases (2 passes). A pure tone and the intrawave signal,
 whose amplitude is already constant, need one pass (1.0000). The amplitude recovered
 as $`e_1e_2`$ has rms error 0.0060 (AM) and 0.0068 (AM-FM), which is the price of using

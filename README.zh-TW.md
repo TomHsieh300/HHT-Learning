@@ -31,6 +31,13 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
+教材的示範腳本（`docs/demo_*.py`）另有一個較慢的煙霧測試，確認它們仍能從頭跑到尾
+（約 80 秒；不會重寫圖檔）：
+
+```powershell
+python -m pytest -m slow
+```
+
 （`pytest` 已設定 `pythonpath = src`，所以不安裝、直接在 checkout 中也能跑測試。）
 
 ## 快速上手

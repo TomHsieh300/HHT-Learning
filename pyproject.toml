@@ -26,3 +26,5 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+addopts = "-m 'not slow'"
+markers = ["slow: runs the tutorial demo scripts (python -m pytest -m slow)"]

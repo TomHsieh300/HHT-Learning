@@ -33,6 +33,13 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
+The tutorial demo scripts (`docs/demo_*.py`) have a slower smoke test that checks
+they still run end to end (about 80 s; figures are not rewritten):
+
+```powershell
+python -m pytest -m slow
+```
+
 (`pytest` is configured with `pythonpath = src`, so the tests also run from a
 plain checkout without installing.)
 
