@@ -23,7 +23,8 @@ from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD
 
 _HERE = pathlib.Path(__file__).resolve().parent
 _SUFFIX = {"win32": ".dll", "darwin": ".dylib"}.get(sys.platform, ".so")
-LIBRARY = _HERE / f"_hhtcore{_SUFFIX}"
+# in a folder of its own, not a package: next to the modules a ".so" would be listed as a module by pkgutil
+LIBRARY = _HERE / "_lib" / f"hhtcore{_SUFFIX}"
 
 _lib = None
 _loaded = False

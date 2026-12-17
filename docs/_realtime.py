@@ -19,6 +19,7 @@ from hht.ensemble import _default_max_imfs
 DT = 4 / 3  # s, the bin width of the light curves of the 4U 1636-53 paper
 BAND = (0.004, 0.014)  # Hz, where the ~8 mHz QPO is looked for
 START = 0.008  # Hz, the nominal QPO frequency: the reference of the first window
+CHUNK = 8  # repeats per call of the compiled core, at most
 METHODS = ("EMD", "EEMD", "CEEMDAN")  # the three compared in the tables; "CEEMD" is the pipeline of the papers (see repeat_ceemd)
 
 
@@ -346,7 +347,7 @@ def _repeat_ceemd_core(x, t, repeats, n_ensemble, lag, previous, rule, post, see
     scale = 0.2 * float(np.std(x))
     children = np.random.SeedSequence(seed).spawn(repeats)
     n_threads = _core.threads()
-    size = max(1, min(8, math.ceil(repeats / n_threads)))
+    size = max(1, min(CHUNK, math.ceil(repeats / n_threads)))
 
     def work(chunk):
         noise = np.empty((len(chunk), n_ensemble, n))

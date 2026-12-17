@@ -1,7 +1,7 @@
 """Build the optional compiled core: ``python -m hht._build_core``.
 
 Looks for a C compiler (``$CC``, then gcc, clang, cc; on Windows MSVC through the Visual Studio build tools)
-and writes the shared library next to ``_core.c``. Floating-point contraction and fast-math are off on purpose:
+and writes the shared library to ``_lib`` next to ``_core.c``. Floating-point contraction and fast-math are off on purpose:
 the core is meant to agree with the Python code to rounding, and they would change the rounding.
 """
 
@@ -32,25 +32,31 @@ def _msvc_environment() -> str | None:
     return str(bat) if bat is not None and bat.exists() else None
 
 
-def build() -> pathlib.Path:
-    """Compile _core.c to LIBRARY; returns its path or raises RuntimeError."""
-    if sys.platform == "win32" and not shutil.which(os.environ.get("CC", "gcc")) and not shutil.which("cl"):
-        bat = _msvc_environment()
-        if bat is None:
-            raise RuntimeError("no C compiler found (need gcc, clang or the Visual Studio C++ build tools)")
-        with tempfile.TemporaryDirectory() as tmp:
+def _build_msvc() -> pathlib.Path | None:
+    """Compile with MSVC (cl on the path, or through vcvars64.bat of the build tools); None when there is no MSVC."""
+    with tempfile.TemporaryDirectory() as tmp:  # the object file goes here, not next to the source
+        if shutil.which("cl"):
+            cmd = ["cl", "/nologo", "/O2", "/fp:precise", "/LD", str(SOURCE), f"/Fe:{LIBRARY}"]
+        else:
+            bat = _msvc_environment()
+            if bat is None:
+                return None
             script = pathlib.Path(tmp) / "build.bat"  # a script, since cmd /c mangles nested quotes
             script.write_text(f'@echo off\ncall "{bat}" >nul\ncl /nologo /O2 /fp:precise /LD "{SOURCE}" /Fe:"{LIBRARY}"\n')
-            r = subprocess.run(["cmd", "/c", str(script)], capture_output=True, text=True, cwd=tmp)
-        if r.returncode != 0 or not LIBRARY.exists():
-            raise RuntimeError(f"cl failed:\n{r.stdout}\n{r.stderr}")
-        return LIBRARY
-    if sys.platform == "win32" and shutil.which("cl"):
-        with tempfile.TemporaryDirectory() as tmp:
-            r = subprocess.run(["cl", "/nologo", "/O2", "/fp:precise", "/LD", str(SOURCE), f"/Fe:{LIBRARY}"], capture_output=True, text=True, cwd=tmp)
-        if r.returncode != 0:
-            raise RuntimeError(f"cl failed:\n{r.stdout}\n{r.stderr}")
-        return LIBRARY
+            cmd = ["cmd", "/c", str(script)]
+        r = subprocess.run(cmd, capture_output=True, text=True, cwd=tmp)
+    if r.returncode != 0 or not LIBRARY.exists():
+        raise RuntimeError(f"cl failed:\n{r.stdout}\n{r.stderr}")
+    return LIBRARY
+
+
+def build() -> pathlib.Path:
+    """Compile _core.c to LIBRARY; returns its path or raises RuntimeError."""
+    LIBRARY.parent.mkdir(exist_ok=True)
+    if sys.platform == "win32":  # MSVC first: a MinGW library would need its runtime DLLs next to it
+        built = _build_msvc()
+        if built is not None:
+            return built
     cc = next((c for c in (os.environ.get("CC"), "gcc", "clang", "cc") if c and shutil.which(c)), None)
     if cc is None:
         raise RuntimeError("no C compiler found (set CC, or install gcc or clang)")
