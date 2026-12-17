@@ -257,7 +257,7 @@ natural_cubic_spline(xk, yk, xq) -> ndarray
 在查詢位置 `xq` 上計算通過節點 `(xk, yk)` 的 natural cubic spline（兩端節點的二階導數為零），以 Thomas algorithm 解三對角方程組。超出 `[xk[0], xk[-1]]` 的部分，會把兩端的區段延伸出去。
 **丟出** `ValueError`：節點少於 2 個、`len(xk) != len(yk)`，或 `xk` 不是嚴格遞增。
 
-**可選的加速。** 三對角求解（一個 Python 迴圈）與在每個查詢點上對 spline 求值，是 `emd` 最大的兩項成本。安裝 numba（`pip install ".[fast]"`）並設定環境變數 `HHT_NUMBA=1`，就會把這兩者編譯起來，用的是同樣的程式碼、不開 `fastmath`，浮點運算會維持原本的順序。這是編譯器的性質，不是本套件的保證：`tests/test_spline_accel.py` 斷言兩條路徑 `array_equal`，[bench_parallel.py](bench_parallel.py) 的 `numba` 部分也會印出同樣的比對，所以在你依賴的平台或 numba 版本上請執行其中一個。預設關閉，因為 import numba 與編譯約需一秒，比一次短的分解還久；若設了 `HHT_NUMBA=1` 卻沒裝 numba，第一次呼叫會丟出 `ImportError`，而不是悄悄走慢的路徑。`n_jobs > 1` 的 worker 行程會繼承這個變數。編譯後的求值只接受遞增排列的查詢點（EMD 傳入的就是這種）；其他的 `xq`（未排序、含 NaN，或不是 1 維）會像沒設 `HHT_NUMBA` 時一樣由 NumPy 求值。
+**可選的加速。** 三對角求解（一個 Python 迴圈）與在每個查詢點上對 spline 求值，是 `emd` 最大的兩項成本。安裝 numba（`pip install ".[fast]"`）並設定環境變數 `HHT_NUMBA=1`，就會把這兩者編譯起來，用的是同樣的程式碼、不開 `fastmath`，浮點運算會維持原本的順序。這是編譯器的性質，不是本套件的保證：兩條路徑在所有測過的環境都在捨入誤差內一致，在開發用的機器上 bit-for-bit 相同，但在 GitHub runner 上求值的最後一兩個 bit 會不同。所以 `tests/test_spline_accel.py` 預設只要求在捨入誤差內一致，設 `HHT_ACCEL_EXACT=1` 才要求 `array_equal`；[bench_parallel.py](bench_parallel.py) 的 `numba` 部分會印出 `array_equal` 的比對，所以在你依賴的平台或 numba 版本上請執行其中一個。預設關閉，因為 import numba 與編譯約需一秒，比一次短的分解還久；若設了 `HHT_NUMBA=1` 卻沒裝 numba，第一次呼叫會丟出 `ImportError`，而不是悄悄走慢的路徑。`n_jobs > 1` 的 worker 行程會繼承這個變數。編譯後的求值只接受遞增排列的查詢點（EMD 傳入的就是這種）；其他的 `xq`（未排序、含 NaN，或不是 1 維）會像沒設 `HHT_NUMBA` 時一樣由 NumPy 求值。
 
 ## 套件 metadata
 

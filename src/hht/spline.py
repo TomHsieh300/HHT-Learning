@@ -7,9 +7,11 @@ The two steps that dominate the cost, the tridiagonal solve (a Python loop) and
 the evaluation of the spline at every sample, can optionally be compiled with
 numba: set the environment variable HHT_NUMBA=1. The compiled function is the same code, compiled without
 fastmath so floating-point operations keep their order. That is a property of
-the compiler, not a guarantee of this package: tests/test_spline_accel.py
-asserts array_equal between the two paths, so run it on a platform you rely
-on. The path is opt-in because importing numba and compiling take about a
+the compiler, not a guarantee of this package: the two paths agree to
+rounding everywhere tested, and bit for bit on the development machine but not
+on the GitHub runner (the evaluation differs in the last bit or two), so
+tests/test_spline_accel.py demands only agreement to rounding unless
+HHT_ACCEL_EXACT=1 is set, which is the test to run on a platform you rely on. The path is opt-in because importing numba and compiling take about a
 second, which is more than a short decomposition costs.
 """
 

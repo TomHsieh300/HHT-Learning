@@ -308,7 +308,7 @@ strictly increasing.
 
 **Optional acceleration.** The tridiagonal solve (a Python loop) and the evaluation of the spline at
 every query point are the two largest costs of `emd`. With numba installed (`pip install ".[fast]"`)
-and the environment variable `HHT_NUMBA=1`, both are compiled, the same code without `fastmath`, so floating-point operations keep their order. That is a property of the compiler, not a guarantee of this package: `tests/test_spline_accel.py` asserts `array_equal` between the two paths, and [bench_parallel.py](bench_parallel.py) `numba` prints the same comparison, so run one of them on a platform or numba version you rely on. It is off by
+and the environment variable `HHT_NUMBA=1`, both are compiled, the same code without `fastmath`, so floating-point operations keep their order. That is a property of the compiler, not a guarantee of this package: The two paths agree to rounding everywhere tested, and bit for bit on the development machine but not on the GitHub runner, where the evaluation differs in the last bit or two. `tests/test_spline_accel.py` therefore demands only agreement to rounding unless `HHT_ACCEL_EXACT=1` is set, and [bench_parallel.py](bench_parallel.py) `numba` prints the `array_equal` comparison, so run one of them on a platform or numba version you rely on. It is off by
 default because importing numba and compiling take about a second, which is more than a short
 decomposition costs; with `HHT_NUMBA=1` and no numba installed, the first call raises `ImportError`
 instead of silently running the slow path. Worker processes of `n_jobs > 1` inherit the variable. The compiled evaluation takes queries that are
