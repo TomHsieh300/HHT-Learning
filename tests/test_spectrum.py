@@ -103,3 +103,27 @@ def test_rejects_bad_arguments(kwargs):
 def test_rejects_3d_input():
     with pytest.raises(ValueError):
         hilbert_spectrum(np.zeros((2, 3, 4)), FS)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"fs": 0.0},
+        {"fmin": 5.0, "fmax": 5.0},
+        {"n_freq": 0},
+        {"trim": -1},
+        {"trim": 32},
+        {"power": 0.0},
+        {"n_time": 0},
+        {"n_time": 65},
+    ],
+)
+def test_hilbert_spectrum_rejects_bad_arguments(bad):
+    imf = np.cos(2 * np.pi * 4 * np.arange(64) / 64.0)
+    with pytest.raises(ValueError):
+        hilbert_spectrum(imf, **{"fs": 64.0, **bad})
+
+
+def test_hilbert_spectrum_rejects_a_3d_array():
+    with pytest.raises(ValueError):
+        hilbert_spectrum(np.zeros((2, 2, 16)))

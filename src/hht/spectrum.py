@@ -43,6 +43,36 @@ class HilbertSpectrum(NamedTuple):
     dropped: float  # fraction of the total weight that could not be placed
 
 
+def _as_imf_matrix(imfs) -> np.ndarray:
+    x = np.asarray(imfs, dtype=float)
+    if x.ndim == 1:
+        x = x[None, :]
+    if x.ndim != 2:
+        raise ValueError("imfs must be 1-D or 2-D (n_imfs, n_samples)")
+    return x
+
+
+def _check_spectrum_arguments(n, fs, n_freq, fmin, fmax, trim, power) -> None:
+    if not fs > 0:
+        raise ValueError("fs must be positive")
+    if not fmax > fmin:
+        raise ValueError("fmax must be greater than fmin")
+    if n_freq < 1:
+        raise ValueError("n_freq must be at least 1")
+    if trim < 0 or 2 * trim >= n:
+        raise ValueError("trim must satisfy 0 <= trim and 2*trim < n_samples")
+    if not power > 0:
+        raise ValueError("power must be positive")
+
+
+def _time_blocks(n: int, n_time: int) -> tuple[int, int]:
+    """(number of time bins, samples per bin) when n samples go into n_time bins."""
+    if not 1 <= n_time <= n:
+        raise ValueError("n_time must be between 1 and the number of samples")
+    block = -(-n // n_time)  # ceil: samples per time bin
+    return -(-n // block), block
+
+
 def hilbert_spectrum(
     imfs,
     fs: float = 1.0,
@@ -70,29 +100,11 @@ def hilbert_spectrum(
     trim : samples excluded at each end of every IMF (end effect).
     t0 : time of the first sample.
     """
-    x = np.asarray(imfs, dtype=float)
-    if x.ndim == 1:
-        x = x[None, :]
-    if x.ndim != 2:
-        raise ValueError("imfs must be 1-D or 2-D (n_imfs, n_samples)")
+    x = _as_imf_matrix(imfs)
     n_imf, n = x.shape
-    if not fs > 0:
-        raise ValueError("fs must be positive")
     fmax = fs / 2.0 if fmax is None else float(fmax)
-    if not fmax > fmin:
-        raise ValueError("fmax must be greater than fmin")
-    if n_freq < 1:
-        raise ValueError("n_freq must be at least 1")
-    if trim < 0 or 2 * trim >= n:
-        raise ValueError("trim must satisfy 0 <= trim and 2*trim < n_samples")
-    if not power > 0:
-        raise ValueError("power must be positive")
-
-    n_time = n if n_time is None else int(n_time)
-    if not 1 <= n_time <= n:
-        raise ValueError("n_time must be between 1 and the number of samples")
-    block = -(-n // n_time)  # ceil: samples per time bin
-    n_time = -(-n // block)
+    _check_spectrum_arguments(n, fs, n_freq, fmin, fmax, trim, power)
+    n_time, block = _time_blocks(n, n if n_time is None else int(n_time))
     starts = np.arange(n_time) * block
     counts = np.minimum(block, n - starts)
 
