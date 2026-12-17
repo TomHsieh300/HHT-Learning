@@ -41,3 +41,22 @@ def test_lists_are_accepted_like_arrays():
 def test_spectrum_rejects_a_non_finite_imf():
     with pytest.raises(ValueError):
         hilbert_spectrum(np.r_[GOOD, np.nan])
+
+
+@pytest.mark.parametrize(
+    ("call", "text"),
+    [
+        (lambda: emd(GOOD, stopping="x"), "stopping must be 'sd' or 'rilling'"),
+        (lambda: emd(GOOD, boundary="x"), "boundary must be 'mirror' or 'none'"),
+        (lambda: emd(GOOD, interpolation="x"), "interpolation must be 'cubic' or 'linear'"),
+        (lambda: emd(GOOD, stopping="rilling", theta1=0.0), "theta1 and theta2 must be positive"),
+        (lambda: emd(GOOD, stopping="rilling", alpha=2.0), r"alpha must be in \[0, 1\]"),
+        (lambda: eemd(GOOD, n_ensemble=0), "n_ensemble must be at least 1"),
+        (lambda: eemd(GOOD, noise_std=-1.0), "noise_std must be non-negative"),
+        (lambda: eemd(GOOD, max_imfs=0), "max_imfs must be at least 1"),
+        (lambda: instantaneous_frequency(GOOD, fs=0.0), "fs must be positive"),
+    ],
+)
+def test_errors_say_what_is_wrong(call, text):
+    with pytest.raises(ValueError, match=text):
+        call()
