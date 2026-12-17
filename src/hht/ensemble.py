@@ -32,6 +32,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from ._input import as_signal, as_times
 from .emd import _sift, emd, find_extrema
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 
@@ -44,16 +45,8 @@ class EnsembleResult(NamedTuple):
 
 
 def _check(x, t, n_ensemble, noise_std):
-    x = np.asarray(x, dtype=float)
-    if x.ndim != 1:
-        raise ValueError("x must be 1-D")
-    if x.size < 8:
-        raise ValueError("x needs at least 8 samples")
-    if not np.all(np.isfinite(x)):
-        raise ValueError("x contains NaN or inf")
-    t = np.arange(x.size, dtype=float) if t is None else np.asarray(t, dtype=float)
-    if t.shape != x.shape:
-        raise ValueError("t and x must have the same shape")
+    x = as_signal(x, min_samples=8)
+    t = as_times(t, x)
     if n_ensemble < 1:
         raise ValueError("n_ensemble must be at least 1")
     if not noise_std >= 0:

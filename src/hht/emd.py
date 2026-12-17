@@ -35,6 +35,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from ._input import as_signal, as_times
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 from .spline import natural_cubic_spline
 
@@ -176,14 +177,8 @@ def emd(
     interpolation : "cubic" (default, natural cubic spline) or "linear".
     """
     opts = EMDOptions(stopping, theta1, theta2, alpha, boundary, interpolation)
-    x = np.asarray(x, dtype=float)
-    if x.ndim != 1:
-        raise ValueError("x must be 1-D")
-    if not np.all(np.isfinite(x)):
-        raise ValueError("x contains NaN or inf")
-    t = np.arange(x.size, dtype=float) if t is None else np.asarray(t, dtype=float)
-    if t.shape != x.shape:
-        raise ValueError("t and x must have the same shape")
+    x = as_signal(x)
+    t = as_times(t, x)
 
     total_energy = float(np.sum(x * x))
     residue = x.copy()

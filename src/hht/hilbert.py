@@ -25,6 +25,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+from ._input import as_signal
+
 
 class InstantaneousFrequency(NamedTuple):
     frequency: np.ndarray  # same unit as fs (cycles per unit time)
@@ -32,20 +34,9 @@ class InstantaneousFrequency(NamedTuple):
     phase: np.ndarray  # unwrapped phase in radians
 
 
-def _as_signal(x) -> np.ndarray:
-    x = np.asarray(x, dtype=float)
-    if x.ndim != 1:
-        raise ValueError("x must be 1-D")
-    if x.size < 2:
-        raise ValueError("x needs at least 2 samples")
-    if not np.all(np.isfinite(x)):
-        raise ValueError("x contains NaN or inf")
-    return x
-
-
 def analytic_signal(x) -> np.ndarray:
     """Return the complex analytic signal z = x + i H[x] (FFT method)."""
-    x = _as_signal(x)
+    x = as_signal(x, min_samples=2)
     n = x.size
     weights = np.zeros(n)
     weights[0] = 1.0  # DC is kept once
