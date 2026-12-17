@@ -31,7 +31,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from .hilbert import instantaneous_frequency
+from .analytic import instantaneous_frequency
 
 
 class HilbertSpectrum(NamedTuple):

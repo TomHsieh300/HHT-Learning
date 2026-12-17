@@ -6,7 +6,7 @@
 
 *另見：[analytic_signal.zh-TW.md](analytic_signal.zh-TW.md)、[bedrosian.zh-TW.md](bedrosian.zh-TW.md)、[nuttall.zh-TW.md](nuttall.zh-TW.md) 與 [huang_instantaneous_frequency.zh-TW.md](huang_instantaneous_frequency.zh-TW.md)（Huang 等人 2009 的其他 IF 方法）。*
 
-所有數字都來自 [`demo_hilbert_if.py`](demo_hilbert_if.py)，使用 `src/hht/hilbert.py` 中的
+所有數字都來自 [`demo_hilbert_if.py`](demo_hilbert_if.py)，使用 `src/hht/analytic.py` 中的
 `instantaneous_frequency()`：
 
 ```powershell

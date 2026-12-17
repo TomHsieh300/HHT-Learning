@@ -7,7 +7,7 @@
 *See also: [hilbert_transform_basics.md](hilbert_transform_basics.md) (definition, properties and proofs) and [analytic_signal.md](analytic_signal.md) (the complex representation); this page covers the discrete implementation.*
 
 Every number below is produced by [`demo_hilbert_if.py`](demo_hilbert_if.py)
-with the code in `src/hht/hilbert.py`:
+with the code in `src/hht/analytic.py`:
 
 ```powershell
 python docs/demo_hilbert_if.py     # prints the numbers, writes docs/figures/*.png
@@ -157,7 +157,7 @@ For $`N`$ samples, the FFT version applies the weights of $`2U(\omega)`$ to the 
 
 DC and Nyquist are their *own* conjugate mirror, so they are kept once, not
 doubled. Then `analytic_signal(x) = ifft(fft(x) * weights)`; `hilbert(x)` is its
-imaginary part. That is the whole implementation in `src/hht/hilbert.py`.
+imaginary part. That is the whole implementation in `src/hht/analytic.py`.
 
 Consequences, all measured in Exp H1:
 

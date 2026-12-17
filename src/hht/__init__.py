@@ -1,8 +1,8 @@
 """Hilbert-Huang Transform from scratch."""
 
-from .emd import EMDResult, emd, find_extrema
+from .decomposition import EMDResult, emd, find_extrema
 from .ensemble import EnsembleResult, ceemdan, eemd
-from .hilbert import (
+from .analytic import (
     InstantaneousFrequency,
     analytic_signal,
     hilbert,

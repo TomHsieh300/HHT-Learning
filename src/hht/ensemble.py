@@ -33,7 +33,7 @@ from typing import NamedTuple
 import numpy as np
 
 from ._input import as_signal, as_times
-from .emd import _is_exhausted, _made_no_progress, _sift, emd
+from .decomposition import _is_exhausted, _made_no_progress, _sift, emd
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 
 

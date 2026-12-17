@@ -23,7 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from hht import EMDOptions, analytic_signal, emd, find_extrema  # noqa: E402
-from hht.emd import _envelope, _sift  # noqa: E402
+from hht.decomposition import _envelope, _sift  # noqa: E402
 
 OUT = ROOT / "docs" / "figures"
 OUT.mkdir(parents=True, exist_ok=True)

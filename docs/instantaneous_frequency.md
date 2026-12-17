@@ -7,7 +7,7 @@
 *See also: [analytic_signal.md](analytic_signal.md), [bedrosian.md](bedrosian.md), [nuttall.md](nuttall.md) and [huang_instantaneous_frequency.md](huang_instantaneous_frequency.md) (the alternative IF methods of Huang et al. 2009).*
 
 All numbers come from [`demo_hilbert_if.py`](demo_hilbert_if.py), using
-`instantaneous_frequency()` from `src/hht/hilbert.py`:
+`instantaneous_frequency()` from `src/hht/analytic.py`:
 
 ```powershell
 python docs/demo_hilbert_if.py

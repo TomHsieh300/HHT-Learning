@@ -7,7 +7,7 @@
 *另見：[hilbert_transform_basics.zh-TW.md](hilbert_transform_basics.zh-TW.md)（定義、性質與證明）與 [analytic_signal.zh-TW.md](analytic_signal.zh-TW.md)（複數表示）；本頁談離散實作。*
 
 下文每個數字，都由 [`demo_hilbert_if.py`](demo_hilbert_if.py) 使用
-`src/hht/hilbert.py` 的程式碼產生：
+`src/hht/analytic.py` 的程式碼產生：
 
 ```powershell
 python docs/demo_hilbert_if.py     # 印出數值並產生 docs/figures/*.png
@@ -137,7 +137,7 @@ analytic signal 選出的是使複數訊號 $`ae^{i\theta}`$ **只含正頻率**
 
 DC 與 Nyquist 的鏡像就是它們自己，所以只保留一次，不加倍。接著
 `analytic_signal(x) = ifft(fft(x) * weights)`，`hilbert(x)` 是它的虛部。
-這就是 `src/hht/hilbert.py` 的全部實作。
+這就是 `src/hht/analytic.py` 的全部實作。
 
 Exp H1 中量測到的後果：
 
