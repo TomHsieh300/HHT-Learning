@@ -156,10 +156,19 @@ $`\sigma_\omega=1/(\sqrt2\,s)`$。改寫成使用該 wavelet 的頻率 $`f`$，
 相對的頻率解析度在每個頻率都相同，也就是 **constant-Q** 分析，其中
 $`Q=f/\sigma_f=\sqrt2\,\omega_0=8.5`$。低頻在頻率上解析得細、在時間上解析得粗；高頻則相反。較大的 $`\omega_0`$ 在每個頻率都給出較細的頻率解析度與較粗的時間解析度。
 
-**與加窗的 Fourier transform 比較。** 量測的動作是一樣的：把一個局部的振盪沿著訊號滑動、相乘、相加。
-加窗的（short-time）Fourier transform 用一個長度固定的 window（例如 Gabor transform 的 Gaussian window）乘上要檢驗頻率的 sinusoid；
-wavelet 則用 envelope 與振盪一起伸縮的 packet，所以 packet 內的振盪個數在每個頻率都相同。
-對 Gaussian window，兩者在某一個頻率上給出相同的核；差別只在 window 是否隨頻率改變。
+**與加窗的 Fourier transform 比較。**「切出一個 window 再做 FFT」是 short-time Fourier transform 的計算方式，
+但它算出來的是與一個 packet 的內積：
+
+```math
+S(\tau,f)=\int x(t)\,w(t-\tau)\,e^{-i2\pi ft}\,dt=\int x(t)\,\overline{\big[w(t-\tau)\,e^{i2\pi ft}\big]}\,dt ,
+```
+
+括號中的核，也就是 window $`w`$ 乘上要檢驗頻率的 sinusoid，就是一個 wave packet（Gabor atom）。所以量測的動作與第 2 節相同：
+把 packet 放在 $`\tau`$，與訊號相乘，再相加；這個和就是 coefficient，之後不會再對它做任何 transform
+（`tests/test_tfr.py` 檢驗了 [_tfr.py](_tfr.py) 的 STFT 的一個值就等於這個和）。差別在於 packet 如何隨頻率改變。
+STFT 的 window $`w`$ 長度固定，只有裡面的振盪改變，所以高頻時 window 內有很多個振盪，低頻時不到一個。
+wavelet transform 則讓 envelope 與振盪一起伸縮，所以 packet 內的振盪個數在每個頻率都相同。
+對 Gaussian window，兩者在某一個頻率上的核相同；差別只在 window 是否隨頻率改變。
 
 | | 加窗 Fourier（STFT） | wavelet（Morlet） |
 |---|---|---|

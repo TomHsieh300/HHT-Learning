@@ -196,11 +196,20 @@ $`Q=f/\sigma_f=\sqrt2\,\omega_0=8.5`$. Low frequencies are resolved finely in fr
 in time; high frequencies the other way round. A larger $`\omega_0`$ gives a finer frequency
 resolution and a coarser time resolution at every frequency.
 
-**Compared with the windowed Fourier transform.** The measurement is the same: slide a localised oscillation along
-the signal, multiply, add. The windowed (short-time) Fourier transform uses a window of one fixed length, such as the
-Gaussian window of a Gabor transform, times a sinusoid of the frequency being tested; the wavelet uses a packet whose envelope and
-oscillation are stretched together, so that the number of oscillations inside the packet is the same at every frequency.
-For a Gaussian window the two give the same kernel at one frequency; they differ in whether the window changes with the frequency.
+**Compared with the windowed Fourier transform.** "Cut out a window and take its FFT" is how the short-time Fourier
+transform is computed, but what it computes is an inner product with a packet:
+
+```math
+S(\tau,f)=\int x(t)\,w(t-\tau)\,e^{-i2\pi ft}\,dt=\int x(t)\,\overline{\big[w(t-\tau)\,e^{i2\pi ft}\big]}\,dt ,
+```
+
+where the kernel in brackets, a window $`w`$ times a sinusoid of the frequency being tested, is a wave packet (a Gabor atom). The
+measurement is therefore the same as in section 2: place a packet at $`\tau`$, multiply with the signal, add. The sum is the coefficient; nothing is
+transformed afterwards (`tests/test_tfr.py` checks that a value of the STFT of [_tfr.py](_tfr.py) equals this sum). The difference is in how the packet
+changes with the frequency. In the STFT the window $`w`$ has one fixed length and only the oscillation inside it changes, so that a
+high frequency fits many oscillations in the window and a low frequency fewer than one. In the wavelet transform the envelope and
+the oscillation are stretched together, so that the number of oscillations inside the packet is the same at every frequency. For a Gaussian
+window the two kernels are equal at one frequency; they differ in whether the window changes with the frequency.
 
 | | windowed Fourier (STFT) | wavelet (Morlet) |
 |---|---|---|

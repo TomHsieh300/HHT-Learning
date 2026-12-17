@@ -103,3 +103,14 @@ def test_the_rebuilt_signal_loses_a_constant_because_the_wavelet_has_zero_mean()
     x = np.cos(2 * np.pi * T)
     y = rebuild(cwt_complex(x + 1.0, FS, freqs, edge=4000), freqs)
     assert np.mean(y[300:-300]) == pytest.approx(0.0, abs=0.01)
+
+
+def test_an_stft_value_is_the_inner_product_with_a_windowed_sinusoid():
+    x = np.cos(2 * np.pi * 3.0 * T) + 0.5 * np.sin(2 * np.pi * 1.3 * T)
+    win, hop_s = 2.0, 0.05
+    freq, time, s = stft(x, FS, win, hop_s=hop_s)
+    n, col, row = int(win * FS), 40, 123
+    start = col * int(round(hop_s * FS))
+    j = np.arange(n)
+    kernel = np.hanning(n) * np.exp(2j * np.pi * freq[row] * j / FS)
+    assert s[row, col] == pytest.approx(abs(np.sum(x[start : start + n] * np.conj(kernel))), rel=1e-9)
