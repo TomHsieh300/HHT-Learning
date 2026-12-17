@@ -68,7 +68,7 @@ see the tutorials below.
 
 ### API
 
-Full reference (parameters, return types, errors): [docs/api.md](docs/api.md). How the package is
+Step-by-step walk through the pipeline: [docs/user_guide.md](docs/user_guide.md). Full reference (parameters, return types, errors): [docs/api.md](docs/api.md). How the package is
 built (modules, dependencies, UML and flow diagrams): [docs/architecture.md](docs/architecture.md).
 
 | Function | Purpose |
@@ -126,6 +126,7 @@ python docs/demo_emd_algorithms.py
 python docs/demo_huang_if.py
 python docs/demo_hilbert_spectrum.py
 python docs/demo_ensemble.py
+python docs/demo_user_guide.py
 ```
 
 ## Design choices worth knowing

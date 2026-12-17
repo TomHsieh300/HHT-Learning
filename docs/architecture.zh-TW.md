@@ -305,7 +305,7 @@ sequenceDiagram
 flowchart BT
     unit["單元測試：停止規則、選項、輸入邊界、spline"] --> prop["性質測試：IMF 加總等於 x、時間平移、零雜訊 ensemble 等於 EMD"]
     prop --> golden["golden test：固定 62 個公開 API 的輸出陣列"]
-    golden --> demos["slow 煙霧測試：23 支教材腳本都能執行"]
+    golden --> demos["slow 煙霧測試：24 支教材腳本都能執行"]
 ```
 
 | 層次 | 檔案 | 保護的對象 |

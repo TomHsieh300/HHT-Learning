@@ -63,7 +63,7 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 
 ### API
 
-完整參考（參數、回傳型別、錯誤）：[docs/api.zh-TW.md](docs/api.zh-TW.md)。套件如何組成
+一步步走完整條流程：[docs/user_guide.zh-TW.md](docs/user_guide.zh-TW.md)。完整參考（參數、回傳型別、錯誤）：[docs/api.zh-TW.md](docs/api.zh-TW.md)。套件如何組成
 （模組、相依關係、UML 與流程圖）：[docs/architecture.zh-TW.md](docs/architecture.zh-TW.md)。
 
 | 函式 | 用途 |
@@ -119,6 +119,7 @@ python docs/demo_emd_algorithms.py
 python docs/demo_huang_if.py
 python docs/demo_hilbert_spectrum.py
 python docs/demo_ensemble.py
+python docs/demo_user_guide.py
 ```
 
 ## 值得知道的設計選擇

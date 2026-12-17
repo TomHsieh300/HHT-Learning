@@ -1,0 +1,109 @@
+# 使用指南：從訊號到 Hilbert spectrum
+
+用單一入口 `decompose` 走完整條流程：選方法、取得 IMF、讀出頻率、建出頻譜。這是操作指南，不是推導；理論在[教材](../README.zh-TW.md#教材)，每個函式的規格在 [api.zh-TW.md](api.zh-TW.md)。下面所有數字都由 [demo_user_guide.py](demo_user_guide.py) 印出。
+
+* [五行完成整條流程](#五行完成整條流程)
+* [一個呼叫，四種方法](#一個呼叫四種方法)
+* [同一個訊號跑過四種方法](#同一個訊號跑過四種方法)
+* [該用哪一種方法？](#該用哪一種方法)
+* [可重現性與成本](#可重現性與成本)
+* [常見陷阱](#常見陷阱)
+* [重現這些數字](#重現這些數字)
+
+## 五行完成整條流程
+
+```python
+import numpy as np
+from hht import decompose, instantaneous_frequency, hilbert_spectrum, marginal_spectrum
+
+fs = 100.0
+t = np.arange(0, 20, 1 / fs)
+x = ...                                              # 你的等間隔取樣訊號
+
+res = decompose(x, t, method="ceemdan", n_ensemble=30, seed=0)   # IMF + residue
+f = instantaneous_frequency(res.imfs[1], fs)                      # 單一 IMF 的頻率、振幅、相位
+hs = hilbert_spectrum(res.imfs, fs, fmax=20.0, trim=100)          # 所有 IMF 的時間–頻率圖
+h = marginal_spectrum(hs)                                         # 各頻率上的權重
+```
+
+`trim=100` 會把每個 IMF 頭尾各 100 個樣本（這裡是 1 秒）排除：EMD 與以 FFT 實作的 Hilbert transform 在紀錄兩端都不可靠。
+
+## 一個呼叫，四種方法
+
+`decompose(x, t=None, *, method="emd", **options)` 呼叫同名函式，並原封不動回傳其結果：
+
+| `method` | 等同於 | 結果 | 可用的選項 |
+|---|---|---|---|
+| `"emd"`（預設） | `emd(x, t, ...)` | `EMDResult` | `max_imfs`、`sd_threshold`、`max_sifts`、`stopping`、`theta1`、`theta2`、`alpha`、`boundary`、`interpolation` |
+| `"eemd"` | `eemd(x, t, ...)` | `EnsembleResult` | `n_ensemble`、`noise_std`、`complementary`、`max_imfs`、`seed`、`sd_threshold`、`max_sifts`、`emd_options` |
+| `"ceemd"` | `eemd(x, t, complementary=True, ...)` | `EnsembleResult` | 同 `eemd`，但沒有 `complementary` |
+| `"ceemdan"` | `ceemdan(x, t, ...)` | `EnsembleResult` | 同 `eemd`，但沒有 `complementary` |
+
+兩種結果型別都有 `.imfs`（每列一個 IMF，最快的在最前面）與 `.residue`。只有 `EMDResult` 有 `.n_sifts`；只有 `EnsembleResult` 有 `.n_trials` 與 `.imfs_std`。傳入所選方法不接受的選項會得到 `TypeError`。
+
+## 同一個訊號跑過四種方法
+
+測試訊號是 0.5 Hz 的慢速正弦、一段只在 8 秒到 12 秒出現的 12 Hz burst，再加一點白雜訊（標準差 0.05）。這個 burst 是間歇性的，正是讓普通 EMD 發生 mode mixing 的典型做法。四種方法都用 `decompose` 在同一份資料上執行；ensemble 方法用 30 份加雜訊的副本（`ceemd`：15 次 draw，每次以 `+w` 與 `-w` 各用一次）。
+
+| 方法 | 結果型別 | IMF 數 | max&#124;sum − x&#124; | 與慢速正弦的相關 | 與 burst 的相關 | burst 出現在 IMF | 該 IMF 在 burst 之外的 rms |
+|---|---|---|---|---|---|---|---|
+| `emd` | `EMDResult` | 6 | 4.4e-16 | 0.798 | 0.960 | 1 | 0.043 |
+| `eemd` | `EnsembleResult` | 9 | 1.5e-01 | 0.990 | 0.958 | 2 | 0.026 |
+| `ceemd` | `EnsembleResult` | 9 | 8.9e-16 | 0.993 | 0.973 | 2 | 0.021 |
+| `ceemdan` | `EnsembleResult` | 8 | 4.4e-16 | 0.994 | 0.977 | 2 | 0.023 |
+
+![各方法中與 burst 最吻合的 IMF](figures/guide_methods.png)
+
+表中可以看到：
+
+* **四種方法都找得到 burst**（相關 0.96 到 0.98），所以在這個訊號上，burst 不是區分它們的關鍵。
+* **普通 EMD 最處理不好的是慢速正弦。** 在各 IMF 與 residue 之中，與它最吻合者的相關，`emd` 是 0.80，每個 ensemble 方法都是 0.99。
+* **雜訊的去向不同。** `emd` 的 burst IMF 是 IMF 1，而且還帶有較多背景雜訊（burst 之外的 rms 為 0.043）。ensemble 方法的 IMF 1 吸收了雜訊，burst 是 IMF 2，它在 burst 之外的 rms 較低（0.021 到 0.026）。
+* **`eemd` 不會精確加總。** `imfs.sum(0) + residue` 與 `x` 最多差 0.15，也就是加入雜訊的平均殘留。`ceemd` 把它抵消（到 9e-16），`ceemdan` 依建構方式就是精確的。
+* **IMF 的個數不同**（6、9、9、8），所以某方法的 IMF 2 不是另一個方法的 IMF 2。要依內容找出你要的 IMF，就像相關那幾欄所做的。
+
+沒有哪個方法在每一項都勝出。在 burst 之內，burst IMF 的瞬時振幅中位數，`emd` 是 0.51（真實振幅為 0.5），ensemble 方法卻只有 0.31 到 0.38；burst IMF 只含有真實 burst 在該處能量的 0.41 到 0.59（`emd` 是 1.04，因為它也含有雜訊）。其餘一部分落在 IMF 1：`eemd` 是 burst 能量的 18%，`ceemd` 是 14%，`ceemdan` 是 8%。ensemble 方法用振幅的保真度和速度，換來較好的分離與較乾淨的慢速成分。
+
+## 該用哪一種方法？
+
+| 情況 | 方法 | 理由 |
+|---|---|---|
+| 先看個大概、訊號乾淨，或需要速度 | `emd` | 只分解一次、確定性、重建精確。 |
+| 有間歇性成分或雜訊，且希望 IMF 加總等於 `x` | `ceemd` 或 `ceemdan` | mode mixing 較少；重建精確（或在捨入誤差內）。 |
+| 同上，且希望 mode 的個數不受雜訊 draw 影響 | `ceemdan` | 每個 mode 都是 `n_ensemble` 次 sift 的平均。它最慢。 |
+| 想要各 IMF 在各 trial 之間的離散程度 | `eemd` 或 `ceemd` | 它們回傳 `imfs_std`；`ceemdan` 回傳 `None`。 |
+| 單純平均即可，且可接受殘留雜訊 | `eemd` | 最簡單的 ensemble；重建誤差約為 `noise_std * std(x) / sqrt(n_ensemble)` 的量級。 |
+
+這些是出發點，不是規則。請用你的資料判斷結果：IMF 的頻率是否符合預期？改變 `seed` 或 `n_ensemble` 時，令人意外的那幾個 IMF 會不會消失？機制的推導見 [ensemble_emd.zh-TW.md](ensemble_emd.zh-TW.md)。
+
+## 可重現性與成本
+
+`emd` 是確定性的。ensemble 方法帶有隨機性，只有固定 `seed` 才能重現：
+
+| 方法 | 同一個 seed 跑兩次的最大 &#124;差異&#124; | seed 1 與 seed 2 的最大 &#124;差異&#124; |
+|---|---|---|
+| `emd` | 0 | 0 |
+| `eemd` | 0 | 0.47 |
+| `ceemd` | 0 | 0.42 |
+| `ceemdan` | 0 | 0.31 |
+
+結果要被引用時一定要給 `seed`，並同時報告 `n_ensemble` 與 `noise_std`。在只有幾秒的訊號上，不同 seed 之間出現這種大小的差異，表示雜訊輔助的方法對 draw 很敏感，所以要增加 `n_ensemble`，直到你在意的量不再變動為止。
+
+成本：ensemble 執行就是 `n_ensemble` 次分解（`ceemd` 是 draw 數的兩倍）。在這個 2000 個樣本、`n_ensemble=30` 的訊號上，`eemd` 與 `ceemd` 約為 `emd` 的 36 倍與 37 倍時間，`ceemdan` 約 63 倍（印出這些數字的那台機器上分別是 0.01 秒、0.37 秒、0.38 秒與 0.65 秒；倍數可作參考，秒數不能）。spline 求解器是 Python 迴圈，所以成本隨紀錄長度增加。
+
+## 常見陷阱
+
+* **不要對原始訊號直接取 instantaneous frequency。** 對這個雙成分訊號，它在 −4.6 Hz 到 +4.0 Hz 之間亂擺，毫無意義。要先分解，再對單一 IMF 使用：在 burst 之內，`ceemdan` 的 burst IMF 頻率中位數為 11.98 Hz。
+* **裁掉兩端。** `hilbert_spectrum(..., trim=...)` 會排除每個 IMF 的端點樣本。`trim=100` 時，無法放上網格的權重是 0.2%（`hs.dropped`）；`dropped` 很大表示輸入不是乾淨的 IMF 集合，或頻率範圍太窄。
+* **不要用編號在不同方法或不同 `seed` 之間比較 IMF**（見上文）。
+* **Hilbert 部分需要等間隔取樣。** `decompose` 接受不等間隔的 `t`，但 `instantaneous_frequency` 與 `hilbert_spectrum` 假設等間隔，並使用 `fs`。
+* **residue 也是分解的一部分。** 慢速成分可能落在 residue 而不是某個 IMF（上面與慢速正弦的相關就是因此把 residue 也算進去）。
+* **檢查你沒設定的選項。** 預設值（`sd_threshold=0.05`、mirror 邊界、cubic spline、`noise_std=0.2`、`n_ensemble=100`）是合理的起點，但並沒有為你的資料調過；EMD 那幾項的影響在 [emd_algorithms.zh-TW.md](emd_algorithms.zh-TW.md) 中量測過，ensemble 那幾項在 [ensemble_emd.zh-TW.md](ensemble_emd.zh-TW.md)。
+
+## 重現這些數字
+
+```powershell
+python docs/demo_user_guide.py
+```
+
+約需 30 秒，會印出本指南中的每個數字，並寫出 `docs/figures/guide_methods.png`。計時結果與機器有關。

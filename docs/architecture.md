@@ -319,7 +319,7 @@ estimates uncertainty on an instantaneous frequency (see the README).
 flowchart BT
     unit["unit tests: stopping rules, options, input boundary, spline"] --> prop["property tests: IMFs sum to x, time shift, zero-noise ensemble equals EMD"]
     prop --> golden["golden test: 62 pinned arrays from the public API"]
-    golden --> demos["slow smoke test: all 23 tutorial scripts run"]
+    golden --> demos["slow smoke test: all 24 tutorial scripts run"]
 ```
 
 | Layer | Files | What it protects |
