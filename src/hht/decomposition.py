@@ -90,7 +90,7 @@ def _envelope(
     t: np.ndarray,
     x: np.ndarray,
     idx: np.ndarray,
-    opts: EMDOptions,
+    opts: EMDOptions = EMDOptions(),  # frozen, so a shared default is safe
 ) -> np.ndarray:
     if opts.boundary == "mirror":
         kx, ky = _mirror_extend(t, idx, x)

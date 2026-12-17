@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "docs"))
 
 import demo_emd_algorithms as D  # noqa: E402
 from hht import emd, find_extrema  # noqa: E402
-from hht.emd import _envelope  # noqa: E402
+from hht.decomposition import _envelope  # noqa: E402
 
 X3, H, T, HI, LO, CORE = D.X3, D.H, D.T, D.HI, D.LO, D.CORE
 rms, sigma_of, orthogonality, n_extrema = D.rms, D.sigma_of, D.orthogonality, D.n_extrema

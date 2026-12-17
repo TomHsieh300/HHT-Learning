@@ -77,7 +77,7 @@ x = np.cos(2 * np.pi * t8) + 0.3 * np.cos(2 * np.pi * 9 * t8)
 mx, mn = find_extrema(x)
 f = instantaneous_frequency(x, FS).frequency[100:-100]
 mean_env = None
-from hht.emd import _envelope  # noqa: E402
+from hht.decomposition import _envelope  # noqa: E402
 mean_env = 0.5 * (_envelope(t8, x, mx) + _envelope(t8, x, mn))
 slow = np.cos(2 * np.pi * t8)
 print(f"Ex2 signal C: mean of slow wave, interior = {np.mean(slow[100:-100]):.2e}; "

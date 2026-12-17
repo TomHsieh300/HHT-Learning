@@ -33,7 +33,7 @@ from hht import (  # noqa: E402
     instantaneous_frequency,
     marginal_spectrum,
 )
-from hht.emd import _envelope  # noqa: E402
+from hht.decomposition import _envelope  # noqa: E402
 
 # ------------------------------------------------------------------ Ex 1
 print("== Ex 1")
