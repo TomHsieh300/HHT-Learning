@@ -3,9 +3,9 @@
 EMD builds its upper/lower envelopes by interpolating the local extrema with a
 cubic spline. SciPy is deliberately not used so that every step is visible.
 
-The one Python loop that dominates the cost on noisy signals, the tridiagonal
-solve, can optionally be compiled with numba: set the environment variable
-HHT_NUMBA=1. The compiled function is the same code, compiled without
+The two steps that dominate the cost, the tridiagonal solve (a Python loop) and
+the evaluation of the spline at every sample, can optionally be compiled with
+numba: set the environment variable HHT_NUMBA=1. The compiled function is the same code, compiled without
 fastmath so floating-point operations keep their order. That is a property of
 the compiler, not a guarantee of this package: tests/test_spline_accel.py
 asserts array_equal between the two paths, so run it on a platform you rely
@@ -15,11 +15,13 @@ second, which is more than a short decomposition costs.
 
 from __future__ import annotations
 
+import math
 import os
 
 import numpy as np
 
 _compiled = None  # the numba-compiled _thomas, built on first use when HHT_NUMBA=1
+_compiled_eval = None  # the numba-compiled _eval_sorted, likewise
 
 
 def _thomas(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarray) -> np.ndarray:
@@ -44,18 +46,82 @@ def _thomas(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarray) -> np.nd
     return x
 
 
+def _numba_requested() -> bool:
+    return os.environ.get("HHT_NUMBA") == "1"
+
+
+def _njit():
+    """numba.njit, or an ImportError that says why numba was needed."""
+    try:
+        from numba import njit
+    except ImportError as exc:
+        raise ImportError("HHT_NUMBA=1 needs numba: pip install numba") from exc
+    return njit
+
+
 def _solve_tridiagonal(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarray) -> np.ndarray:
     """Solve a tridiagonal system with _thomas, compiled by numba when HHT_NUMBA=1."""
     global _compiled
-    if os.environ.get("HHT_NUMBA") != "1":
+    if not _numba_requested():
         return _thomas(a, b, c, d)
     if _compiled is None:
-        try:
-            from numba import njit
-        except ImportError as exc:
-            raise ImportError("HHT_NUMBA=1 needs numba: pip install numba") from exc
-        _compiled = njit(cache=True)(_thomas)
+        _compiled = _njit()(cache=True)(_thomas)
     return _compiled(a, b, c, d)
+
+
+def _second_derivatives(yk: np.ndarray, h: np.ndarray) -> np.ndarray:
+    """M[i], the second derivative of the natural spline at knot i (zero at both ends)."""
+    n = yk.size
+    m = np.zeros(n)
+    if n >= 3:
+        slope = np.diff(yk) / h
+        sub = h[:-1].copy()
+        diag = 2.0 * (h[:-1] + h[1:])
+        sup = h[1:].copy()
+        rhs = 6.0 * (slope[1:] - slope[:-1])
+        m[1:-1] = _solve_tridiagonal(sub, diag, sup, rhs)
+    return m
+
+
+def _evaluate(xk, yk, m, h, xq) -> np.ndarray:
+    """The spline at xq, given the knots, their second derivatives m and the knot spacings h."""
+    i = np.clip(np.searchsorted(xk, xq, side="right") - 1, 0, xk.size - 2)
+    hi = h[i]
+    a = (xk[i + 1] - xq) / hi
+    b = (xq - xk[i]) / hi
+    return a * yk[i] + b * yk[i + 1] + ((a**3 - a) * m[i] + (b**3 - b) * m[i + 1]) * hi**2 / 6.0
+
+
+def _eval_sorted(xk, yk, m, h, xq):
+    """_evaluate as one loop, for queries in increasing order (what numba compiles).
+
+    The interval of each query is found by moving on from the previous one instead
+    of searching, and a**3 is math.pow(a, 3.0): that is what NumPy computes for
+    `a**3`, whereas a*a*a rounds differently in the last bit.
+    """
+    n = xk.size
+    out = np.empty(xq.size)
+    i = 0
+    for j in range(xq.size):
+        q = xq[j]
+        while i < n - 2 and xk[i + 1] <= q:
+            i += 1
+        hh = h[i]
+        a = (xk[i + 1] - q) / hh
+        b = (q - xk[i]) / hh
+        out[j] = (
+            a * yk[i]
+            + b * yk[i + 1]
+            + ((math.pow(a, 3.0) - a) * m[i] + (math.pow(b, 3.0) - b) * m[i + 1]) * (hh * hh) / 6.0
+        )
+    return out
+
+
+def _evaluate_compiled(xk, yk, m, h, xq):
+    global _compiled_eval
+    if _compiled_eval is None:
+        _compiled_eval = _njit()(cache=True)(_eval_sorted)
+    return _compiled_eval(xk, yk, m, h, xq)
 
 
 def natural_cubic_spline(xk, yk, xq) -> np.ndarray:
@@ -82,18 +148,7 @@ def natural_cubic_spline(xk, yk, xq) -> np.ndarray:
     if np.any(h <= 0):
         raise ValueError("knot positions must be strictly increasing")
 
-    # M[i] = second derivative at knot i; natural ends: M[0] = M[-1] = 0.
-    m = np.zeros(n)
-    if n >= 3:
-        slope = np.diff(yk) / h
-        sub = h[:-1].copy()
-        diag = 2.0 * (h[:-1] + h[1:])
-        sup = h[1:].copy()
-        rhs = 6.0 * (slope[1:] - slope[:-1])
-        m[1:-1] = _solve_tridiagonal(sub, diag, sup, rhs)
-
-    i = np.clip(np.searchsorted(xk, xq, side="right") - 1, 0, n - 2)
-    hi = h[i]
-    a = (xk[i + 1] - xq) / hi
-    b = (xq - xk[i]) / hi
-    return a * yk[i] + b * yk[i + 1] + ((a**3 - a) * m[i] + (b**3 - b) * m[i + 1]) * hi**2 / 6.0
+    m = _second_derivatives(yk, h)
+    if _numba_requested() and xq.ndim == 1 and bool(np.all(xq[1:] >= xq[:-1])):
+        return _evaluate_compiled(xk, yk, m, h, xq)  # sorted 1-D queries, which is what EMD passes
+    return _evaluate(xk, yk, m, h, xq)

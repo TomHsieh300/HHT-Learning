@@ -50,3 +50,83 @@ def test_only_the_value_1_turns_numba_on(monkeypatch, value):
     monkeypatch.setenv("HHT_NUMBA", value)
     monkeypatch.setitem(__import__("sys").modules, "numba", None)
     np.testing.assert_array_equal(_solve_tridiagonal(*system(5)), _thomas(*system(5)))
+
+
+# ---------- the evaluation of the spline ----------
+
+from hht.spline import _eval_sorted, _evaluate, _second_derivatives, natural_cubic_spline  # noqa: E402
+
+
+def knots(n, seed=0):
+    rng = np.random.default_rng(seed)
+    xk = np.cumsum(0.2 + rng.random(n))
+    return xk, rng.standard_normal(n)
+
+
+def queries(xk, seed=0):
+    rng = np.random.default_rng(seed)
+    inside = np.sort(rng.uniform(xk[0], xk[-1], 200))
+    around = np.array([xk[0] - 1.0, xk[0] - 1e-9, xk[0], xk[-1], xk[-1] + 1e-9, xk[-1] + 2.0])
+    return np.sort(np.concatenate([inside, xk, xk, around]))  # on the knots, repeated, outside
+
+
+@pytest.mark.parametrize("n", [2, 3, 4, 10, 200])
+def test_the_sorted_walk_finds_the_same_intervals_as_a_binary_search(n):
+    xk, yk = knots(n, seed=n)
+    xq = queries(xk, seed=n)
+    h = np.diff(xk)
+    m = _second_derivatives(yk, h)
+    np.testing.assert_allclose(_eval_sorted(xk, yk, m, h, xq), _evaluate(xk, yk, m, h, xq), rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize("n", [2, 3, 4, 10, 500, 6000])
+def test_numba_evaluation_is_bit_for_bit_the_numpy_evaluation(monkeypatch, n):
+    pytest.importorskip("numba")
+    xk, yk = knots(n, seed=n)
+    xq = queries(xk, seed=n)
+    monkeypatch.delenv("HHT_NUMBA", raising=False)
+    want = natural_cubic_spline(xk, yk, xq)
+    monkeypatch.setenv("HHT_NUMBA", "1")
+    monkeypatch.setattr(spline, "_compiled_eval", None)
+    np.testing.assert_array_equal(natural_cubic_spline(xk, yk, xq), want)
+    assert spline._compiled_eval is not None  # the compiled evaluation really ran
+
+
+def test_numba_is_not_loaded_for_the_evaluation_unless_asked_for(monkeypatch):
+    monkeypatch.delenv("HHT_NUMBA", raising=False)
+    monkeypatch.setattr(spline, "_compiled_eval", None)
+    xk, yk = knots(10)
+    natural_cubic_spline(xk, yk, queries(xk))
+    assert spline._compiled_eval is None
+
+
+@pytest.mark.parametrize("kind", ["unsorted", "2-D", "nan", "empty", "scalar"])
+def test_queries_the_compiled_walk_cannot_take_still_work(monkeypatch, kind):
+    pytest.importorskip("numba")
+    xk, yk = knots(20)
+    base = queries(xk)
+    xq = {
+        "unsorted": base[::-1].copy(),
+        "2-D": base[: base.size // 2 * 2].reshape(2, -1),
+        "nan": np.concatenate([base[:5], [np.nan], base[5:]]),
+        "empty": np.empty(0),
+        "scalar": np.float64(base[7]),
+    }[kind]
+    monkeypatch.delenv("HHT_NUMBA", raising=False)
+    want = natural_cubic_spline(xk, yk, xq)
+    monkeypatch.setenv("HHT_NUMBA", "1")
+    np.testing.assert_array_equal(natural_cubic_spline(xk, yk, xq), want)
+
+
+def test_emd_gives_the_same_imfs_with_numba_on_and_off(monkeypatch):
+    pytest.importorskip("numba")
+    from hht import emd
+
+    t = np.arange(3000) / 100.0
+    x = np.sin(2 * np.pi * 5 * t) + 1.5 * np.sin(2 * np.pi * 0.7 * t) + 0.3 * np.random.default_rng(0).standard_normal(t.size)
+    monkeypatch.delenv("HHT_NUMBA", raising=False)
+    off = emd(x)
+    monkeypatch.setenv("HHT_NUMBA", "1")
+    on = emd(x)
+    np.testing.assert_array_equal(on.imfs, off.imfs)
+    np.testing.assert_array_equal(on.residue, off.residue)
