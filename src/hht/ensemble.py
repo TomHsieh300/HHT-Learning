@@ -33,7 +33,7 @@ from typing import NamedTuple
 import numpy as np
 
 from ._input import as_signal, as_times
-from .emd import _sift, emd, find_extrema
+from .emd import _is_exhausted, _made_no_progress, _sift, emd
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 
 
@@ -44,18 +44,23 @@ class EnsembleResult(NamedTuple):
     n_trials: int  # number of decompositions that were averaged
 
 
-def _check(x, t, n_ensemble, noise_std):
+def _default_max_imfs(n: int) -> int:
+    return max(1, int(np.floor(np.log2(n))) - 1)
+
+
+def _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options):
+    """Check the arguments shared by eemd and ceemdan; return x, t, options, mode count."""
     x = as_signal(x, min_samples=8)
     t = as_times(t, x)
     if n_ensemble < 1:
         raise ValueError("n_ensemble must be at least 1")
     if not noise_std >= 0:
         raise ValueError("noise_std must be non-negative")
-    return x, t
-
-
-def _default_max_imfs(n: int) -> int:
-    return max(1, int(np.floor(np.log2(n))) - 1)
+    opts = EMDOptions.coerce(emd_options)
+    k_max = _default_max_imfs(x.size) if max_imfs is None else int(max_imfs)
+    if k_max < 1:
+        raise ValueError("max_imfs must be at least 1")
+    return x, t, opts, k_max
 
 
 def eemd(
@@ -92,12 +97,8 @@ def eemd(
     rounding (CEEMD). `imfs_std` is the standard deviation of each IMF over the
     trials, a (noisy) indication of how stable each mode is.
     """
-    x, t = _check(x, t, n_ensemble, noise_std)
-    opts = EMDOptions.coerce(emd_options)
+    x, t, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
     rng = np.random.default_rng(seed)
-    k_max = _default_max_imfs(x.size) if max_imfs is None else int(max_imfs)
-    if k_max < 1:
-        raise ValueError("max_imfs must be at least 1")
     scale = noise_std * float(np.std(x))
     signs = (1.0, -1.0) if complementary else (1.0,)
 
@@ -126,6 +127,19 @@ def _noise_modes(w: np.ndarray, t: np.ndarray, k_max: int, sd_threshold: float, 
     out = np.zeros((k_max, w.size))
     out[: r.imfs.shape[0]] = r.imfs
     return out
+
+
+def _ceemdan_stage(residue, k, noises, noise_std, t, sd_threshold, max_sifts, opts):
+    """Average of the local means of residue + (k-th noise mode) over all draws."""
+    sigma = noise_std * float(np.std(residue))
+    mean_local = np.zeros(residue.size)
+    for modes in noises:
+        e = modes[k]
+        s = float(np.std(e))
+        y = residue + (np.zeros(residue.size) if s == 0.0 else (sigma / s) * e)
+        h, _ = _sift(t, y, sd_threshold, max_sifts, opts)
+        mean_local += y - h
+    return mean_local / len(noises)
 
 
 def ceemdan(
@@ -158,40 +172,25 @@ def ceemdan(
     `imfs_std` is None (the spread over draws is not defined per mode here).
     `emd_options` takes the same extra keywords as in eemd.
     """
-    x, t = _check(x, t, n_ensemble, noise_std)
-    opts = EMDOptions.coerce(emd_options)
+    x, t, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
     rng = np.random.default_rng(seed)
-    k_max = _default_max_imfs(x.size) if max_imfs is None else int(max_imfs)
-    if k_max < 1:
-        raise ValueError("max_imfs must be at least 1")
 
     noises = [
         _noise_modes(rng.standard_normal(x.size), t, k_max + 1, sd_threshold, max_sifts, opts)
         for _ in range(n_ensemble)
     ]
 
-    def noise_term(i: int, k: int, sigma: float) -> np.ndarray:
-        e = noises[i][k]
-        s = float(np.std(e))
-        return np.zeros(x.size) if s == 0.0 else (sigma / s) * e
-
     residue = x.copy()
     imfs: list[np.ndarray] = []
     total_energy = float(np.sum(x * x))
     while len(imfs) < k_max:
-        maxima, minima = find_extrema(residue)
-        if maxima.size + minima.size < 3 or float(np.sum(residue**2)) <= 1e-24 * total_energy:
+        if _is_exhausted(residue, total_energy):
             break
-        sigma = noise_std * float(np.std(residue))
-        k = len(imfs)
-        mean_local = np.zeros(x.size)
-        for i in range(n_ensemble):
-            y = residue + noise_term(i, k, sigma)
-            h, _ = _sift(t, y, sd_threshold, max_sifts, opts)
-            mean_local += y - h
-        new_residue = mean_local / n_ensemble
+        new_residue = _ceemdan_stage(
+            residue, len(imfs), noises, noise_std, t, sd_threshold, max_sifts, opts
+        )
         mode = residue - new_residue
-        if float(np.sum(mode**2)) <= 1e-20 * float(np.sum(residue**2)):
+        if _made_no_progress(mode, residue):
             break
         imfs.append(mode)
         residue = new_residue

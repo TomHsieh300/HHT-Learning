@@ -103,6 +103,46 @@ def _envelope(
     return natural_cubic_spline(kx, ky, t)
 
 
+def _is_exhausted(residue: np.ndarray, total_energy: float) -> bool:
+    """True when the residue is monotonic (< 3 extrema) or only rounding noise is left."""
+    maxima, minima = find_extrema(residue)
+    return bool(
+        maxima.size + minima.size < 3 or float(np.sum(residue * residue)) <= 1e-24 * total_energy
+    )
+
+
+def _made_no_progress(mode: np.ndarray, residue: np.ndarray) -> bool:
+    """True when sifting collapsed to rounding noise.
+
+    The residue is then already as simple as EMD can make it. Without this guard
+    a smooth residue that still has >= 3 tiny wiggles would loop forever.
+    """
+    return float(np.sum(mode * mode)) <= 1e-20 * float(np.sum(residue * residue))
+
+
+def _sd_converged(h: np.ndarray, mean: np.ndarray, sd_threshold: float) -> bool:
+    """Huang's SD test: the mean envelope carries a negligible share of h's energy."""
+    energy = float(np.sum(h * h))
+    sd = float(np.sum(mean * mean)) / energy if energy > 0.0 else 0.0
+    return sd < sd_threshold
+
+
+def _rilling_converged(
+    h: np.ndarray, upper: np.ndarray, lower: np.ndarray, n_extrema: int, opts: EMDOptions
+) -> bool:
+    """Rilling-Flandrin test, sigma = |mean| / amplitude (see the module docstring)."""
+    mean = 0.5 * (upper + lower)
+    amp = 0.5 * (upper - lower)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        sigma = np.where(amp > 0.0, np.abs(mean) / amp, np.inf)
+    n_zc = int(np.sum(h[:-1] * h[1:] < 0))
+    return bool(
+        abs(n_extrema - n_zc) <= 1
+        and np.mean(sigma < opts.theta1) >= 1.0 - opts.alpha
+        and np.all(sigma < opts.theta2)
+    )
+
+
 def _sift(
     t: np.ndarray,
     x: np.ndarray,
@@ -121,19 +161,9 @@ def _sift(
         lower = _envelope(t, h, minima, opts)
         mean = 0.5 * (upper + lower)
         if opts.stopping == "rilling":
-            amp = 0.5 * (upper - lower)
-            with np.errstate(divide="ignore", invalid="ignore"):
-                sigma = np.where(amp > 0.0, np.abs(mean) / amp, np.inf)
-            n_zc = int(np.sum(h[:-1] * h[1:] < 0))
-            converged = bool(
-                abs(maxima.size + minima.size - n_zc) <= 1
-                and np.mean(sigma < opts.theta1) >= 1.0 - opts.alpha
-                and np.all(sigma < opts.theta2)
-            )
+            converged = _rilling_converged(h, upper, lower, maxima.size + minima.size, opts)
         else:
-            energy = float(np.sum(h * h))
-            sd = float(np.sum(mean * mean)) / energy if energy > 0.0 else 0.0
-            converged = sd < sd_threshold
+            converged = _sd_converged(h, mean, sd_threshold)
         h = h - mean
         done += 1
         if converged:
@@ -186,16 +216,10 @@ def emd(
     n_sifts: list[int] = []
 
     while max_imfs is None or len(imfs) < max_imfs:
-        maxima, minima = find_extrema(residue)
-        if maxima.size + minima.size < 3:
-            break
-        if float(np.sum(residue * residue)) <= 1e-24 * total_energy:
+        if _is_exhausted(residue, total_energy):
             break
         imf, done = _sift(t, residue, sd_threshold, max_sifts, opts)
-        # No progress: sifting collapsed to rounding noise, so the residue is
-        # already as simple as EMD can make it. Without this guard a smooth
-        # residue that still has >= 3 tiny wiggles would loop forever.
-        if float(np.sum(imf * imf)) <= 1e-20 * float(np.sum(residue * residue)):
+        if _made_no_progress(imf, residue):
             break
         imfs.append(imf)
         n_sifts.append(done)
