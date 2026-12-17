@@ -80,35 +80,41 @@ root-mean-square 差是 0.353 Hz，而 D 的精確頻率與漂移載波 $`1+0.1t
 ## 5. Noise
 
 chirp B 加上標準差為 $`\sigma`$ 的 white noise（chirp 的振幅從 1 成長到 2）。
-rms 誤差與 median absolute error，單位 Hz（取 10 次 noise realisation 的 median；EEMD 用 50 個 member、
+rms 誤差與 median absolute error，單位 Hz（取 10 次 noise realisation 的 median；EEMD 與 CEEMDAN 用 50 個 member、
 noise 0.2，取 5 次）。HHT 那一欄用能量最大的 IMF，與另外兩者取最大值是同一類規則；「best IMF」用最接近
 無 noise chirp 的 IMF，這只有在測試中才做得到。
 
-| $`\sigma`$ | STFT 4 s | wavelet | HHT, EMD | HHT, EMD, best IMF | HHT, EEMD |
-|---|---|---|---|---|---|
-| 0 | 0.002 / 0.002 | 0.003 / 0.002 | 0.003 / 0.001 | 0.003 / 0.001 | 4.884 / 0.216 |
-| 0.3 | 0.004 / 0.003 | 0.010 / 0.007 | 9.539 / 5.695 | 9.539 / 5.695 | 0.293 / 0.167 |
-| 1.0 | 0.013 / 0.008 | 0.034 / 0.022 | 3.123 / 0.699 | 3.123 / 0.699 | 2.042 / 0.575 |
-| 2.0 | 0.026 / 0.016 | 1.082 / 0.046 | 28.27 / 27.73 | 3.767 / 1.531 | 28.80 / 28.54 |
+| $`\sigma`$ | STFT 4 s | wavelet | HHT, EMD | HHT, EMD, best IMF | HHT, EEMD | HHT, CEEMDAN |
+|---|---|---|---|---|---|---|
+| 0 | 0.002 / 0.002 | 0.003 / 0.002 | 0.003 / 0.001 | 0.003 / 0.001 | 4.884 / 0.216 | 0.049 / 0.034 |
+| 0.3 | 0.004 / 0.003 | 0.010 / 0.007 | 9.539 / 5.695 | 9.539 / 5.695 | 0.293 / 0.167 | 0.253 / 0.139 |
+| 1.0 | 0.013 / 0.008 | 0.034 / 0.022 | 3.123 / 0.699 | 3.123 / 0.699 | 2.042 / 0.575 | 2.176 / 0.574 |
+| 2.0 | 0.026 / 0.016 | 1.082 / 0.046 | 28.27 / 27.73 | 3.767 / 1.531 | 28.80 / 28.54 | 28.80 / 28.69 |
 
 （rms / median absolute error。）**這是 HHT 最弱的地方。** STFT 與 wavelet transform 隨 noise 平緩地變差。
 EMD 在 $`\sigma=0.3`$ 就已失敗，這個 noise 的功率不到 chirp 的十分之一：chirp 的能量散布在好幾個 IMF 上
 （在 $`\sigma=0.3`$ 的某一次 realisation，IMF 的能量是 119、1431、1296、395，median frequency 是
 28、7.6、2.2 與 1.2 Hz：沒有一個跟著 chirp 從 1 Hz 走到 5 Hz），而含有 noise 的 IMF，其
 instantaneous frequency 有很大的 spike，這就是為什麼在 $`\sigma=1`$ 時 rms 誤差（3.123）遠大於
-median（0.699）。EEMD 在 $`\sigma=0.3`$ 有幫助（0.293 Hz），在其他情況則不可靠，甚至對無 noise 的訊號，
-它能量最大的 IMF 也不見得帶有 chirp（rms 4.884，median 0.216）。EMD 的 noise 問題正是發展 ensemble
-方法（[EEMD](ensemble_emd.zh-TW.md)）的原因，而即使是這些方法，在這裡也比不上單純的 spectrogram。
+median（0.699）。EEMD 與 CEEMDAN 在 $`\sigma=0.3`$ 有幫助（0.293 與 0.253 Hz），在其他情況則不可靠。對無 noise 的訊號，
+CEEMDAN 是準確的（rms 0.049），但 EEMD 能量最大的 IMF 不見得帶有 chirp（rms 4.884，median 0.216）。
+EMD 的 noise 問題正是發展 ensemble 方法（[EEMD](ensemble_emd.zh-TW.md)、[CEEMDAN](ensemble_emd.zh-TW.md)）的原因，
+而即使是這些方法，在這裡也比不上單純的 spectrogram。
 
 ## 6. 相近的單音，與 linearity
 
 兩個等振幅的單音，1 Hz 與 $`r`$ Hz，長 60 s：
 
-| $`r`$ | Fourier spectrum (Hann) | EMD：IMF 1 與 1 Hz 單音的 rms 差（單音的 rms 是 0.707） |
-|---|---|---|
-| 0.35 | 2 peaks | 0.007（單音被還原） |
-| 0.6 | 2 peaks | 0.607（沒有分開） |
-| 0.8 | 2 peaks | 0.704（沒有分開） |
+| $`r`$ | Fourier spectrum (Hann) | EMD：IMF 1 | EEMD：best IMF | CEEMDAN：best IMF |
+|---|---|---|---|---|
+| 0.35 | 2 peaks | 0.007（單音被還原） | 0.038 | 0.261 |
+| 0.6 | 2 peaks | 0.607（沒有分開） | 0.550 | 0.390 |
+| 0.8 | 2 peaks | 0.704（沒有分開） | 0.619 | 0.614 |
+
+表中數字是與 1 Hz 單音的 rms 差（單音的 rms 是 0.707）。ensemble 方法（50 個 member，noise 0.2）的 IMF 1
+有一部分來自加入的 noise，在每個 $`r`$ 下它與單音的差都是 0.707，所以這兩欄取所有 IMF 中最接近單音的那一個，
+這只有在測試中才做得到。即使如此，$`r=0.6`$ 與 $`0.8`$ 時沒有任何 IMF 能還原單音，而在 $`r=0.35`$ 時
+CEEMDAN 比單純的 EMD 更差。
 
 資料夠多時，Fourier transform 能解析 EMD 分不開的單音，在振幅比為一的情況下（Rilling and Flandrin, 2008）。
 混合物被當成帶有 beat 的一個 IMF 傳下去。

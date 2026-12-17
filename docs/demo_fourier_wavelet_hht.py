@@ -23,7 +23,7 @@ from _tfr import cwt, ridge, stft  # noqa: E402
 from demo_nonlinear_nonstationary import (  # noqa: E402
     FS, T, linear_nonstationary, nonlinear_nonstationary, nonlinear_stationary, true_frequency_nonlinear,
 )
-from hht import eemd, emd, hilbert_spectrum, instantaneous_frequency  # noqa: E402
+from hht import ceemdan, eemd, emd, hilbert_spectrum, instantaneous_frequency  # noqa: E402
 
 OUT = ROOT / "docs" / "figures"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -97,7 +97,7 @@ def noise_errors(sd, trials=10, eemd_trials=5, seed=0):
 
     Returns {method: (median over trials of the rms error, median over trials of the median |error|)}.
     The single IMF used by HHT is the most energetic one; 'HHT (EMD, best IMF)' picks the IMF closest
-    to the noise-free chirp, which is possible only in a test. EEMD uses 50 members, noise_std 0.2.
+    to the noise-free chirp, which is possible only in a test. EEMD and CEEMDAN use 50 members, noise_std 0.2.
     """
     rng = np.random.default_rng(seed)
     exact = 1 + 0.2 * T
@@ -119,7 +119,25 @@ def noise_errors(sd, trials=10, eemd_trials=5, seed=0):
         if k < eemd_trials:
             imfs = eemd(x, t=T, n_ensemble=50, noise_std=0.2, seed=k).imfs
             add("HHT (EEMD)", instantaneous_frequency(_most_energetic(imfs), FS).frequency)
+            imfs = ceemdan(x, t=T, n_ensemble=50, noise_std=0.2, seed=k).imfs
+            add("HHT (CEEMDAN)", instantaneous_frequency(_most_energetic(imfs), FS).frequency)
     return {name: (float(np.median([a for a, _ in v])), float(np.median([b for _, b in v]))) for name, v in acc.items()}
+
+
+def close_tone_errors(r, duration=60.0, seed=0):
+    """Two equal tones (1 Hz and r Hz): per method, the rms difference from the 1 Hz tone of IMF 1 and of the best IMF.
+
+    The best IMF is the one closest to the true tone, which is possible only in a test.
+    Returns {method: (IMF 1, best IMF)}.
+    """
+    t = np.arange(0, duration, 1 / FS)
+    x1, x2 = np.cos(2 * np.pi * t), np.cos(2 * np.pi * r * t)
+    out = {}
+    for name, f in (("EMD", emd), ("EEMD", eemd), ("CEEMDAN", ceemdan)):
+        kw = {} if name == "EMD" else {"n_ensemble": 50, "noise_std": 0.2, "seed": seed}
+        errors = [rms((imf - x1)[1000:-1000]) for imf in f(x1 + x2, t=t, **kw).imfs]
+        out[name] = (errors[0], min(errors))
+    return out
 
 
 def crossing_chirps():

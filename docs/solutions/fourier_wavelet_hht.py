@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "docs"))
 
 from demo_fourier_wavelet_hht import (  # noqa: E402
-    FS, T, crossing_chirps, crossing_summary, exact_frequencies, jump_errors, noise_errors, ridge_errors, rms,
+    FS, T, close_tone_errors, crossing_chirps, crossing_summary, exact_frequencies, jump_errors, noise_errors, ridge_errors, rms,
 )
 from demo_nonlinear_nonstationary import linear_nonstationary, nonlinear_nonstationary, nonlinear_stationary  # noqa: E402
 from hht import emd, instantaneous_frequency  # noqa: E402
@@ -31,7 +31,7 @@ print("== Ex 2: a tone that jumps from 1 Hz to 3 Hz at t = 10 s; rms error (Hz) 
 print(" ", {k: round(v, 3) for k, v in jump_errors().items()})
 print("  outside the jump (5 s to 8 s):", {k: round(v, 3) for k, v in jump_errors(5.0, 8.0).items()})
 
-print("== Ex 3: chirp B plus white noise of standard deviation s: ridge error (Hz), median over 10 trials (5 for EEMD)")
+print("== Ex 3: chirp B plus white noise of standard deviation s: ridge error (Hz), median over 10 trials (5 for EEMD and CEEMDAN)")
 print("   each entry is (rms error, median |error|); HHT uses the most energetic IMF unless stated")
 for sd in (0.0, 0.3, 1.0, 2.0):
     res = noise_errors(sd, trials=10 if sd else 3)
@@ -54,6 +54,9 @@ for r in (0.35, 0.6, 0.8):
     n_peaks = sum(1 for i in range(1, len(s_) - 1) if s_[i] > s_[i - 1] and s_[i] >= s_[i + 1] and s_[i] > 0.5 * s_.max())
     print(f"  r = {r}: EMD IMF 1 differs from the 1 Hz tone by rms {rms((res.imfs[0] - x1)[1000:-1000]):.3f}"
           f" (the tone's own rms is {rms(x1):.3f}); Fourier spectrum (Hann, 60 s) has {n_peaks} peaks")
+print("  EMD, EEMD and CEEMDAN (50 members, noise 0.2): rms difference from the 1 Hz tone of (IMF 1, best IMF)")
+for r in (0.35, 0.6, 0.8):
+    print(f"  r = {r}:", {k: (round(a, 3), round(b, 3)) for k, (a, b) in close_tone_errors(r).items()})
 sp = np.fft.rfft(np.cos(2 * np.pi * t60) + np.cos(2 * np.pi * 0.8 * t60))
 print("  additivity of the Fourier transform: max |F(x1+x2) - F(x1) - F(x2)| =",
       float(np.max(np.abs(sp - np.fft.rfft(np.cos(2 * np.pi * t60)) - np.fft.rfft(np.cos(2 * np.pi * 0.8 * t60))))))

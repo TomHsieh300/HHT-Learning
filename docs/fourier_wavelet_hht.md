@@ -90,16 +90,16 @@ is no advantage for the HHT here. Away from the jump the short window is bad (it
 
 The chirp B plus white noise of standard deviation $`\sigma`$ (the chirp's amplitude grows from 1 to 2).
 Rms error and median absolute error in hertz (median over 10 noise realisations; 5 for the
-EEMD with 50 members and noise of 0.2). The HHT row uses the most energetic IMF, the same kind of
+EEMD and the CEEMDAN, with 50 members and noise of 0.2). The HHT row uses the most energetic IMF, the same kind of
 rule as the maximum for the other two; "best IMF" uses the IMF closest to the noise-free chirp, which
 can be done only in a test.
 
-| $`\sigma`$ | STFT 4 s | wavelet | HHT, EMD | HHT, EMD, best IMF | HHT, EEMD |
-|---|---|---|---|---|---|
-| 0 | 0.002 / 0.002 | 0.003 / 0.002 | 0.003 / 0.001 | 0.003 / 0.001 | 4.884 / 0.216 |
-| 0.3 | 0.004 / 0.003 | 0.010 / 0.007 | 9.539 / 5.695 | 9.539 / 5.695 | 0.293 / 0.167 |
-| 1.0 | 0.013 / 0.008 | 0.034 / 0.022 | 3.123 / 0.699 | 3.123 / 0.699 | 2.042 / 0.575 |
-| 2.0 | 0.026 / 0.016 | 1.082 / 0.046 | 28.27 / 27.73 | 3.767 / 1.531 | 28.80 / 28.54 |
+| $`\sigma`$ | STFT 4 s | wavelet | HHT, EMD | HHT, EMD, best IMF | HHT, EEMD | HHT, CEEMDAN |
+|---|---|---|---|---|---|---|
+| 0 | 0.002 / 0.002 | 0.003 / 0.002 | 0.003 / 0.001 | 0.003 / 0.001 | 4.884 / 0.216 | 0.049 / 0.034 |
+| 0.3 | 0.004 / 0.003 | 0.010 / 0.007 | 9.539 / 5.695 | 9.539 / 5.695 | 0.293 / 0.167 | 0.253 / 0.139 |
+| 1.0 | 0.013 / 0.008 | 0.034 / 0.022 | 3.123 / 0.699 | 3.123 / 0.699 | 2.042 / 0.575 | 2.176 / 0.574 |
+| 2.0 | 0.026 / 0.016 | 1.082 / 0.046 | 28.27 / 27.73 | 3.767 / 1.531 | 28.80 / 28.54 | 28.80 / 28.69 |
 
 (rms / median absolute error.) **This is where the HHT is weakest.** The STFT and the wavelet
 transform degrade gently with the noise. The EMD fails already at $`\sigma=0.3`$, a noise
@@ -107,20 +107,25 @@ whose power is under a tenth of the chirp's: the energy of the chirp is spread o
 realisation at $`\sigma=0.3`$, the IMFs have energies 119, 1431, 1296, 395 and median frequencies
 28, 7.6, 2.2 and 1.2 Hz: none follows the chirp from 1 to 5 Hz), and the instantaneous frequency of
 an IMF that contains noise has large spikes, which is why at $`\sigma=1`$ the rms error (3.123) is much larger
-than the median (0.699). The EEMD helps at $`\sigma=0.3`$ (0.293 Hz) and is unreliable at the others, and even for the
-noise-free signal its most energetic IMF does not always carry the chirp (rms 4.884, median 0.216). The
-noise problems of the EMD are the reason for the ensemble methods ([EEMD](ensemble_emd.md)), and
-even these do not match a plain spectrogram here.
+than the median (0.699). The EEMD and the CEEMDAN help at $`\sigma=0.3`$ (0.293 and 0.253 Hz) and are unreliable at the others. For the
+noise-free signal the CEEMDAN is accurate (rms 0.049) but the most energetic IMF of the EEMD does not always
+carry the chirp (rms 4.884, median 0.216). The noise problems of the EMD are the reason for the ensemble methods
+([EEMD](ensemble_emd.md), [CEEMDAN](ensemble_emd.md)), and even these do not match a plain spectrogram here.
 
 ## 6. Close tones, and linearity
 
 Two equal tones, 1 Hz and $`r`$ Hz, for 60 s:
 
-| $`r`$ | Fourier spectrum (Hann) | EMD: rms difference of IMF 1 from the 1 Hz tone (the tone's rms is 0.707) |
-|---|---|---|
-| 0.35 | 2 peaks | 0.007 (the tone is recovered) |
-| 0.6 | 2 peaks | 0.607 (not separated) |
-| 0.8 | 2 peaks | 0.704 (not separated) |
+| $`r`$ | Fourier spectrum (Hann) | EMD: IMF 1 | EEMD: best IMF | CEEMDAN: best IMF |
+|---|---|---|---|---|
+| 0.35 | 2 peaks | 0.007 (the tone is recovered) | 0.038 | 0.261 |
+| 0.6 | 2 peaks | 0.607 (not separated) | 0.550 | 0.390 |
+| 0.8 | 2 peaks | 0.704 (not separated) | 0.619 | 0.614 |
+
+The entries are the rms difference from the 1 Hz tone (the tone's rms is 0.707). The ensemble methods
+(50 members, noise 0.2) take part of their IMF 1 from the added noise, and their IMF 1 differs from the tone by 0.707
+at every $`r`$, so the columns give the best of all IMFs, the one closest to the tone, which can be chosen only
+in a test. Even so, at $`r=0.6`$ and $`0.8`$ no IMF reproduces the tone, and at $`r=0.35`$ the CEEMDAN is worse than the plain EMD.
 
 With enough data the Fourier transform resolves tones that the EMD cannot separate, at an
 amplitude ratio of one (Rilling and Flandrin, 2008). The mixture is passed on as one IMF
