@@ -26,8 +26,12 @@ value suggested by Wu & Huang.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from dataclasses import asdict
+from functools import partial
 from typing import NamedTuple
 
 import numpy as np
@@ -46,6 +50,40 @@ class EnsembleResult(NamedTuple):
 
 def _default_max_imfs(n: int) -> int:
     return max(1, int(np.floor(np.log2(n))) - 1)
+
+
+def _resolve_jobs(n_jobs) -> int:
+    """Number of worker processes: a positive integer, or -1 for all cores."""
+    if isinstance(n_jobs, bool) or not isinstance(n_jobs, (int, np.integer)):
+        raise ValueError("n_jobs must be a positive integer or -1")
+    if n_jobs == -1:
+        return max(1, os.cpu_count() or 1)
+    if n_jobs < 1:
+        raise ValueError("n_jobs must be a positive integer or -1")
+    return int(n_jobs)
+
+
+@contextmanager
+def _worker_pool(n_jobs: int):
+    """A process pool for n_jobs > 1; None (run in this process) for 1."""
+    if n_jobs == 1:
+        yield None
+    else:
+        with ProcessPoolExecutor(max_workers=n_jobs) as pool:
+            yield pool
+
+
+def _map(pool, fn, items) -> list:
+    """fn over items, in order, in the pool or in this process.
+
+    The order is what makes the parallel result identical to the serial one:
+    callers combine the results by summing them in this order.
+    """
+    return list(map(fn, items) if pool is None else pool.map(fn, items))
+
+
+def _decompose_trial(y, t, k_max, sd_threshold, max_sifts, opts):
+    return emd(y, t=t, max_imfs=k_max, sd_threshold=sd_threshold, max_sifts=max_sifts, **asdict(opts))
 
 
 def _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options):
@@ -75,6 +113,7 @@ def eemd(
     sd_threshold: float = DEFAULT_SD_THRESHOLD,
     max_sifts: int = DEFAULT_MAX_SIFTS,
     emd_options: EMDOptions | Mapping | None = None,
+    n_jobs: int = 1,
 ) -> EnsembleResult:
     """Ensemble EMD (or, with complementary=True, CEEMD).
 
@@ -91,6 +130,9 @@ def eemd(
     seed : anything accepted by numpy.random.default_rng.
     emd_options : optional EMDOptions, or a dict with any of its fields (stopping,
         theta1, theta2, alpha, boundary, interpolation; see emd), for every inner EMD.
+    n_jobs : worker processes (1 = this process, the default; -1 = all cores). The result
+        is bit-for-bit the same for every value: the noise is drawn in this process in the
+        same order and the trials are combined in the same order.
 
     Returns an EnsembleResult. `residue` is the average of the trials' residues;
     `imfs.sum(0) + residue` equals x up to the averaged noise (EEMD) or up to
@@ -98,23 +140,25 @@ def eemd(
     trials, a (noisy) indication of how stable each mode is.
     """
     x, t, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
+    jobs = _resolve_jobs(n_jobs)
     rng = np.random.default_rng(seed)
     scale = noise_std * float(np.std(x))
     signs = (1.0, -1.0) if complementary else (1.0,)
+    trial = partial(_decompose_trial, t=t, k_max=k_max, sd_threshold=sd_threshold, max_sifts=max_sifts, opts=opts)
 
     total = np.zeros((k_max, x.size))
     total_sq = np.zeros((k_max, x.size))
     res_sum = np.zeros(x.size)
     n_trials = 0
-    for _ in range(n_ensemble):
-        w = scale * rng.standard_normal(x.size)
-        for s in signs:
-            r = emd(x + s * w, t=t, max_imfs=k_max, sd_threshold=sd_threshold, max_sifts=max_sifts, **asdict(opts))
-            m = r.imfs.shape[0]
-            total[:m] += r.imfs
-            total_sq[:m] += r.imfs**2
-            res_sum += r.residue
-            n_trials += 1
+    with _worker_pool(jobs) as pool:
+        for start in range(0, n_ensemble, jobs):  # `jobs` draws at a time bounds the memory
+            draws = [scale * rng.standard_normal(x.size) for _ in range(min(jobs, n_ensemble - start))]
+            for r in _map(pool, trial, [x + s * w for w in draws for s in signs]):
+                m = r.imfs.shape[0]
+                total[:m] += r.imfs
+                total_sq[:m] += r.imfs**2
+                res_sum += r.residue
+                n_trials += 1
 
     mean = total / n_trials
     var = np.maximum(total_sq / n_trials - mean**2, 0.0)
@@ -129,16 +173,23 @@ def _noise_modes(w: np.ndarray, t: np.ndarray, k_max: int, sd_threshold: float, 
     return out
 
 
-def _ceemdan_stage(residue, k, noises, noise_std, t, sd_threshold, max_sifts, opts):
+def _local_mean(e, residue, sigma, t, sd_threshold, max_sifts, opts):
+    """Local mean y - sifted(y) of the residue plus the noise mode e scaled to sigma."""
+    s = float(np.std(e))
+    y = residue + (np.zeros(residue.size) if s == 0.0 else (sigma / s) * e)
+    h, _ = _sift(t, y, sd_threshold, max_sifts, opts)
+    return y - h
+
+
+def _ceemdan_stage(residue, k, noises, noise_std, t, sd_threshold, max_sifts, opts, pool=None):
     """Average of the local means of residue + (k-th noise mode) over all draws."""
-    sigma = noise_std * float(np.std(residue))
+    local = partial(
+        _local_mean, residue=residue, sigma=noise_std * float(np.std(residue)),
+        t=t, sd_threshold=sd_threshold, max_sifts=max_sifts, opts=opts,
+    )
     mean_local = np.zeros(residue.size)
-    for modes in noises:
-        e = modes[k]
-        s = float(np.std(e))
-        y = residue + (np.zeros(residue.size) if s == 0.0 else (sigma / s) * e)
-        h, _ = _sift(t, y, sd_threshold, max_sifts, opts)
-        mean_local += y - h
+    for lm in _map(pool, local, [modes[k] for modes in noises]):
+        mean_local += lm
     return mean_local / len(noises)
 
 
@@ -153,6 +204,7 @@ def ceemdan(
     sd_threshold: float = DEFAULT_SD_THRESHOLD,
     max_sifts: int = DEFAULT_MAX_SIFTS,
     emd_options: EMDOptions | Mapping | None = None,
+    n_jobs: int = 1,
 ) -> EnsembleResult:
     """Improved complete ensemble EMD with adaptive noise (Colominas et al. 2014).
 
@@ -170,30 +222,33 @@ def ceemdan(
 
     Cost: n_ensemble EMDs of noise up front, then n_ensemble sifts per mode.
     `imfs_std` is None (the spread over draws is not defined per mode here).
-    `emd_options` takes the same extra keywords as in eemd.
+    `emd_options` and `n_jobs` are as in eemd; with n_jobs > 1 both the noise
+    decompositions and the per-mode sifts run in worker processes.
     """
     x, t, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
+    jobs = _resolve_jobs(n_jobs)
     rng = np.random.default_rng(seed)
-
-    noises = [
-        _noise_modes(rng.standard_normal(x.size), t, k_max + 1, sd_threshold, max_sifts, opts)
-        for _ in range(n_ensemble)
-    ]
+    draws = [rng.standard_normal(x.size) for _ in range(n_ensemble)]
+    noise_modes = partial(
+        _noise_modes, t=t, k_max=k_max + 1, sd_threshold=sd_threshold, max_sifts=max_sifts, opts=opts
+    )
 
     residue = x.copy()
     imfs: list[np.ndarray] = []
     total_energy = float(np.sum(x * x))
-    while len(imfs) < k_max:
-        if _is_exhausted(residue, total_energy):
-            break
-        new_residue = _ceemdan_stage(
-            residue, len(imfs), noises, noise_std, t, sd_threshold, max_sifts, opts
-        )
-        mode = residue - new_residue
-        if _made_no_progress(mode, residue):
-            break
-        imfs.append(mode)
-        residue = new_residue
+    with _worker_pool(jobs) as pool:
+        noises = _map(pool, noise_modes, draws)
+        while len(imfs) < k_max:
+            if _is_exhausted(residue, total_energy):
+                break
+            new_residue = _ceemdan_stage(
+                residue, len(imfs), noises, noise_std, t, sd_threshold, max_sifts, opts, pool
+            )
+            mode = residue - new_residue
+            if _made_no_progress(mode, residue):
+                break
+            imfs.append(mode)
+            residue = new_residue
 
     stacked = np.vstack(imfs) if imfs else np.empty((0, x.size))
     return EnsembleResult(stacked, residue, None, n_ensemble)
