@@ -34,6 +34,8 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
+可選的加速：`pip install "hht[fast]"` 會安裝 numba，設定 `HHT_NUMBA=1` 就會編譯 spline 的三對角求解器（在量測過的執行上整體約快 1.6 到 2.2 倍，結果完全相同；見 [docs/api.zh-TW.md](docs/api.zh-TW.md#natural_cubic_spline)）。
+
 教材的示範腳本（`docs/demo_*.py`）另有一個較慢的煙霧測試，確認它們仍能從頭跑到尾
 （約 6 分鐘；不會重寫圖檔）：
 

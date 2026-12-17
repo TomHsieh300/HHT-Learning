@@ -89,7 +89,7 @@ h = marginal_spectrum(hs)                                         # 各頻率上
 
 結果要被引用時一定要給 `seed`，並同時報告 `n_ensemble` 與 `noise_std`。在只有幾秒的訊號上，不同 seed 之間出現這種大小的差異，表示雜訊輔助的方法對 draw 很敏感，所以要增加 `n_ensemble`，直到你在意的量不再變動為止。
 
-成本：ensemble 執行就是 `n_ensemble` 次分解（`ceemd` 是 draw 數的兩倍）。在這個 2000 個樣本、`n_ensemble=30` 的訊號上，`eemd` 與 `ceemd` 約為 `emd` 的 36 倍與 37 倍時間，`ceemdan` 約 63 倍（印出這些數字的那台機器上分別是 0.01 秒、0.37 秒、0.38 秒與 0.65 秒；倍數可作參考，秒數不能）。spline 求解器是 Python 迴圈，所以成本隨紀錄長度增加。
+成本：ensemble 執行就是 `n_ensemble` 次分解（`ceemd` 是 draw 數的兩倍）。在這個 2000 個樣本、`n_ensemble=30` 的訊號上，`eemd` 與 `ceemd` 約為 `emd` 的 36 倍與 37 倍時間，`ceemdan` 約 63 倍（印出這些數字的那台機器上分別是 0.01 秒、0.37 秒、0.38 秒與 0.65 秒；倍數可作參考，秒數不能）。spline 求解器是 Python 迴圈，所以成本隨紀錄長度增加。安裝 numba 後，`HHT_NUMBA=1` 會把這個迴圈編譯起來（見 [api.zh-TW.md](api.zh-TW.md#natural_cubic_spline)）；在量測過的執行上，一百萬個樣本的噪訊紀錄做 `emd` 快 1.6 到 1.8 倍（兩次分別是 8.6 秒到 5.3 秒、9.6 秒到 5.4 秒），2000 個樣本的 `eemd` 與 `ceemdan` 約快 1.7 倍，IMF 完全相同。它與 `n_jobs` 互不相干，可以合用。
 
 **平行執行。** `n_jobs` 會把 `eemd`、`ceemd` 與 `ceemdan` 的各個 trial 分散到 worker 行程，對同一個 `seed`，不論 `n_jobs` 為何，IMF 都 bit-for-bit 相同（`decompose(..., method="ceemdan", n_jobs=8)` 也一樣）。啟動行程池約需一秒，所以只有串列執行需要數秒以上時才划算。[bench_parallel.py](bench_parallel.py) 在 22 核心的機器上以 `n_ensemble=100` 計時：
 

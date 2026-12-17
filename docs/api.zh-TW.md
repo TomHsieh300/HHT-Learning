@@ -255,6 +255,8 @@ natural_cubic_spline(xk, yk, xq) -> ndarray
 在查詢位置 `xq` 上計算通過節點 `(xk, yk)` 的 natural cubic spline（兩端節點的二階導數為零），以 Thomas algorithm 解三對角方程組。超出 `[xk[0], xk[-1]]` 的部分，會把兩端的區段延伸出去。
 **丟出** `ValueError`：節點少於 2 個、`len(xk) != len(yk)`，或 `xk` 不是嚴格遞增。
 
+**可選的加速。** 三對角求解是 Python 迴圈，也是噪訊訊號上最大的單一成本。安裝 numba（`pip install "hht[fast]"`）並設定環境變數 `HHT_NUMBA=1`，就會把同一個函式編譯起來；結果 bit-for-bit 完全相同。預設關閉，因為 import numba 與編譯約需一秒，比一次短的分解還久；若設了 `HHT_NUMBA=1` 卻沒裝 numba，第一次呼叫會丟出 `ImportError`，而不是悄悄走慢的路徑。`n_jobs > 1` 的 worker 行程會繼承這個變數。
+
 ## 套件 metadata
 
 `hht.__version__` 是已安裝 distribution 的版本；若是從未安裝的原始碼目錄匯入，則為 `"0+unknown"`。

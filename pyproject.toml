@@ -25,6 +25,7 @@ Source = "https://github.com/TomHsieh300/HHT-Learning"
 
 [project.optional-dependencies]
 dev = ["pytest", "matplotlib"]
+fast = ["numba"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

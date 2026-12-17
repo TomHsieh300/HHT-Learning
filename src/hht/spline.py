@@ -2,15 +2,25 @@
 
 EMD builds its upper/lower envelopes by interpolating the local extrema with a
 cubic spline. SciPy is deliberately not used so that every step is visible.
+
+The one Python loop that dominates the cost on noisy signals, the tridiagonal
+solve, can optionally be compiled with numba: set the environment variable
+HHT_NUMBA=1. The compiled function is the same code, so the result is
+bit-for-bit the same; it is opt-in because importing numba and compiling take
+about a second, which is more than a short decomposition costs.
 """
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 
+_compiled = None  # the numba-compiled _thomas, built on first use when HHT_NUMBA=1
 
-def _solve_tridiagonal(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarray) -> np.ndarray:
-    """Thomas algorithm for a tridiagonal system.
+
+def _thomas(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarray) -> np.ndarray:
+    """Thomas algorithm for a tridiagonal system (the reference implementation).
 
     Row i reads  a[i]*x[i-1] + b[i]*x[i] + c[i]*x[i+1] = d[i].
     a[0] and c[-1] are ignored.
@@ -29,6 +39,20 @@ def _solve_tridiagonal(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarra
     for i in range(n - 2, -1, -1):
         x[i] = dp[i] - cp[i] * x[i + 1]
     return x
+
+
+def _solve_tridiagonal(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarray) -> np.ndarray:
+    """Solve a tridiagonal system with _thomas, compiled by numba when HHT_NUMBA=1."""
+    global _compiled
+    if os.environ.get("HHT_NUMBA") != "1":
+        return _thomas(a, b, c, d)
+    if _compiled is None:
+        try:
+            from numba import njit
+        except ImportError as exc:
+            raise ImportError("HHT_NUMBA=1 needs numba: pip install numba") from exc
+        _compiled = njit(cache=True)(_thomas)
+    return _compiled(a, b, c, d)
 
 
 def natural_cubic_spline(xk, yk, xq) -> np.ndarray:

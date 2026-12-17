@@ -305,6 +305,13 @@ Outside `[xk[0], xk[-1]]` the end segments are extended.
 **Raises** `ValueError` if there are fewer than 2 knots, `len(xk) != len(yk)`, or `xk` is not
 strictly increasing.
 
+**Optional acceleration.** The tridiagonal solve is a Python loop and is the largest single cost on
+noisy signals. With numba installed (`pip install "hht[fast]"`) and the environment variable
+`HHT_NUMBA=1`, the same function is compiled; the results are bit-for-bit identical. It is off by
+default because importing numba and compiling take about a second, which is more than a short
+decomposition costs; with `HHT_NUMBA=1` and no numba installed, the first call raises `ImportError`
+instead of silently running the slow path. Worker processes of `n_jobs > 1` inherit the variable.
+
 ## Package metadata
 
 `hht.__version__` is the installed distribution's version, or `"0+unknown"` when the package is

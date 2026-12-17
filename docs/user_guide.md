@@ -119,7 +119,11 @@ Cost: an ensemble run is `n_ensemble` decompositions (`ceemd`: twice the number 
 On this 2000-sample signal with `n_ensemble=30`, `eemd` and `ceemd` took about 36 and 37 times as
 long as `emd`, and `ceemdan` about 63 times (0.01 s, 0.37 s, 0.38 s and 0.65 s on the machine that
 printed these numbers; the ratios are indicative, the seconds are not). The spline solver is a
-Python loop, so the cost grows with the record length.
+Python loop, so the cost grows with the record length. With numba installed, `HHT_NUMBA=1` compiles
+that loop (see [api.md](api.md#natural_cubic_spline)); on the runs below it made `emd` on a noisy
+million-sample record 1.6 to 1.8 times faster (8.6 s to 5.3 s and 9.6 s to 5.4 s in two runs),
+`eemd` and `ceemdan` on 2000 samples about 1.7 times faster, and returned identical IMFs. It is
+independent of `n_jobs`, and the two can be combined.
 
 **Parallel runs.** `n_jobs` spreads the trials of `eemd`, `ceemd` and `ceemdan` over worker
 processes, and for a given `seed` the IMFs are bit-for-bit the same for every value

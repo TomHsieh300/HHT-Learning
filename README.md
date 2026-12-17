@@ -37,6 +37,8 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
+Optional speed-up: `pip install "hht[fast]"` installs numba, and setting `HHT_NUMBA=1` compiles the spline's tridiagonal solver (about 1.6 to 2.2 times faster end to end on the runs measured, identical results; see [docs/api.md](docs/api.md#natural_cubic_spline)).
+
 The tutorial demo scripts (`docs/demo_*.py`) have a slower smoke test that checks
 they still run end to end (about 6 minutes; figures are not rewritten):
 

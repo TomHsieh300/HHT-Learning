@@ -310,9 +310,10 @@ sequenceDiagram
 | Mirror extension is the default boundary treatment. | The raw-extrema alternative gave smaller end errors on clean signals but very large ones on noisy data (see [emd_algorithms.md](emd_algorithms.md)). |
 | No SciPy. | The spline and the Hilbert transform are part of what the tutorials teach. |
 | `n_jobs` parallelises over whole trials, with the noise drawn in the calling process and the results combined in submission order. | The speed-up needs no native code, and the output is bit-for-bit the same for every `n_jobs`, so it never needs a separate golden file. |
+| The numba path of the tridiagonal solver is opt-in (`HHT_NUMBA=1`) and compiles the same `_thomas` function. | The reference stays readable Python, the result is bit-for-bit the same, and the second of import and compile time is not charged to short runs. |
 
 Known limits: the spline solver is a Python loop (a profile shows it is 40 to 50% of the time on noisy
-signals and under 10% on clean ones), and nothing here estimates uncertainty on an instantaneous
+signals and under 10% on clean ones; `HHT_NUMBA=1` removes most of it), and nothing here estimates uncertainty on an instantaneous
 frequency (see the README).
 
 ## Tests and quality gates
