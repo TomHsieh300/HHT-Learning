@@ -6,6 +6,8 @@
 以下所有數字皆由 [`demo_hilbert_spectrum.py`](demo_hilbert_spectrum.py) 印出。
 程式碼：`hht.hilbert_spectrum`、`hht.marginal_spectrum`。*
 
+*另見：[hilbert_spectrum_history.zh-TW.md](hilbert_spectrum_history.zh-TW.md)（Hilbert spectrum 的來歷）。*
+
 ---
 
 ## 1. 我們在流程中的位置

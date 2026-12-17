@@ -4,6 +4,8 @@
 *English (primary): [imf.md](imf.md)*
 *相關：[why_emd_gives_frequency.zh-TW.md](why_emd_gives_frequency.zh-TW.md) · [hilbert_transform.zh-TW.md](hilbert_transform.zh-TW.md) · [instantaneous_frequency.zh-TW.md](instantaneous_frequency.zh-TW.md)*
 
+*另見：[emd_algorithms.zh-TW.md](emd_algorithms.zh-TW.md)（sifting 細節、停止準則與邊界處理）。*
+
 所有數字與圖都來自 [`demo_imf.py`](demo_imf.py)：
 
 ```powershell

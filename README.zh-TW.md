@@ -55,7 +55,7 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 
 | 函式 | 用途 |
 |---|---|
-| `emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100)` | 分解成 IMF 與 residue（`EMDResult`） |
+| `emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100, stopping="sd", boundary="mirror", interpolation="cubic")`（`stopping="rilling"` 另有 `theta1`、`theta2`、`alpha`） | 分解成 IMF 與 residue（`EMDResult`） |
 | `find_extrema(x)` | 內部極大值與極小值的索引 |
 | `natural_cubic_spline(xk, yk, xq)` | natural cubic spline 內插 |
 | `analytic_signal(x)` | 複數 analytic signal $`x + i\mathcal H[x]`$ |
@@ -94,7 +94,15 @@ print(np.median(f1.frequency[100:-100]))  # 約 10.0 Hz（裁掉兩端）
 ```powershell
 python docs/demo_why_emd.py
 python docs/demo_imf.py
+python docs/demo_hilbert_theory.py
+python docs/demo_analytic_signal.py
 python docs/demo_hilbert_if.py
+python docs/demo_bedrosian.py
+python docs/demo_nuttall.py
+python docs/demo_emd_algorithms.py
+python docs/demo_huang_if.py
+python docs/demo_hilbert_spectrum.py
+python docs/demo_ensemble.py
 ```
 
 ## 值得知道的設計選擇
@@ -102,7 +110,7 @@ python docs/demo_hilbert_if.py
 * **極值：** plateau 算一個極值，位置在最後一個樣本；端點永遠不是極值。
 * **Envelope：** 通過極值的 natural cubic spline，並對兩端做鏡射延拓以減輕 end effect。
 * **Sifting 停止條件：** $`\sum m^2/\sum h^2`$ < `sd_threshold`（預設 0.05，比 MATLAB `emd` 的 0.2 嚴格，
-  所以結果不會與它完全一致），或達到 `max_sifts`。
+  所以結果不會與它完全一致），或達到 `max_sifts`。`stopping="rilling"` 改用 Rilling–Flandrin 準則；`boundary="none"` 關閉鏡射延拓（見 [emd_algorithms.zh-TW.md](docs/emd_algorithms.zh-TW.md)）。
 * **分解停止條件：** residue 的極值少於 3 個、取出的 IMF 只帶有 residue 能量中可忽略的一小部分，
   或達到 `max_imfs`。
 * **不均勻取樣：** `emd(x, t=...)` 接受，但以 FFT 為基礎的 Hilbert transform 需要均勻取樣。

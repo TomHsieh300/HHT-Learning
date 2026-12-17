@@ -4,6 +4,8 @@
 *繁體中文版：[instantaneous_frequency.zh-TW.md](instantaneous_frequency.zh-TW.md)*
 *Prerequisite: [hilbert_transform.md](hilbert_transform.md). Context: [why_emd_gives_frequency.md](why_emd_gives_frequency.md).*
 
+*See also: [analytic_signal.md](analytic_signal.md), [bedrosian.md](bedrosian.md), [nuttall.md](nuttall.md) and [huang_instantaneous_frequency.md](huang_instantaneous_frequency.md) (the alternative IF methods of Huang et al. 2009).*
+
 All numbers come from [`demo_hilbert_if.py`](demo_hilbert_if.py), using
 `instantaneous_frequency()` from `src/hht/hilbert.py`:
 
@@ -248,7 +250,7 @@ How to read the tables:
   and the FFT derivative amplifies them. Nothing helps when the signal is
   under-sampled.
 * **DESA-2** is exact on a pure tone and accurate on slowly varying frequency
-  (verified: a pure 5 Hz tone is recovered to $`10^{-11}`$ Hz, a slow chirp to
+  (a pure 5 Hz tone is recovered to $`10^{-11}`$ Hz, a slow chirp to
   0.008 Hz). It performs **poorly here** because it assumes the frequency barely
   changes within three samples' reach; intra-wave modulation violates that.
   Choose it for slowly varying signals when you cannot afford an FFT (cheap,

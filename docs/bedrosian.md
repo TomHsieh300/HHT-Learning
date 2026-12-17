@@ -5,6 +5,8 @@
 中文版：[bedrosian.zh-TW.md](bedrosian.zh-TW.md).
 All numbers below are printed by [`demo_bedrosian.py`](demo_bedrosian.py).*
 
+*See also: [nuttall.md](nuttall.md) (the energy-sense error when the Bedrosian condition fails), [huang_instantaneous_frequency.md](huang_instantaneous_frequency.md) and [analytic_signal.md](analytic_signal.md).*
+
 ---
 
 ## 1. Why you should care

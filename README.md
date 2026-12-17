@@ -59,7 +59,7 @@ see the tutorials below.
 
 | Function | Purpose |
 |---|---|
-| `emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100)` | decompose into IMFs plus a residue (`EMDResult`) |
+| `emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100, stopping="sd", boundary="mirror", interpolation="cubic")` (plus `theta1`, `theta2`, `alpha` for `stopping="rilling"`) | decompose into IMFs plus a residue (`EMDResult`) |
 | `find_extrema(x)` | indices of interior maxima and minima |
 | `natural_cubic_spline(xk, yk, xq)` | natural cubic spline interpolation |
 | `analytic_signal(x)` | complex analytic signal $`x + i\mathcal H[x]`$ |
@@ -99,14 +99,22 @@ Regenerate everything (figures go to `docs/figures/`):
 ```powershell
 python docs/demo_why_emd.py
 python docs/demo_imf.py
+python docs/demo_hilbert_theory.py
+python docs/demo_analytic_signal.py
 python docs/demo_hilbert_if.py
+python docs/demo_bedrosian.py
+python docs/demo_nuttall.py
+python docs/demo_emd_algorithms.py
+python docs/demo_huang_if.py
+python docs/demo_hilbert_spectrum.py
+python docs/demo_ensemble.py
 ```
 
 ## Design choices worth knowing
 
 * **Extrema:** a plateau counts as one extremum at its last sample; endpoints are never extrema.
 * **Envelopes:** natural cubic spline through the extrema, mirror-extended about both ends to soften the end effect.
-* **Sifting stops** when $`\sum m^2/\sum h^2`$ < `sd_threshold` (default 0.05, stricter than the 0.2 used by MATLAB's `emd`, so results will not match it exactly) or after `max_sifts`.
+* **Sifting stops** when $`\sum m^2/\sum h^2`$ < `sd_threshold` (default 0.05, stricter than the 0.2 used by MATLAB's `emd`, so results will not match it exactly) or after `max_sifts`. `stopping="rilling"` selects the Rilling–Flandrin criterion instead; `boundary="none"` turns off the mirror extension (see [emd_algorithms.md](docs/emd_algorithms.md)).
 * **Decomposition stops** when the residue has fewer than 3 extrema, when an extracted IMF carries a negligible fraction of the residue energy, or at `max_imfs`.
 * **Uneven sampling** is accepted by `emd(x, t=...)`, but the FFT-based Hilbert transform requires uniform samples.
 

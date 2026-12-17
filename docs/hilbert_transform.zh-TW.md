@@ -1,8 +1,10 @@
-# Hilbert Transform 與 Analytic Signal
+# Hilbert Transform 實作面：離散實作、End Effect 與 Causal 版本
 
 *`hht` 套件的 from-scratch 教材（繁體中文版）。*
 *English (primary): [hilbert_transform.md](hilbert_transform.md)*
 *下一份：[instantaneous_frequency.zh-TW.md](instantaneous_frequency.zh-TW.md)。背景：[why_emd_gives_frequency.zh-TW.md](why_emd_gives_frequency.zh-TW.md)。*
+
+*另見：[hilbert_transform_basics.zh-TW.md](hilbert_transform_basics.zh-TW.md)（定義、性質與證明）與 [analytic_signal.zh-TW.md](analytic_signal.zh-TW.md)（複數表示）；本頁談離散實作。*
 
 下文每個數字，都由 [`demo_hilbert_if.py`](demo_hilbert_if.py) 使用
 `src/hht/hilbert.py` 的程式碼產生：
@@ -77,7 +79,7 @@ $`\mathrm{P.V.}\,1/(\pi t)`$ 的 Fourier transform 是 $`-i\,\mathrm{sgn}(\omega
 **每個頻率都被平移相同的 90°，與頻率高低無關。** 這正是 $`z`$ 好用的原因，而且這*不是*時間延遲
 （時間延遲造成的相移會與頻率成正比）。
 
-### 性質（都在 `tests/test_hilbert.py` 或示範腳本中驗證過）
+### 性質（各有 `tests/test_hilbert.py` 的測試或示範腳本的演示）
 
 | 性質 | 敘述 | 備註 |
 |---|---|---|

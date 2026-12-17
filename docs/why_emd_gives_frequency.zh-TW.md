@@ -3,6 +3,8 @@
 *`hht` 套件的 from-scratch 教材（繁體中文版）。*
 *English (primary): [why_emd_gives_frequency.md](why_emd_gives_frequency.md)*
 
+*另見：[emd_algorithms.zh-TW.md](emd_algorithms.zh-TW.md)（sifting 細節、停止準則與邊界處理）與 [hht_history.zh-TW.md](hht_history.zh-TW.md)。*
+
 下文引用的每一個數字，都是由 [`demo_why_emd.py`](demo_why_emd.py) 使用本專案
 純 NumPy 的 `emd()` 產生。您可以自己執行：
 

@@ -4,6 +4,8 @@
 *English (primary): [instantaneous_frequency.md](instantaneous_frequency.md)*
 *先備知識：[hilbert_transform.zh-TW.md](hilbert_transform.zh-TW.md)。背景：[why_emd_gives_frequency.zh-TW.md](why_emd_gives_frequency.zh-TW.md)。*
 
+*另見：[analytic_signal.zh-TW.md](analytic_signal.zh-TW.md)、[bedrosian.zh-TW.md](bedrosian.zh-TW.md)、[nuttall.zh-TW.md](nuttall.zh-TW.md) 與 [huang_instantaneous_frequency.zh-TW.md](huang_instantaneous_frequency.zh-TW.md)（Huang 等人 2009 的其他 IF 方法）。*
+
 所有數字都來自 [`demo_hilbert_if.py`](demo_hilbert_if.py)，使用 `src/hht/hilbert.py` 中的
 `instantaneous_frequency()`：
 
@@ -210,7 +212,7 @@ $`\varepsilon=0.1`$ ：
 * **Spectral derivative** 在取樣足夠時（≥ 8 樣本/週期）最準確，也更快到達底限。
   在 **每週期 4 個樣本時它是最差的**（0.79）：調變 tone 有超過 Nyquist 的 harmonics，
   它們發生 aliasing，FFT 微分又把它們放大。取樣不足時，任何方法都幫不上忙。
-* **DESA-2** 對純 tone 是精確的，對緩慢變化的頻率也準確（另行驗證：純 5 Hz tone 還原到 $`10^{-11}`$ Hz，
+* **DESA-2** 對純 tone 是精確的，對緩慢變化的頻率也準確（純 5 Hz tone 還原到 $`10^{-11}`$ Hz，
   緩慢 chirp 還原到 0.008 Hz）。它在這裡**表現很差**，因為它假設頻率在三個樣本的範圍內幾乎不變，
   而波內調變違反了這點。當您付不起 FFT 的成本（便宜、局部、適合 causal）、
   又不需要波內細節時，可用它處理緩慢變化的訊號。

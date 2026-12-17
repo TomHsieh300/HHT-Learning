@@ -31,7 +31,7 @@ The mathematics HHT leans on is older than HHT by decades.
   complex signal whose imaginary part is the Hilbert transform of the data, and
   with it a way to define an amplitude and a phase for a real signal. Ville
   (1948) developed the same idea for signal analysis; a 1958 English translation
-  by RAND made it widely available. See [hilbert_transform.md](hilbert_transform.md).
+  by RAND made it widely available. See [hilbert_transform_basics.md](hilbert_transform_basics.md) and [analytic_signal.md](analytic_signal.md).
 * **A product theorem.** Bedrosian (a 1962 RAND memorandum, published in
   *Proc. IEEE* in 1963) gave the precise condition under which the Hilbert
   transform of an amplitude-modulated carrier is the carrier with its phase
@@ -223,7 +223,7 @@ the field now regards HHT as one member of a family.
 
 | Package part | Historical step |
 |---|---|
-| `emd`, `natural_cubic_spline` | EMD with spline envelopes (1998), SD stopping criterion |
+| `emd`, `natural_cubic_spline` | EMD with spline envelopes (1998); SD stopping (default) or the Rilling–Flandrin criterion (`stopping="rilling"`) |
 | `analytic_signal`, `hilbert`, `instantaneous_frequency` | Gabor/Ville, Boashash |
 | `hilbert_spectrum`, `marginal_spectrum` | the 1998 Hilbert spectrum |
 | `eemd` (and `complementary=True`) | EEMD (2009), CEEMD (2010) |

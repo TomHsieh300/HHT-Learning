@@ -5,6 +5,8 @@
 English primary version: [bedrosian.md](bedrosian.md)。
 以下所有數字皆由 [`demo_bedrosian.py`](demo_bedrosian.py) 印出。*
 
+*另見：[nuttall.zh-TW.md](nuttall.zh-TW.md)（Bedrosian 條件不成立時的能量誤差）、[huang_instantaneous_frequency.zh-TW.md](huang_instantaneous_frequency.zh-TW.md) 與 [analytic_signal.zh-TW.md](analytic_signal.zh-TW.md)。*
+
 ---
 
 ## 1. 為什麼要在意

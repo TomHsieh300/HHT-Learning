@@ -6,6 +6,8 @@
 All numbers below are printed by [`demo_hilbert_spectrum.py`](demo_hilbert_spectrum.py).
 Code: `hht.hilbert_spectrum`, `hht.marginal_spectrum`.*
 
+*See also: [hilbert_spectrum_history.md](hilbert_spectrum_history.md) (where the Hilbert spectrum came from).*
+
 ---
 
 ## 1. Where we are in the pipeline

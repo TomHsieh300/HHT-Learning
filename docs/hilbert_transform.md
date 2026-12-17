@@ -1,8 +1,10 @@
-# The Hilbert Transform and the Analytic Signal
+# The Hilbert Transform in Practice: Discrete Implementation, End Effect and a Causal Version
 
 *A from-scratch tutorial for the `hht` package.*
 *繁體中文版：[hilbert_transform.zh-TW.md](hilbert_transform.zh-TW.md)*
 *Next: [instantaneous_frequency.md](instantaneous_frequency.md). Context: [why_emd_gives_frequency.md](why_emd_gives_frequency.md).*
+
+*See also: [hilbert_transform_basics.md](hilbert_transform_basics.md) (definition, properties and proofs) and [analytic_signal.md](analytic_signal.md) (the complex representation); this page covers the discrete implementation.*
 
 Every number below is produced by [`demo_hilbert_if.py`](demo_hilbert_if.py)
 with the code in `src/hht/hilbert.py`:
@@ -90,7 +92,7 @@ component by $`-90^\circ`$ and its mirror by $`+90^\circ`$:
 the property that makes $`z`$ useful, and it is *not* a time delay (a delay would
 shift phase in proportion to frequency).
 
-### Properties (all verified in `tests/test_hilbert.py` or the demo)
+### Properties (each is tested in `tests/test_hilbert.py` or shown in the demo)
 
 | Property | Statement | Note |
 |---|---|---|

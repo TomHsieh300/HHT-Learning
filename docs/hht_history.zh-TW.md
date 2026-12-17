@@ -27,7 +27,7 @@ HHT 所依賴的數學比 HHT 早了好幾十年。
 * **Analytic signal。** Gabor 的 "Theory of communication"（1946）引入一個複數訊號，
   其虛部是資料的 Hilbert transform，從而為實訊號定義振幅與相位。
   Ville（1948）把同樣的想法發展用於訊號分析；RAND 在 1958 年出版英譯本使其廣為流傳。
-  見 [hilbert_transform.zh-TW.md](hilbert_transform.zh-TW.md)。
+  見 [hilbert_transform_basics.zh-TW.md](hilbert_transform_basics.zh-TW.md) 與 [analytic_signal.zh-TW.md](analytic_signal.zh-TW.md)。
 * **乘積定理。** Bedrosian（1962 年 RAND 備忘錄，1963 年發表於 *Proc. IEEE*）
   給出了精確條件：在此條件下，調幅載波的 Hilbert transform 就是相位平移後的載波，
   這才使 $`a(t)\,e^{i\varphi(t)}`$ 能被讀成振幅與相位。見 [bedrosian.zh-TW.md](bedrosian.zh-TW.md)。
@@ -194,7 +194,7 @@ Fourier 分析把一個會變形、頻率會改變的波表示成許多穩態諧
 
 | 套件部分 | 對應的歷史步驟 |
 |---|---|
-| `emd`、`natural_cubic_spline` | 以 spline envelope 實作的 EMD（1998），SD 停止準則 |
+| `emd`、`natural_cubic_spline` | 以 spline envelope 實作的 EMD（1998）；SD 停止（預設）或 Rilling–Flandrin 準則（`stopping="rilling"`） |
 | `analytic_signal`、`hilbert`、`instantaneous_frequency` | Gabor/Ville、Boashash |
 | `hilbert_spectrum`、`marginal_spectrum` | 1998 年的 Hilbert spectrum |
 | `eemd`（及 `complementary=True`） | EEMD（2009）、CEEMD（2010） |

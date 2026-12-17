@@ -3,6 +3,8 @@
 *A from-scratch tutorial for the `hht` package.*
 *繁體中文版：[why_emd_gives_frequency.zh-TW.md](why_emd_gives_frequency.zh-TW.md)*
 
+*See also: [emd_algorithms.md](emd_algorithms.md) (sifting details, stopping criteria and boundary handling) and [hht_history.md](hht_history.md).*
+
 Every number quoted below is produced by [`demo_why_emd.py`](demo_why_emd.py)
 using the NumPy-only `emd()` in this repository. Run it yourself:
 
