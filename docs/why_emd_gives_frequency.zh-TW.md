@@ -17,11 +17,11 @@ python docs/demo_why_emd.py      # 產生 docs/figures/*.png 並印出數值
 **EMD 並不「測量」頻率。它把訊號整理成讓頻率變成有意義、定義良好的量，
 再由 Hilbert transform 把頻率讀出來。**
 
-1. *Instantaneous frequency* 是相位對時間的導數：$\omega(t)=\dot\theta(t)$。
+1. *Instantaneous frequency* 是相位對時間的導數： $\omega(t)=\dot\theta(t)$ 。
 2. 只有當訊號在局部是「**繞著零點的單一振盪**」時，相位才有明確定義。
    多個振盪相加之後，並沒有單一的相位。
 3. EMD 把訊號拆成滿足上述條件的片段（IMF）：先剝出最快的局部振盪，再剝下一個，依此類推。
-4. Hilbert transform 把每個 IMF 變成一個旋轉的複數 $a(t)e^{i\theta(t)}$，
+4. Hilbert transform 把每個 IMF 變成一個旋轉的複數 $a(t)e^{i\theta(t)}$ ，
    它的角速度就是頻率。
 
 本文其餘部分會逐步說明每一步為何成立，以及它在哪裡會失效。
@@ -33,7 +33,7 @@ python docs/demo_why_emd.py      # 產生 docs/figures/*.png 並印出數值
 | | Fourier frequency | Instantaneous frequency |
 |---|---|---|
 | 基底 | 整段紀錄上固定的 $e^{i\omega t}$ | 局部相位變化率 $\dot\theta(t)$ |
-| 回答的問題 | 「整體而言，$\omega$ 上有多少能量？」 | 「*此刻*振盪得多快？」 |
+| 回答的問題 | 「整體而言， $\omega$ 上有多少能量？」 | 「*此刻*振盪得多快？」 |
 | 非穩態訊號 | 能量散布在許多 $\omega$ 上 | 得到一條曲線 $\omega(t)$ |
 | 波形失真 | 需要許多 harmonics | 一條平滑曲線（第 7 節） |
 
@@ -44,7 +44,7 @@ Fourier 分析假設基底是*預先指定*的；HHT 則讓資料自己決定基
 
 ## 2. 經由 analytic signal 得到 instantaneous frequency
 
-對實數訊號 $x(t)$，定義它的 Hilbert transform：
+對實數訊號 $x(t)$ ，定義它的 Hilbert transform：
 
 $$
 \mathcal H[x](t)=\frac1\pi\,\mathrm{P.V.}\!\int_{-\infty}^{\infty}\frac{x(\tau)}{t-\tau}\,d\tau ,
@@ -56,8 +56,8 @@ $$
 z(t)=x(t)+i\,\mathcal H[x](t)=a(t)\,e^{i\theta(t)} .
 $$
 
-在 Fourier 域中這很簡單：保留正頻率並乘以 2，刪掉負頻率。對 $x=\cos\omega t$，
-得到 $z=e^{i\omega t}$，也就是單位圓上以角速度 $\omega$ 旋轉的一個點。於是
+在 Fourier 域中這很簡單：保留正頻率並乘以 2，刪掉負頻率。對 $x=\cos\omega t$ ，
+得到 $z=e^{i\omega t}$ ，也就是單位圓上以角速度 $\omega$ 旋轉的一個點。於是
 
 $$
 a(t)=|z(t)|,\qquad \theta(t)=\arg z(t),\qquad
@@ -86,7 +86,7 @@ z=a_1e^{i\theta_1}+a_2e^{i\theta_2}
  =a_2e^{i\theta_2}\bigl(1+r\,e^{i\Delta}\bigr),\qquad r=\tfrac{a_1}{a_2},\ \Delta=\theta_1-\theta_2 .
 $$
 
-大向量以慢速旋轉，小向量繞著大向量的末端轉圈。當 $r<1$，因子
+大向量以慢速旋轉，小向量繞著大向量的末端轉圈。當 $r<1$ ，因子
 $1+re^{i\Delta}$ 不會繞過原點，因此
 
 $$
@@ -96,7 +96,7 @@ $$
 $$
 
 這個「頻率」等於慢 tone 的頻率，**再加上一個大小為 $r|\omega_1-\omega_2|$ 的起伏，
-而這個起伏與任何真實的振盪都無關**。如果起伏大於 $\omega_2$，頻率就會變成**負值**。
+而這個起伏與任何真實的振盪都無關**。如果起伏大於 $\omega_2$ ，頻率就會變成**負值**。
 
 ![Hilbert on raw x vs on IMFs](figures/fig1_hilbert_raw_vs_imf.png)
 
@@ -104,12 +104,14 @@ $$
 
 | 輸入 Hilbert 的對象 | 結果 |
 |---|---|
-| 原始 $x$ | IF 在約 −5.9 到 +4.0 Hz 間擺動，**有 248 個樣本是負值** |
+| 原始 $x$ | 估計的 IF 在 −5.9 到 +4.0 Hz 間擺動，**有 248 個樣本是負值**（精確範圍 −8 到 +4） |
 | IMF1 | 中位數 10.00 Hz，IQR [10.00, 10.00] |
 | IMF2 | 中位數 1.00 Hz，IQR [1.00, 1.00] |
 
-一階公式預測在 1 Hz 附近擺動約 $\pm4.5$ Hz。實測很接近但並不完全相同，
-因為 $r=0.5$ 並不算小。重點在定性的結論：兩個成分的訊號不存在單一的 instantaneous frequency。
+一階公式預測在 1 Hz 附近擺動約 $\pm4.5$ Hz，但 $r=0.5$ 並不算小，所以它只是粗略的參考。
+這個訊號的*精確* IF（在 [instantaneous_frequency.zh-TW.md](instantaneous_frequency.zh-TW.md) 第 3 節推導）
+從 **−8 掃到 +4 Hz**。表中的 −5.9 Hz 是本模組 central-difference 估計器的輸出，
+它會低估尖銳的谷底。重點在定性的結論：兩個成分的訊號不存在單一的 instantaneous frequency。
 
 這就是經典結果（Bedrosian theorem 與「窄頻帶」要求）的內容：只有在訊號**只含一個**局部振盪時，
 $\dot\theta$ 才有物理意義。HHT 的全部目的，就是製造出這樣的訊號。
@@ -117,6 +119,8 @@ $\dot\theta$ 才有物理意義。HHT 的全部目的，就是製造出這樣的
 ---
 
 ## 4. IMF 是什麼，為什麼它能解決問題
+
+> 本節更詳細、以範例為主的說明（含一個完整的分解實例）見 [imf.zh-TW.md](imf.zh-TW.md)。
 
 **Intrinsic mode function（IMF）**滿足兩個條件：
 
@@ -129,8 +133,8 @@ $\dot\theta$ 才有物理意義。HHT 的全部目的，就是製造出這樣的
   所以不會有小起伏坐在大波的肩膀上。這種小起伏正是讓 $z$ 畫出一個小圈、
   造成第 3 節那種起伏的原因。
 * **條件 2（局部對稱）。** 訊號在零點上下擺動的幅度相等，所以
-  $z=x+i\mathcal H[x]$ 每振盪一次就繞原點一圈，$\theta(t)$ 單調遞增。
-  若訊號帶有緩慢變化的偏移（offset），$z$ 會繞著一個*不是原點*的點旋轉，
+  $z=x+i\mathcal H[x]$ 每振盪一次就繞原點一圈， $\theta(t)$ 單調遞增。
+  若訊號帶有緩慢變化的偏移（offset）， $z$ 會繞著一個*不是原點*的點旋轉，
   相位就會停滯甚至倒退。
 
 兩者都是*局部*的敘述。這是刻意的：它允許振幅與頻率隨時間改變（漂移的 QPO 沒問題），
@@ -153,8 +157,8 @@ $\dot\theta$ 才有物理意義。HHT 的全部目的，就是製造出這樣的
 
 ### 5.2 用 envelope 估計 local mean
 
-假設 $x=s(t)+A\cos\theta_f(t)$，其中 $s$ 為慢變化，且快 tone 在 $s$ 的每個週期內振盪數次。
-$x$ 的極大值出現在快速 cosine 等於 $+1$ 之處，即 $s+A$；極小值在 $s-A$。
+假設 $x=s(t)+A\cos\theta_f(t)$ ，其中 $s$ 為慢變化，且快 tone 在 $s$ 的每個週期內振盪數次。
+$x$ 的極大值出現在快速 cosine 等於 $+1$ 之處，即 $s+A$ ；極小值在 $s-A$ 。
 通過它們的 spline 給出
 
 $$
@@ -185,14 +189,14 @@ spline 也會 overshoot。做一次之後，仍殘留一些慢成分，結果還
 | $\sum m^2/\sum h^2$ | 0.683 | 0.0004 | ~0 | ~0 |
 
 第 1 次之後，極值移到了該在的位置，新的 envelope 幾乎對稱，第 2 次幾乎沒有再減掉什麼。
-Sifting 是一個 fixed-point iteration $h\leftarrow h-m(h)$，收斂到 local mean 為零的訊號，
+Sifting 是一個 fixed-point iteration $h\leftarrow h-m(h)$ ，收斂到 local mean 為零的訊號，
 這正是 IMF 條件 2。
 
 ### 5.4 為什麼必須停下來
 
 無止境地 sift 會把*所有* envelope 都推向對稱，包括真實的振幅調變（AM）。
 帶有真實慢速 AM 的訊號會被壓平成固定振幅，資訊就被破壞了。
-SD 停止準則 $\sum m^2/\sum h^2<\varepsilon$（本專案預設 0.05；MATLAB 預設較寬鬆，為 0.2）
+SD 停止準則 $\sum m^2/\sum h^2<\varepsilon$ （本專案預設 0.05；MATLAB 預設較寬鬆，為 0.2）
 就是在兩者之間取捨。這個參數會改變結果，發表分析時務必記錄。
 
 ### 5.5 逐層剝離
@@ -221,7 +225,7 @@ centroid 是寬頻帶的有偏摘要，所以請把確切的比值當作近似�
 
 ### 6.2 解析度極限：兩個 tone 何時能被分開？
 
-並非總是能。Exp 4 把一個快 tone（頻率 1、振幅 1）與一個慢 tone（頻率 $f$、振幅 $a$）相加，
+並非總是能。Exp 4 把一個快 tone（頻率 1、振幅 1）與一個慢 tone（頻率 $f$ 、振幅 $a$ ）相加，
 執行 EMD，檢查 IMF1 是否等於快 tone（紀錄中間 60 % 上 RMS error < 0.2，
 每個快週期 20 個樣本）：
 
@@ -240,16 +244,16 @@ centroid 是寬頻帶的有偏摘要，所以請把確切的比值當作近似�
 
 （這是部分列；完整表格由腳本印出。）解讀如下：
 
-* **頻率必須相距夠遠。** 振幅相近時（$a\approx1$），$f\lesssim0.5$ 能分開，
+* **頻率必須相距夠遠。** 振幅相近時（ $a\approx1$ ）， $f\lesssim0.5$ 能分開，
   從 0.55 起就失敗。相距不到約一個 octave 的兩個 tone，**EMD 無法分開**；
   它們會變成一個帶振幅調變的 IMF。已發表的分析（Rilling 與 Flandrin 2008）
-  在其他設定下把極限放在較接近 $f\approx0.67$。本專案較嚴格的停止門檻與誤差標準
+  在其他設定下把極限放在較接近 $f\approx0.67$ 。本專案較嚴格的停止門檻與誤差標準
   給出較保守的邊界，這也再次說明這個極限取決於演算法設定。
-* **慢 tone 太強也會失敗。** 當慢 tone 夠大（$a\gtrsim1/f$，紅色虛線），
+* **慢 tone 太強也會失敗。** 當慢 tone 夠大（ $a\gtrsim1/f$ ，紅色虛線），
   相加後的訊號並不在每個慢相位上都因快 tone 而多出極值，
   快 tone 對以極值為基礎的 envelope「不可見」，整個和本身就是一個 IMF。
   這正是與本教材一併修掉的無限迴圈 bug 會出現在 $f=0.5,a\ge2.5$ 的原因。
-* **當兩 tone 頻率接近（$f>0.55$）時，慢 tone 必須非常小**（$a\lesssim0.3$）：
+* **當兩 tone 頻率接近（ $f>0.55$ ）時，慢 tone 必須非常小**（ $a\lesssim0.3$ ）：
   殘留的慢成分洩漏必須低於誤差標準。
 
 **對您資料的實際意義：** EMD 能解析特徵頻率相差大約兩倍以上的成分。

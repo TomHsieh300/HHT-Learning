@@ -110,12 +110,15 @@ Measured (interior samples only):
 
 | Input to Hilbert | Result |
 |---|---|
-| raw $x$ | IF swings between about −5.9 and +4.0 Hz, **248 samples negative** |
+| raw $x$ | estimated IF swings between −5.9 and +4.0 Hz, **248 samples negative** (exact range −8 to +4) |
 | IMF1 | median 10.00 Hz, IQR [10.00, 10.00] |
 | IMF2 | median 1.00 Hz, IQR [1.00, 1.00] |
 
-The first-order formula predicts a swing of about $\pm4.5$ Hz around 1 Hz. The
-measurement is close but not identical, because $r=0.5$ is not small. The
+The first-order formula predicts a swing of about $\pm4.5$ Hz around 1 Hz, but
+$r=0.5$ is not small, so it is only a rough guide. The *exact* IF of this signal
+(derived in [instantaneous_frequency.md](instantaneous_frequency.md), Section 3)
+sweeps from **−8 to +4 Hz**. The −5.9 Hz in the table is what the module's
+central-difference estimator reports; it underestimates the sharp dips. The
 qualitative conclusion is what matters: a two-component signal has no single
 instantaneous frequency.
 
@@ -127,6 +130,9 @@ signals.
 ---
 
 ## 4. What an IMF is, and why it fixes the problem
+
+> A longer, example-driven treatment of this section, with a worked decomposition,
+> is in [imf.md](imf.md).
 
 An **intrinsic mode function** satisfies two conditions:
 
