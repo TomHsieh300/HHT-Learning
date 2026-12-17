@@ -217,6 +217,46 @@ def fig_rebuild():
     plt.close(fig)
 
 
+BANK_FREQS = (0.5, 1.0, 2.0, 4.0)
+
+
+def bank_moduli(tau=10.0):
+    """|W| at tau of a 1 Hz cosine for the wavelets of BANK_FREQS: {frequency of the wavelet: |W|}."""
+    t = np.arange(0, 20, 1 / FS)
+    x = np.cos(2 * np.pi * t)
+    return {f: abs(coefficient(x, t, tau, W0 / (2 * np.pi * f))) for f in BANK_FREQS}
+
+
+def fig_bank():
+    """Where the frequency comes from: the same 1 Hz signal tried with wavelets of different frequencies."""
+    tau = 10.0
+    t = np.arange(0, 20, 1 / FS)
+    x = np.cos(2 * np.pi * t)
+    fig, ax = plt.subplots(2, 4, figsize=(12, 5.2), sharex=True, sharey="row")
+    for j, f in enumerate(BANK_FREQS):
+        s_ = W0 / (2 * np.pi * f)
+        pk = morlet(t - tau, s_).real * s_  # drawn with the same peak height at every frequency (the 1/s of the coefficient is left out)
+        w = coefficient(x, t, tau, s_)
+        ax[0, j].plot(t, x, color="0.55", lw=1.0)
+        ax[0, j].plot(t, pk, "C0", lw=1.4)
+        ax[0, j].set_title(f"wavelet of {f:g} Hz", fontsize=9)
+        prod = x * pk
+        ax[1, j].fill_between(t, 0, prod, where=prod >= 0, color="C2", alpha=0.7)
+        ax[1, j].fill_between(t, 0, prod, where=prod < 0, color="C3", alpha=0.7)
+        ax[1, j].axhline(0, color="k", lw=0.5)
+        ax[1, j].set_xlabel("t (s)")
+        ax[1, j].text(0.5, 0.97, f"|W| = {abs(w):.4f}", transform=ax[1, j].transAxes, ha="center", va="top", fontsize=10,
+                      bbox={"fc": "white", "ec": "none", "alpha": 0.8})
+    ax[0, 0].set_xlim(tau - 4, tau + 4)
+    ax[0, 0].set_ylim(-1.2, 1.2)
+    ax[1, 0].set_ylim(-1.0, 1.2)
+    ax[0, 0].set_ylabel("1 Hz signal and wavelet")
+    ax[1, 0].set_ylabel("product (green +, red -)")
+    fig.tight_layout()
+    fig.savefig(OUT / "wavelet_bank.png", dpi=110)
+    plt.close(fig)
+
+
 def fig_how():
     """The method in one picture: a wavelet slides along the signal, one coefficient per position."""
     t, x = two_tone_signal()
@@ -291,6 +331,7 @@ def main():
     fig_wavelets()
     fig_one()
     fig_rebuild()
+    fig_bank()
     fig_how()
     fig_scalogram()
     fig_haar()

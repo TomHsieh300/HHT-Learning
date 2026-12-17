@@ -74,10 +74,25 @@ The real part alone oscillates and vanishes twice per cycle; the modulus is stea
 quarter turn every quarter period, a tone of frequency 1 Hz. The value 0.9414 is $`\sqrt2\,\pi^{1/4}/2`$: the
 peak of the wavelet's frequency response, times one half because a cosine is half of a complex tone.
 
-**Only the matching frequency answers.** For the same signal, the modulus with wavelets of other
-frequencies (at $`\tau=15`$ s) is $`1.4\times10^{-8}`$ for 0.5 Hz, 0.9414 for 1 Hz, 0.0105 for 2 Hz and
-$`3.8\times10^{-5}`$ for 4 Hz; for a constant signal with the 1 Hz wavelet it is $`2.9\times10^{-8}`$. That
-is how the transform tells frequencies apart: each wavelet is a filter that lets one band through.
+**Where the frequency comes from.** A wavelet does not measure a frequency; it *has* one. The packet of scale $`s`$
+oscillates at a fixed rate, $`f=\omega_0/(2\pi s)`$ (the "1 Hz wavelet" goes through one oscillation per second), and a
+coefficient says only how well the signal matches *that* oscillation. The frequency of the signal is read from the **label of
+the wavelet that matches best**, like trying a set of tuning forks on a sound and noting which one rings.
+
+![the same 1 Hz cosine tried with wavelets of 0.5, 1, 2 and 4 Hz at tau = 10 s: wavelet over signal, and the product](figures/wavelet_bank.png)
+
+The figure tries wavelets of 0.5, 1, 2 and 4 Hz on the same 1 Hz cosine at $`\tau=10`$ s. (The packets are drawn with
+equal height; the coefficient also has the factor $`1/s`$ of section 3.) The moduli are $`7\times10^{-8}`$, 0.9414, 0.0105 and
+$`4\times10^{-5}`$. A packet slower than the signal (0.5 Hz) finds the signal changing sign inside each of its lobes, and the
+products cancel. A packet faster than the signal (2 Hz, 4 Hz) is so short that the signal changes little across it, and a
+constant cancels as well because the packet has zero mean (a constant signal gives $`2.9\times10^{-8}`$ with the 1 Hz wavelet). Only the
+packet of 1 Hz fits, so the largest modulus belongs to the 1 Hz wavelet and the reading is: *near 10 s the signal oscillates at about 1 Hz.*
+
+Do this at every $`\tau`$ and for a whole grid of wavelet frequencies and the result is $`|W|`$ as a function of time and frequency; the
+frequency at each time is that of the largest $`|W|`$ (section 9). The reading has a limited precision, because a wavelet also
+answers a little to frequencies near its own, over the width $`\sigma_f`$ of section 5. The word "frequency" therefore
+means here the frequency of the best-fitting wavelet, a label found by trying, and not a derivative of a phase as it is in the HHT.
+That is how the transform tells frequencies apart: each wavelet is a filter that lets one band through.
 
 **Slide, then change the size.** Repeat the measurement at every $`\tau`$: the sequence of coefficients is a curve
 $`|W(\tau)|`$ for this wavelet, high where the signal contains that oscillation and low elsewhere.
@@ -362,7 +377,7 @@ $`8.9\times10^{-16}`$, and a step gives one non-zero detail coefficient on each 
 **Exercise 5.** The table of section 8; the scale is 0.697 s and the amplitude has recovered to
 within 0.2 % after 2 s, about three scales.
 
-**Exercise 6.** The table and the numbers of section 2: $`|W|=0.9414`$ at the four times, with $`W`$ running through
+**Exercise 6.** The table of section 2: $`|W|=0.9414`$ at the four times, with $`W`$ running through
 $`+0.9414,\ +0.9414i,\ -0.9414,\ -0.9414i`$; the other wavelets give $`1.4\times10^{-8}`$, 0.9414, 0.0105 and $`3.8\times10^{-5}`$. The FFT
 computation gives 0.941396 and 0.010458 for the 1 Hz and 2 Hz wavelets, the same six digits as the sum. For the four signals of the
 figure at $`\tau=10`$ s, $`(a,b)`$ is $`(+0.9414,0)`$, $`(0,0)`$, $`(0,0)`$ and $`(0,-0.9414)`$ for the 1 Hz cosine, the 3 Hz cosine, the constant and the 1 Hz sine.

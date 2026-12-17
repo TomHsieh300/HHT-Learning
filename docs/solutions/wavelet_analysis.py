@@ -15,7 +15,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "docs"))
 
 from _tfr import cwt, morlet_hat, stft  # noqa: E402
-from demo_wavelet import FS, W0, centre_frequency, coefficient, haar_decompose, haar_reconstruct, morlet, one_measurement_cases, rebuild_rows, rebuild_signal, test_signal, widths  # noqa: E402
+from demo_wavelet import FS, W0, centre_frequency, bank_moduli, coefficient, haar_decompose, haar_reconstruct, morlet, one_measurement_cases, rebuild_rows, rebuild_signal, test_signal, widths  # noqa: E402
 
 print("== Ex 1: the Morlet wavelet's frequency response peaks at w0 / (2 pi s)")
 for f in (0.5, 1.0, 2.0, 4.0):
@@ -96,3 +96,5 @@ print(f"  rms of the signal {np.sqrt(np.mean(xr[inner] ** 2)):.4f}, rms of the r
       f" largest difference {np.max(np.abs((yr - xr)[inner])):.5f}")
 wc, yc = rebuild_rows(xr + 1.0)
 print(f"  the same signal plus a constant 1: mean of the signal {np.mean((xr + 1.0)[inner]):.3f}, mean of the rebuilt {np.mean(yc[inner]):.5f}")
+print("== reading the frequency: |W| of a 1 Hz cosine at tau = 10 s for the wavelets of 0.5, 1, 2 and 4 Hz")
+print(" ", {f: f"{v:.4g}" for f, v in bank_moduli().items()})
