@@ -5,7 +5,17 @@ from __future__ import annotations
 from .decomposition import EMDResult, emd
 from .ensemble import EnsembleResult, ceemdan, eemd
 
-METHODS = ("emd", "eemd", "ceemd", "ceemdan")
+
+
+def _ceemd(x, t=None, **options) -> EnsembleResult:
+    """eemd with complementary noise: the method that "ceemd" names."""
+    if "complementary" in options:
+        raise ValueError("method 'ceemd' already means complementary=True; do not pass it")
+    return eemd(x, t, complementary=True, **options)
+
+
+# name -> function(x, t, **options). A new decomposition is one more entry; decompose() needs no change.
+METHODS = {"emd": emd, "eemd": eemd, "ceemd": _ceemd, "ceemdan": ceemdan}
 
 
 def decompose(x, t=None, *, method: str = "emd", **options) -> EMDResult | EnsembleResult:
@@ -24,14 +34,8 @@ def decompose(x, t=None, *, method: str = "emd", **options) -> EMDResult | Ensem
         (for example n_ensemble with "emd") raises TypeError, as calling the
         method directly would.
     """
-    if method == "emd":
-        return emd(x, t, **options)
-    if method == "eemd":
-        return eemd(x, t, **options)
-    if method == "ceemd":
-        if "complementary" in options:
-            raise ValueError("method 'ceemd' already means complementary=True; do not pass it")
-        return eemd(x, t, complementary=True, **options)
-    if method == "ceemdan":
-        return ceemdan(x, t, **options)
-    raise ValueError(f"unknown method {method!r}; choose one of {list(METHODS)}")
+    try:
+        run = METHODS[method]
+    except KeyError:
+        raise ValueError(f"unknown method {method!r}; choose one of {list(METHODS)}") from None
+    return run(x, t, **options)

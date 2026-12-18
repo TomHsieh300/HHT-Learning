@@ -55,3 +55,12 @@ def test_options_of_another_method_are_a_type_error():
         decompose(X, method="emd", n_ensemble=3)
     with pytest.raises(TypeError):
         decompose(X, method="ceemdan", complementary=True)
+
+
+def test_a_method_added_to_the_registry_is_reachable_through_decompose(monkeypatch):
+    from hht import methods
+
+    monkeypatch.setitem(methods.METHODS, "twice", lambda x, t=None, **kw: 2 * np.asarray(x))
+    np.testing.assert_array_equal(decompose([1.0, 2.0], method="twice"), [2.0, 4.0])
+    with pytest.raises(ValueError, match="twice"):
+        decompose([1.0], method="nope")
