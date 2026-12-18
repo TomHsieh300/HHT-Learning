@@ -2,6 +2,7 @@
 
 Run:  python docs/solutions/core_speed.py [rounds]   table of every function, both columns (default 3 rounds)
       python docs/solutions/core_speed.py big        the sizes of bench_parallel.py, on both columns
+      python docs/solutions/core_speed.py hilbert    the Hilbert stage of the repeated CEEMD (Kernels.analytic_rows, follow_rows)
       python docs/solutions/core_speed.py demos      the tutorial demo scripts end to end
       python docs/solutions/core_speed.py spectrum   where the time of a Hilbert spectrum goes
       python docs/solutions/core_speed.py one        (internal) one column, as JSON; HHT_CORE says which
@@ -75,6 +76,28 @@ def big_cases() -> dict:
         "ceemdan (n=2000, 100 draws)": lambda: hht.ceemdan(x2k, n_ensemble=100, seed=0),
         "eemd (n=20000, 100 draws)": lambda: hht.eemd(x20k, n_ensemble=100, seed=0),
     }
+
+
+def hilbert_cases() -> dict:
+    """The kernels of the Hilbert stage of the repeated CEEMD, on one thread, per repeat: 9 components of n samples (the 5 s grid of the tutorial)."""
+    from hht._kernels import FollowSettings, open_kernels
+
+    settings = FollowSettings(5.0, 0.008, (0.004, 0.014), "continuity", 48)
+    out = {}
+    for n in (250, 500, 844, 2500):
+        rows = np.random.default_rng(n).normal(size=(64, 9, n))
+
+        def follow(rows=rows):
+            with open_kernels(1) as kernels:
+                kernels.follow_rows(rows, settings)
+
+        def analytic(rows=rows):
+            with open_kernels(1) as kernels:
+                kernels.analytic_rows(rows.reshape(-1, rows.shape[-1]))
+
+        out[f"follow_rows (64 repeats of 9 components, n={n})"] = follow
+        out[f"analytic_rows (576 rows, n={n})"] = analytic
+    return out
 
 
 def time_call(fn, budget: float = 0.3) -> float:
@@ -173,6 +196,10 @@ if __name__ == "__main__":
         print(json.dumps(column(cases())))
     elif arg == "bigcolumn":
         print(json.dumps(column(big_cases())))
+    elif arg == "hilbertcolumn":
+        print(json.dumps(column(hilbert_cases())))
+    elif arg == "hilbert":
+        print_table(*rounds_of(5, "hilbertcolumn"))
     elif arg == "big":
         print_table(*rounds_of(2, "bigcolumn"))
     elif arg == "demos":
