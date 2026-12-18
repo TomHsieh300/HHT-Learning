@@ -1,13 +1,16 @@
 """Timings of the public functions on the Python reference and on the compiled core.
 
-Run:  python docs/solutions/core_speed.py             table of every function, both columns
-      python docs/solutions/core_speed.py demos       the tutorial demo scripts end to end
-      python docs/solutions/core_speed.py one HHT_CORE=1   (internal) one column, as JSON
+Run:  python docs/solutions/core_speed.py [rounds]   table of every function, both columns (default 3 rounds)
+      python docs/solutions/core_speed.py big        the sizes of bench_parallel.py, on both columns
+      python docs/solutions/core_speed.py demos      the tutorial demo scripts end to end
+      python docs/solutions/core_speed.py spectrum   where the time of a Hilbert spectrum goes
+      python docs/solutions/core_speed.py one        (internal) one column, as JSON; HHT_CORE says which
 
 Each column runs in its own process with HHT_CORE=0 (reference) or HHT_CORE=1 (core), so the two never
-share a warm cache. A function is timed by repeating it until 0.3 s have passed and taking the median
-of the repeats; the table prints milliseconds per call. HHT_THREADS / n_jobs are left at their defaults
-except where the row says otherwise. The numbers depend on the machine.
+share a warm cache, and the columns are interleaved over several rounds because the speed of a shared
+machine drifts. A function is timed by repeating it until 0.3 s have passed and taking the median of the
+repeats; a round gives one such number per function and column; the table prints the median over the rounds
+in milliseconds per call and, after it, the range over the rounds. The numbers depend on the machine.
 """
 
 from __future__ import annotations
@@ -61,6 +64,17 @@ def cases() -> dict:
     }
 
 
+def big_cases() -> dict:
+    """The sizes of bench_parallel.py: 100 draws, records of 2000 and 20000 samples (a call takes seconds on the reference)."""
+    _, x2k = signal(2000)
+    _, x20k = signal(20000)
+    return {
+        "eemd (n=2000, 100 draws)": lambda: hht.eemd(x2k, n_ensemble=100, seed=0),
+        "ceemdan (n=2000, 100 draws)": lambda: hht.ceemdan(x2k, n_ensemble=100, seed=0),
+        "eemd (n=20000, 100 draws)": lambda: hht.eemd(x20k, n_ensemble=100, seed=0),
+    }
+
+
 def time_call(fn, budget: float = 0.3) -> float:
     """Median seconds per call over repeats that fill `budget` seconds (at least 3 repeats)."""
     fn()  # warm-up: imports, first-use costs
@@ -72,27 +86,43 @@ def time_call(fn, budget: float = 0.3) -> float:
     return statistics.median(runs)
 
 
-def column() -> dict:
-    return {name: time_call(fn) for name, fn in cases().items()}
+def column(chosen: dict) -> dict:
+    return {name: time_call(fn) for name, fn in chosen.items()}
 
 
-def run_column(mode: str) -> dict | None:
+def run_column(mode: str, what: str = "one") -> dict | None:
     env = dict(os.environ, HHT_CORE=mode)
-    r = subprocess.run([sys.executable, __file__, "one"], capture_output=True, text=True, env=env)
+    r = subprocess.run([sys.executable, __file__, what], capture_output=True, text=True, env=env)
     if r.returncode != 0:
         print(f"HHT_CORE={mode}: {r.stderr.strip().splitlines()[-1] if r.stderr.strip() else 'failed'}", file=sys.stderr)
         return None
     return json.loads(r.stdout)
 
 
-def print_table(ref: dict, core: dict | None) -> None:
-    print(f"| function | reference ms | core ms | speed-up |\n|---|---:|---:|---:|")
-    for name, t_ref in ref.items():
-        if core is None:
-            print(f"| {name} | {t_ref * 1e3:.3f} | - | - |")
+def rounds_of(rounds: int, what: str = "one") -> tuple[list[dict], list[dict]]:
+    """Interleaved columns: reference, core, reference, core, ..."""
+    ref, core = [], []
+    for _ in range(rounds):
+        ref.append(run_column("0", what))
+        core.append(run_column("1", what))
+    return [r for r in ref if r], [c for c in core if c]
+
+
+def summary(runs: list[dict], name: str) -> tuple[float, float, float]:
+    """(median, lowest, highest) of one function over the rounds."""
+    values = [r[name] for r in runs]
+    return statistics.median(values), min(values), max(values)
+
+
+def print_table(ref: list[dict], core: list[dict]) -> None:
+    print("| function | reference ms | core ms | speed-up | range over the rounds, reference / core ms |\n|---|---:|---:|---:|---|")
+    for name in ref[0]:
+        r, c = summary(ref, name), (summary(core, name) if core else None)
+        if c is None:
+            print(f"| {name} | {r[0] * 1e3:.3f} | - | - | {r[1] * 1e3:.3f}-{r[2] * 1e3:.3f} / - |")
         else:
-            t_core = core[name]
-            print(f"| {name} | {t_ref * 1e3:.3f} | {t_core * 1e3:.3f} | {t_ref / t_core:.1f}x |")
+            print(f"| {name} | {r[0] * 1e3:.3f} | {c[0] * 1e3:.3f} | {r[0] / c[0]:.1f}x | "
+                  f"{r[1] * 1e3:.3f}-{r[2] * 1e3:.3f} / {c[1] * 1e3:.3f}-{c[2] * 1e3:.3f} |")
 
 
 DEMOS = ["demo_emd_algorithms.py", "demo_ensemble.py", "demo_realtime.py", "demo_hilbert_spectrum.py", "demo_user_guide.py"]
@@ -115,11 +145,37 @@ def demos_table() -> None:
             print(f"| {script} | {ref:.1f} | {core:.1f} | {ref / core:.1f}x |")
 
 
+def spectrum_profile() -> None:
+    """Share of the time of hilbert_spectrum (6 IMFs, n=20000) spent in each step, by cProfile (NumPy's FFT is compiled)."""
+    import cProfile
+    import pstats
+
+    _, x = signal(20000)
+    imfs = hht.emd(x).imfs
+    hht.hilbert_spectrum(imfs, 100.0)
+    profiler = cProfile.Profile()
+    profiler.enable()
+    for _ in range(10):
+        hht.hilbert_spectrum(imfs, 100.0)
+    profiler.disable()
+    stats = pstats.Stats(profiler)
+    total = stats.total_tt
+    print("| step | share of the call |\n|---|---:|")
+    for key, (_, _, tottime, _, _) in sorted(stats.stats.items(), key=lambda kv: -kv[1][2])[:6]:
+        print(f"| {key[2]} | {tottime / total:.0%} |")
+
+
 if __name__ == "__main__":
     arg = sys.argv[1] if len(sys.argv) > 1 else ""
     if arg == "one":
-        print(json.dumps(column()))
+        print(json.dumps(column(cases())))
+    elif arg == "bigcolumn":
+        print(json.dumps(column(big_cases())))
+    elif arg == "big":
+        print_table(*rounds_of(2, "bigcolumn"))
     elif arg == "demos":
         demos_table()
+    elif arg == "spectrum":
+        spectrum_profile()
     else:
-        print_table(run_column("0"), run_column("1"))
+        print_table(*rounds_of(int(arg) if arg.isdigit() else 3))
