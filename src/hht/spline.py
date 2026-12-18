@@ -22,6 +22,8 @@ import os
 
 import numpy as np
 
+from ._kernels import open_kernels
+
 _compiled = None  # the numba-compiled _thomas, built on first use when HHT_NUMBA=1
 _compiled_eval = None  # the numba-compiled _eval_sorted, likewise
 
@@ -142,10 +144,13 @@ def natural_cubic_spline(xk, yk, xq) -> np.ndarray:
     xk = np.asarray(xk, dtype=float)
     yk = np.asarray(yk, dtype=float)
     xq = np.asarray(xq, dtype=float)
-    n = xk.size
-    if n < 2 or yk.size != n:
+    if xk.size < 2 or yk.size != xk.size:
         raise ValueError("need at least 2 knots and len(xk) == len(yk)")
+    return open_kernels().spline(xk, yk, xq)
 
+
+def reference_spline(xk: np.ndarray, yk: np.ndarray, xq: np.ndarray) -> np.ndarray:
+    """natural_cubic_spline in NumPy (the reference kernel); raises ValueError for knots that do not increase."""
     h = np.diff(xk)
     if np.any(h <= 0):
         raise ValueError("knot positions must be strictly increasing")

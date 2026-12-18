@@ -36,8 +36,9 @@ from typing import NamedTuple
 import numpy as np
 
 from ._input import as_signal, as_times
+from ._kernels import SiftSettings, open_kernels
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
-from .spline import natural_cubic_spline
+from .spline import reference_spline
 
 
 class EMDResult(NamedTuple):
@@ -46,9 +47,13 @@ class EMDResult(NamedTuple):
     n_sifts: list[int]  # sifting iterations used by each IMF
 
 
-def find_extrema(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def find_extrema(x) -> tuple[np.ndarray, np.ndarray]:
     """Return (maxima_idx, minima_idx) of interior local extrema of x."""
-    x = np.asarray(x, dtype=float)
+    return open_kernels().find_extrema(np.asarray(x, dtype=float))
+
+
+def reference_find_extrema(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """find_extrema in NumPy (the reference kernel)."""
     empty = np.empty(0, dtype=np.intp)
     if x.size < 3:
         return empty, empty
@@ -100,12 +105,12 @@ def _envelope(
             return np.full(t.shape, ky[0] if ky.size else 0.0)
     if opts.interpolation == "linear":
         return np.interp(t, kx, ky)
-    return natural_cubic_spline(kx, ky, t)
+    return reference_spline(kx, ky, t)
 
 
 def _is_exhausted(residue: np.ndarray, total_energy: float) -> bool:
     """True when the residue is monotonic (< 3 extrema) or only rounding noise is left."""
-    maxima, minima = find_extrema(residue)
+    maxima, minima = reference_find_extrema(residue)
     return bool(
         maxima.size + minima.size < 3 or float(np.sum(residue * residue)) <= 1e-24 * total_energy
     )
@@ -154,7 +159,7 @@ def _sift(
     h = x.copy()
     done = 0
     for _ in range(max_sifts):
-        maxima, minima = find_extrema(h)
+        maxima, minima = reference_find_extrema(h)
         if maxima.size + minima.size < 3:
             break
         upper = _envelope(t, h, maxima, opts)
@@ -206,24 +211,30 @@ def emd(
         errors, so "mirror" is the safer default (see docs/emd_algorithms.md).
     interpolation : "cubic" (default, natural cubic spline) or "linear".
     """
-    opts = EMDOptions(stopping, theta1, theta2, alpha, boundary, interpolation)
+    settings = SiftSettings(EMDOptions(stopping, theta1, theta2, alpha, boundary, interpolation), sd_threshold, max_sifts)
     x = as_signal(x)
     t = as_times(t, x)
+    return _emd_in_chunks(open_kernels(), x, t, max_imfs, settings)
 
-    total_energy = float(np.sum(x * x))
-    residue = x.copy()
+
+def _default_chunk(n: int) -> int:
+    """IMFs asked of the kernels per call when the number is not limited: about log2(n), the usual count."""
+    return max(4, int(np.log2(max(n, 2))))
+
+
+def _emd_in_chunks(kernels, x: np.ndarray, t: np.ndarray, max_imfs: int | None, settings: SiftSettings) -> EMDResult:
+    """EMD of x, asking the kernels for a few IMFs at a time so that no buffer is sized by an unknown count."""
+    residue, energy = x, None
     imfs: list[np.ndarray] = []
     n_sifts: list[int] = []
-
     while max_imfs is None or len(imfs) < max_imfs:
-        if _is_exhausted(residue, total_energy):
+        want = _default_chunk(x.size) if max_imfs is None else min(_default_chunk(x.size), max_imfs - len(imfs))
+        got = kernels.emd_rows(residue[None, :], t, want, settings, energy)
+        found = int(got.counts[0])
+        imfs.extend(got.imfs[0, :found])
+        n_sifts.extend(int(s) for s in got.n_sifts[0, :found])
+        residue, energy = got.residue[0], got.energy
+        if found < want:
             break
-        imf, done = _sift(t, residue, sd_threshold, max_sifts, opts)
-        if _made_no_progress(imf, residue):
-            break
-        imfs.append(imf)
-        n_sifts.append(done)
-        residue = residue - imf
-
     stacked = np.vstack(imfs) if imfs else np.empty((0, x.size))
-    return EMDResult(stacked, residue, n_sifts)
+    return EMDResult(stacked, residue.copy(), n_sifts)

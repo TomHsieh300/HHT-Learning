@@ -1,60 +1,75 @@
-"""The optional compiled core (``_core.c``) and how Python reaches it.
+"""The compiled core (``_c/``) and the only place that talks to it through ctypes.
 
-The C file is a transcription of the EMD sift loop and of the CEEMD of one window; the Python code of the package
-stays the reference. Build it with ``python -m hht._build_core`` (any C compiler, no other dependency). The
-shared library is looked up next to this file, so an installation without a compiler simply does not have it.
+Ownership rule for every buffer that crosses the boundary: NumPy allocates it, NumPy frees it, the C code
+only reads or writes inside the sizes this module passes. The C code never allocates, so it has nothing to
+free and cannot leak; a failing call leaves nothing behind but the arrays that Python collects as usual.
+Scratch space is sized by ``hht_scratch_doubles/ints`` and owned by exactly one call at a time.
 
-``HHT_CORE`` decides whether callers that can use it do: unset or ``auto`` uses it when it is built, ``0`` never
-does, ``1`` requires it and raises when it is missing (what a test run that must exercise it sets).
-``HHT_THREADS`` is the number of threads for the callers that spread work over them (default: all cores).
+Build the library with ``python -m hht._build_core``. An installation without a compiler simply does not
+have it, and :func:`available` says so.
 """
 
 from __future__ import annotations
 
 import ctypes
-import os
-import pathlib
-import sys
-from typing import NamedTuple
+import functools
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD
+from ._kernels import RowsResult, SiftSettings
+from ._library import LIBRARY
 
-_HERE = pathlib.Path(__file__).resolve().parent
-_SUFFIX = {"win32": ".dll", "darwin": ".dylib"}.get(sys.platform, ".so")
-# in a folder of its own, not a package: next to the modules a ".so" would be listed as a module by pkgutil
-LIBRARY = _HERE / "_lib" / f"hhtcore{_SUFFIX}"
-
-_lib = None
-_loaded = False
-_DP = ctypes.POINTER(ctypes.c_double)
-
-
-class CoreResult(NamedTuple):
-    imfs: np.ndarray  # (n_imfs, n_samples)
-    residue: np.ndarray  # (n_samples,)
+ABI_VERSION = 1  # of the header this module was written for (hht_core.h)
+_STOPPING = {"sd": 0, "rilling": 1}
+_BOUNDARY = {"mirror": 0, "none": 1}
+_INTERPOLATION = {"cubic": 0, "linear": 1}
+_ROW_BYTES = 8 << 20  # rows of a batch are handed to the workers in blocks of about this many bytes of output
+_I64, _F64 = ctypes.c_int64, ctypes.c_double
+_PF = ctypes.POINTER(_F64)
+_PI = ctypes.POINTER(_I64)
 
 
-def _load():
-    global _lib, _loaded
-    if _loaded:
-        return _lib
-    _loaded = True
-    if LIBRARY.exists():
-        try:
-            lib = ctypes.CDLL(str(LIBRARY))
-        except OSError:
-            return None
-        lib.hht_emd.argtypes = [_DP, _DP, ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_int, _DP, _DP]
-        lib.hht_emd.restype = ctypes.c_int
-        lib.hht_ceemd.argtypes = [
-            _DP, _DP, ctypes.c_int, _DP, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-            ctypes.c_double, ctypes.c_int, _DP,
-        ]
-        lib.hht_ceemd.restype = ctypes.c_int
-        _lib = lib
-    return _lib
+class _Options(ctypes.Structure):
+    """hht_options of hht_core.h."""
+
+    _fields_ = [
+        ("stopping", ctypes.c_int32), ("boundary", ctypes.c_int32), ("interpolation", ctypes.c_int32),
+        ("max_sifts", ctypes.c_int32), ("sd_threshold", _F64), ("theta1", _F64), ("theta2", _F64), ("alpha", _F64),
+    ]
+
+
+_SIGNATURES = {
+    "hht_abi_version": ([], ctypes.c_int32),
+    "hht_scratch_doubles": ([_I64], _I64),
+    "hht_scratch_ints": ([_I64], _I64),
+    "hht_find_extrema": ([_PF, _I64, _PI, _PI, _PI], ctypes.c_int),
+    "hht_spline": ([_PF, _PF, _I64, _PF, _I64, _PF, _PF], ctypes.c_int),
+    "hht_sift_rows": ([_PF, _I64, _I64, _PF, ctypes.POINTER(_Options), _PF, _PI, _PF, _PI], ctypes.c_int),
+    "hht_emd_rows": (
+        [_PF, _I64, _I64, _PF, _I64, ctypes.POINTER(_Options), _PF, _PF, _PF, _PI, _PI, _PF, _PI], ctypes.c_int
+    ),
+}
+
+_ERRORS = {  # status -> message of the ValueError the NumPy reference raises for the same input
+    -1: "need at least 2 knots and len(xk) == len(yk)",
+    -2: "knot positions must be strictly increasing",
+}
+
+
+@functools.cache
+def _load() -> ctypes.CDLL | None:
+    """The shared library with its signatures set, or None when it is not built, does not load, or is stale."""
+    if not LIBRARY.exists():
+        return None
+    try:
+        lib = ctypes.CDLL(str(LIBRARY))
+        for name, (argtypes, restype) in _SIGNATURES.items():
+            fn = getattr(lib, name)
+            fn.argtypes, fn.restype = argtypes, restype
+    except (OSError, AttributeError):
+        return None
+    return lib if lib.hht_abi_version() == ABI_VERSION else None
 
 
 def available() -> bool:
@@ -62,63 +77,137 @@ def available() -> bool:
     return _load() is not None
 
 
-def wanted() -> bool:
-    """Whether callers that can use the core should (see HHT_CORE in the module docstring)."""
-    mode = os.environ.get("HHT_CORE", "auto")
-    if mode == "0":
-        return False
-    if mode == "1" and not available():
-        raise RuntimeError("HHT_CORE=1 but the compiled core is not built: python -m hht._build_core")
-    return available()
+def _check(status: int) -> None:
+    if status != 0:
+        raise ValueError(_ERRORS.get(status, f"the compiled core failed with status {status}"))
 
 
-def threads() -> int:
-    """Threads for the callers that use several: HHT_THREADS, else all cores."""
-    n = int(os.environ.get("HHT_THREADS", "0"))
-    return n if n >= 1 else max(1, os.cpu_count() or 1)
+def _f(a: np.ndarray):
+    return a.ctypes.data_as(_PF)
 
 
-def _ptr(a: np.ndarray):
-    return a.ctypes.data_as(_DP)
+def _i(a: np.ndarray):
+    return a.ctypes.data_as(_PI)
 
 
-def _need():
-    lib = _load()
-    if lib is None:
-        raise RuntimeError("the compiled core is not built: python -m hht._build_core")
-    return lib
+def _options(settings: SiftSettings) -> _Options:
+    o = settings.options
+    return _Options(_STOPPING[o.stopping], _BOUNDARY[o.boundary], _INTERPOLATION[o.interpolation],
+                    settings.max_sifts, settings.sd_threshold, o.theta1, o.theta2, o.alpha)
 
 
-def emd(x, t=None, max_imfs: int | None = None, sd_threshold: float = DEFAULT_SD_THRESHOLD,
-        max_sifts: int = DEFAULT_MAX_SIFTS) -> CoreResult:
-    """hht.emd with the default options, in C."""
-    lib = _need()
-    x = np.ascontiguousarray(x, dtype=float)
-    t = np.arange(x.size, dtype=float) if t is None else np.ascontiguousarray(t, dtype=float)
-    k_max = max(1, int(np.floor(np.log2(x.size))) - 1) if max_imfs is None else int(max_imfs)
-    imfs = np.zeros((k_max, x.size))
-    res = np.zeros(x.size)
-    k = lib.hht_emd(_ptr(x), _ptr(t), x.size, k_max, sd_threshold, max_sifts, _ptr(imfs), _ptr(res))
-    if k < 0:
-        raise MemoryError("hht_emd")
-    return CoreResult(imfs[:k], res)
+def _signals(rows, t) -> tuple[np.ndarray, np.ndarray]:
+    """The rows (2-D) and times as contiguous float64; the sizes are what the C code relies on, so they are checked."""
+    rows = np.ascontiguousarray(rows, dtype=np.float64)
+    t = np.ascontiguousarray(t, dtype=np.float64)
+    if rows.ndim != 2 or t.shape != (rows.shape[1],):
+        raise ValueError("rows must be 2-D (rows, n) and t must have n entries")
+    return rows, t
 
 
-def ceemd(x, t, noise, k_max: int, post: bool = True, sd_threshold: float = DEFAULT_SD_THRESHOLD,
-          max_sifts: int = DEFAULT_MAX_SIFTS) -> np.ndarray:
-    """CEEMDs of x for every row group of `noise`, with the post-processing EMD when `post`.
+class _Scratch:
+    """The scratch buffers of one call, sized for signals of n samples."""
 
-    noise has shape (count, pairs, n): the scaled white-noise draws of each CEEMD, each used as +w and -w.
-    Returns (count, k_max + 1, n) with post (the last row is what the components leave over), else (count, k_max, n).
+    def __init__(self, lib, n: int) -> None:
+        self.doubles = np.empty(lib.hht_scratch_doubles(n))
+        self.ints = np.empty(lib.hht_scratch_ints(n), dtype=np.int64)
+
+
+class CoreKernels:
+    """The Kernels interface on the compiled core; with n_jobs > 1 blocks of rows run on that many threads.
+
+    Rows are independent and each is written to its own place in the output, so the result does not depend
+    on the number of threads or on how the rows are split.
     """
-    lib = _need()
-    x = np.ascontiguousarray(x, dtype=float)
-    t = np.ascontiguousarray(t, dtype=float)
-    noise = np.ascontiguousarray(noise, dtype=float)
-    count, pairs, n = noise.shape
-    if n != x.size or t.size != x.size:
-        raise ValueError("noise, x and t must have the same number of samples")
-    out = np.empty((count, k_max + 1 if post else k_max, n))
-    if lib.hht_ceemd(_ptr(x), _ptr(t), n, _ptr(noise), count, pairs, k_max, int(post), sd_threshold, max_sifts, _ptr(out)) != 0:
-        raise MemoryError("hht_ceemd")
-    return out
+
+    def __init__(self, n_jobs: int = 1) -> None:
+        lib = _load()
+        if lib is None:
+            raise RuntimeError("the compiled core is not built: python -m hht._build_core")
+        self._lib = lib
+        self._jobs = n_jobs
+        self._pool: ThreadPoolExecutor | None = None
+
+    def __enter__(self) -> CoreKernels:
+        if self._jobs > 1:
+            self._pool = ThreadPoolExecutor(max_workers=self._jobs)
+        return self
+
+    def __exit__(self, *exc) -> None:
+        if self._pool is not None:
+            self._pool.shutdown()
+            self._pool = None
+
+    def _blocks(self, rows: int, row_bytes: int) -> list[slice]:
+        """Slices of the row range: one without a pool, else blocks bounded by bytes (not by the thread count)."""
+        if self._pool is None:
+            return [slice(0, rows)]
+        step = max(1, _ROW_BYTES // max(1, row_bytes))
+        return [slice(a, min(a + step, rows)) for a in range(0, rows, step)]
+
+    def _run(self, blocks: list[slice], work) -> None:
+        """work(block) for every block, on the pool when there is one; the first error is raised."""
+        if self._pool is None:
+            for b in blocks:
+                work(b)
+        else:
+            for future in [self._pool.submit(work, b) for b in blocks]:
+                future.result()
+
+    def find_extrema(self, x):
+        x = np.ascontiguousarray(x, dtype=np.float64)
+        if x.ndim != 1:
+            raise ValueError("x must be 1-D")
+        maxima = np.empty(x.size, dtype=np.int64)
+        minima = np.empty(x.size, dtype=np.int64)
+        counts = np.empty(2, dtype=np.int64)
+        _check(self._lib.hht_find_extrema(_f(x), x.size, _i(maxima), _i(minima), _i(counts)))
+        return maxima[: counts[0]].astype(np.intp), minima[: counts[1]].astype(np.intp)
+
+    def spline(self, xk, yk, xq):
+        xk = np.ascontiguousarray(xk, dtype=np.float64)
+        yk = np.ascontiguousarray(yk, dtype=np.float64)
+        xq = np.asarray(xq, dtype=np.float64)
+        if xk.ndim != 1 or yk.shape != xk.shape:
+            raise ValueError("need at least 2 knots and len(xk) == len(yk)")
+        queries = np.ascontiguousarray(xq.ravel())
+        out = np.empty(queries.size)
+        scratch = np.empty(4 * xk.size)
+        _check(self._lib.hht_spline(_f(xk), _f(yk), xk.size, _f(queries), queries.size, _f(out), _f(scratch)))
+        return out.reshape(xq.shape)
+
+    def sift_rows(self, rows, t, settings):
+        rows, t = _signals(rows, t)
+        opts = _options(settings)
+        out = np.empty_like(rows)
+        n_sifts = np.empty(rows.shape[0], dtype=np.int64)
+
+        def work(b: slice) -> None:
+            s = _Scratch(self._lib, rows.shape[1])
+            block = rows[b]
+            _check(self._lib.hht_sift_rows(_f(block), block.shape[0], block.shape[1], _f(t), opts, _f(out[b]),
+                                           _i(n_sifts[b]), _f(s.doubles), _i(s.ints)))
+
+        self._run(self._blocks(rows.shape[0], rows.shape[1] * 8), work)
+        return out, n_sifts
+
+    def emd_rows(self, rows, t, k_max, settings, energy=None):
+        rows, t = _signals(rows, t)
+        count, n = rows.shape
+        opts = _options(settings)
+        k_max = max(int(k_max), 0)
+        energy = np.full(count, -1.0) if energy is None else np.array(energy, dtype=np.float64)  # in/out: a copy
+        if energy.shape != (count,):
+            raise ValueError("energy must have one value per row")
+        result = RowsResult(np.empty((count, k_max, n)), np.empty((count, n)), np.empty(count, dtype=np.int64),
+                            np.empty((count, k_max), dtype=np.int64), energy)
+
+        def work(b: slice) -> None:
+            s = _Scratch(self._lib, n)
+            block = rows[b]
+            _check(self._lib.hht_emd_rows(
+                _f(block), block.shape[0], n, _f(t), k_max, opts, _f(result.energy[b]), _f(result.imfs[b]),
+                _f(result.residue[b]), _i(result.counts[b]), _i(result.n_sifts[b]), _f(s.doubles), _i(s.ints)))
+
+        self._run(self._blocks(count, max(1, k_max) * n * 8), work)
+        return result

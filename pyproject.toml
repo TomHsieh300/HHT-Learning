@@ -24,14 +24,14 @@ classifiers = [
 Source = "https://github.com/TomHsieh300/HHT-Learning"
 
 [project.optional-dependencies]
-dev = ["pytest", "matplotlib"]
+dev = ["pytest", "matplotlib", "psutil"]
 fast = ["numba"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-hht = ["py.typed", "_core.c"]
+hht = ["py.typed", "_c/*.c", "_c/*.h"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

@@ -1,0 +1,95 @@
+"""The narrow interface between the Python layer and the numerical kernels, and the choice of implementation.
+
+The public functions validate their input, build option objects and shape results; the arithmetic that
+dominates the run time sits behind :class:`Kernels`. There are two implementations: the NumPy code of the
+package (``_reference.py``, always available, the definition of correct) and the compiled core
+(``_core.py``, built by ``python -m hht._build_core``).
+
+``HHT_CORE`` selects, per call: ``auto`` (default) uses the core when it is built, ``0`` never does,
+``1`` requires it and raises when it is missing (what a test run that must exercise it sets).
+"""
+
+from __future__ import annotations
+
+import os
+from contextlib import AbstractContextManager
+from typing import NamedTuple, Protocol
+
+import numpy as np
+
+from .options import EMDOptions
+
+
+class SiftSettings(NamedTuple):
+    """Everything that decides how an IMF is sifted: the option object plus the two numbers kept apart from it."""
+
+    options: EMDOptions
+    sd_threshold: float
+    max_sifts: int
+
+
+class RowsResult(NamedTuple):
+    """EMD of several signals at once, every array padded with zeros up to k_max IMFs."""
+
+    imfs: np.ndarray  # (rows, k_max, n)
+    residue: np.ndarray  # (rows, n)
+    counts: np.ndarray  # (rows,) IMFs found in each row
+    n_sifts: np.ndarray  # (rows, k_max)
+    energy: np.ndarray  # (rows,) energy of the original signal of each row, to pass back when resuming
+
+
+class Kernels(Protocol):
+    """What the Python layer asks of an implementation. All arrays are float64 and validated by the caller."""
+
+    def find_extrema(self, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """(maxima_idx, minima_idx) of the interior local extrema of x."""
+
+    def spline(self, xk: np.ndarray, yk: np.ndarray, xq: np.ndarray) -> np.ndarray:
+        """The natural cubic spline through (xk, yk) at xq."""
+
+    def sift_rows(self, rows: np.ndarray, t: np.ndarray, settings: SiftSettings) -> tuple[np.ndarray, np.ndarray]:
+        """First IMF of every row, and the number of sifts it took: ((rows, n), (rows,))."""
+
+    def emd_rows(self, rows: np.ndarray, t: np.ndarray, k_max: int, settings: SiftSettings,
+                 energy: np.ndarray | None = None) -> RowsResult:
+        """At most k_max IMFs of every row. ``energy`` (from an earlier result) resumes a decomposition on its residue."""
+
+
+class KernelSession(Kernels, AbstractContextManager, Protocol):
+    """Kernels plus the workers that a call with n_jobs > 1 needs; leaving the ``with`` block releases them."""
+
+
+def core_mode() -> str:
+    """The value of HHT_CORE: "auto", "0" or "1"."""
+    mode = os.environ.get("HHT_CORE", "auto")
+    if mode not in ("auto", "0", "1"):
+        raise ValueError(f"HHT_CORE must be 'auto', '0' or '1', not {mode!r}")
+    return mode
+
+
+def use_core() -> bool:
+    """Whether the compiled core serves this call (see the module docstring)."""
+    from . import _core
+
+    mode = core_mode()
+    if mode == "0":
+        return False
+    if mode == "1" and not _core.available():
+        raise RuntimeError("HHT_CORE=1 but the compiled core is not built: python -m hht._build_core")
+    return _core.available()
+
+
+def backend() -> str:
+    """"core" or "reference": the implementation the next call of the public functions will use."""
+    return "core" if use_core() else "reference"
+
+
+def open_kernels(n_jobs: int = 1) -> KernelSession:
+    """The kernels of the selected implementation, with n_jobs workers (threads on the core, processes otherwise)."""
+    if use_core():
+        from ._core import CoreKernels
+
+        return CoreKernels(n_jobs)
+    from ._reference import ReferenceKernels
+
+    return ReferenceKernels(n_jobs)

@@ -1,0 +1,223 @@
+"""The two implementations of the kernel interface agree, and the compiled core keeps its contract.
+
+Sifting makes discrete decisions (which samples are extrema, when to stop), so a last-bit difference in a sum
+can in principle change an IMF by far more than rounding. Equivalence is therefore checked on a fixed corpus
+by tolerance; properties (reconstruction, thread-count independence) are asserted on the core alone.
+"""
+
+import itertools
+
+import numpy as np
+import pytest
+
+from hht import EMDOptions, _core
+from hht._kernels import SiftSettings, open_kernels
+from hht._reference import ReferenceKernels
+
+pytestmark = pytest.mark.reference_only  # compares both implementations itself; the backend fixture would only repeat it
+
+needs_core = pytest.mark.skipif(not _core.available(), reason="compiled core not built (python -m hht._build_core)")
+
+OPTION_GRID = [
+    EMDOptions(stopping=s, boundary=b, interpolation=i)
+    for s, b, i in itertools.product(("sd", "rilling"), ("mirror", "none"), ("cubic", "linear"))
+]
+
+
+def signal(n, seed, dt=1.0):
+    t = np.arange(n) * dt
+    rng = np.random.default_rng(seed)
+    return t, np.sin(2 * np.pi * t / 25 / dt) + 0.6 * np.sin(2 * np.pi * t / 9 / dt + 0.7) + rng.normal(0, 0.8, n)
+
+
+def settings(options=EMDOptions(), sd=0.05, max_sifts=100):
+    return SiftSettings(options, sd, max_sifts)
+
+
+@pytest.fixture
+def both():
+    """(reference, core) kernels."""
+    if not _core.available():
+        pytest.skip("compiled core not built")
+    return ReferenceKernels(), _core.CoreKernels()
+
+
+def odd_signals():
+    plateau = np.sin(np.arange(40.0) / 3.0)
+    plateau[10:13] = plateau[10]
+    return {
+        "empty": np.empty(0), "one": np.array([1.0]), "two": np.array([1.0, 2.0]), "three": np.array([0.0, 1.0, 0.0]),
+        "constant": np.ones(30), "zeros": np.zeros(30), "monotone": np.arange(30.0), "plateau": plateau,
+        "flat top": np.array([0.0, 1.0, 1.0, 1.0, 0.0, -1.0, -1.0, 0.0]), "leading flat": np.array([1.0, 1.0, 0.0, 1.0, 0.0]),
+    }
+
+
+# ---------- extrema ----------
+
+@pytest.mark.parametrize("name", list(odd_signals()))
+def test_extrema_agree_on_degenerate_signals(both, name):
+    ref, core = both
+    x = odd_signals()[name]
+    for a, b in zip(ref.find_extrema(x), core.find_extrema(x)):
+        np.testing.assert_array_equal(a, b)
+
+
+def test_extrema_agree_on_random_signals(both):
+    ref, core = both
+    for seed in range(20):
+        x = np.random.default_rng(seed).integers(-2, 3, 200).astype(float)  # many plateaus
+        for a, b in zip(ref.find_extrema(x), core.find_extrema(x)):
+            np.testing.assert_array_equal(a, b)
+
+
+# ---------- spline ----------
+
+def test_spline_agrees_for_sorted_unsorted_and_outside_queries(both):
+    ref, core = both
+    rng = np.random.default_rng(1)
+    xk = np.cumsum(rng.uniform(0.5, 2.0, 12))
+    yk = rng.normal(size=12)
+    queries = {"sorted": np.linspace(xk[0] - 3, xk[-1] + 3, 80), "unsorted": rng.uniform(xk[0] - 3, xk[-1] + 3, 80)}
+    queries["matrix"] = queries["unsorted"].reshape(8, 10)
+    for name, q in queries.items():
+        np.testing.assert_allclose(core.spline(xk, yk, q), ref.spline(xk, yk, q), rtol=0, atol=1e-12, err_msg=name)
+
+
+@pytest.mark.parametrize("xk", [[0.0, 1.0, 1.0, 2.0], [0.0, 2.0, 1.0, 3.0]], ids=["duplicate", "decreasing"])
+def test_spline_rejects_knots_that_do_not_increase_like_the_reference(both, xk):
+    for kernels in both:
+        with pytest.raises(ValueError, match="strictly increasing"):
+            kernels.spline(np.array(xk), np.zeros(4), np.linspace(0, 2, 5))
+
+
+def test_spline_of_two_knots_is_the_straight_line(both):
+    for kernels in both:
+        np.testing.assert_allclose(kernels.spline(np.array([0.0, 2.0]), np.array([1.0, 5.0]), np.array([0.0, 1.0, 2.0, 3.0])), [1, 3, 5, 7])
+
+
+# ---------- sift and emd ----------
+
+@pytest.mark.parametrize("options", OPTION_GRID, ids=lambda o: f"{o.stopping}-{o.boundary}-{o.interpolation}")
+@pytest.mark.parametrize("n", [20, 64, 250, 1001])
+def test_emd_rows_agree_for_every_option_combination(both, options, n):
+    ref, core = both
+    t, x0 = signal(n, 0)
+    rows = np.array([signal(n, seed)[1] for seed in range(3)])
+    cfg = settings(options)
+    a, b = ref.emd_rows(rows, t, 6, cfg), core.emd_rows(rows, t, 6, cfg)
+    np.testing.assert_array_equal(a.counts, b.counts)
+    np.testing.assert_array_equal(a.n_sifts, b.n_sifts)
+    tol = 1e-9 * np.abs(rows).max()
+    np.testing.assert_allclose(b.imfs, a.imfs, rtol=0, atol=tol)
+    np.testing.assert_allclose(b.residue, a.residue, rtol=0, atol=tol)
+    np.testing.assert_allclose(b.energy, a.energy, rtol=1e-12)
+
+
+@pytest.mark.parametrize("name", list(odd_signals()))
+def test_emd_rows_agree_on_degenerate_signals(both, name):
+    ref, core = both
+    x = odd_signals()[name][None, :]
+    t = np.arange(x.shape[1], dtype=float)
+    a, b = ref.emd_rows(x, t, 4, settings()), core.emd_rows(x, t, 4, settings())
+    np.testing.assert_array_equal(a.counts, b.counts)
+    np.testing.assert_allclose(b.imfs, a.imfs, atol=1e-12)
+    np.testing.assert_allclose(b.residue, a.residue, atol=1e-12)
+
+
+@pytest.mark.parametrize("options", OPTION_GRID, ids=lambda o: f"{o.stopping}-{o.boundary}-{o.interpolation}")
+def test_sift_rows_agree(both, options):
+    ref, core = both
+    t = np.arange(300.0)
+    rows = np.array([signal(300, seed)[1] for seed in range(4)])
+    a, b = ref.sift_rows(rows, t, settings(options)), core.sift_rows(rows, t, settings(options))
+    np.testing.assert_allclose(b[0], a[0], rtol=0, atol=1e-9)
+    np.testing.assert_array_equal(b[1], a[1])
+
+
+def test_uneven_sample_times_agree(both):
+    ref, core = both
+    rng = np.random.default_rng(5)
+    t = np.cumsum(rng.uniform(0.5, 1.5, 300))
+    rows = np.sin(t / 7.0)[None, :] + 0.3 * np.sin(t / 2.0)[None, :]
+    a, b = ref.emd_rows(rows, t, 5, settings()), core.emd_rows(rows, t, 5, settings())
+    np.testing.assert_array_equal(a.counts, b.counts)
+    np.testing.assert_allclose(b.imfs, a.imfs, atol=1e-9)
+
+
+def test_times_that_do_not_increase_are_rejected_like_the_reference(both):
+    t = np.zeros(40)  # every time stamp the same: all knots coincide
+    rows = np.sin(np.arange(40.0) / 3.0)[None, :]
+    for kernels in both:
+        with pytest.raises(ValueError, match="strictly increasing"):
+            kernels.emd_rows(rows, t, 3, settings())
+
+
+def test_resuming_on_the_residue_continues_the_decomposition(both):
+    for kernels in both:
+        t, x = signal(400, 3)
+        whole = kernels.emd_rows(x[None, :], t, 8, settings())
+        first = kernels.emd_rows(x[None, :], t, 3, settings())
+        rest = kernels.emd_rows(first.residue, t, 5, settings(), first.energy)
+        np.testing.assert_allclose(np.vstack([first.imfs[0], rest.imfs[0]]), whole.imfs[0], atol=1e-9)
+        assert first.counts[0] + rest.counts[0] == whole.counts[0]
+
+
+def test_unused_imf_slots_are_zero_even_in_a_dirty_buffer(both):
+    for kernels in both:
+        t = np.arange(30.0)
+        r = kernels.emd_rows(np.ones((2, 30)), t, 4, settings())
+        assert r.counts.tolist() == [0, 0] and not r.imfs.any() and not r.n_sifts.any()
+        np.testing.assert_array_equal(r.residue, np.ones((2, 30)))
+
+
+# ---------- the compiled core on its own ----------
+
+@needs_core
+def test_core_reconstruction_is_exact_to_rounding():
+    core = _core.CoreKernels()
+    for n in (64, 250, 1001):
+        t, x = signal(n, 7)
+        r = core.emd_rows(x[None, :], t, 30, settings())
+        k = r.counts[0]
+        np.testing.assert_allclose(r.imfs[0, :k].sum(0) + r.residue[0], x, rtol=0, atol=1e-10 * np.abs(x).max())
+
+
+@needs_core
+@pytest.mark.parametrize("jobs", [2, 3, 8])
+def test_core_result_does_not_depend_on_the_number_of_threads(jobs):
+    t = np.arange(120.0)
+    rows = np.array([signal(120, seed)[1] for seed in range(37)])
+    base = _core.CoreKernels(1).emd_rows(rows, t, 6, settings())
+    with _core.CoreKernels(jobs) as pooled:
+        got = pooled.emd_rows(rows, t, 6, settings())
+        sifted = pooled.sift_rows(rows, t, settings())
+    for a, b in zip(base, got):
+        np.testing.assert_array_equal(a, b)
+    np.testing.assert_array_equal(sifted[0], _core.CoreKernels(1).sift_rows(rows, t, settings())[0])
+
+
+@needs_core
+def test_core_rejects_buffers_of_the_wrong_size_instead_of_overrunning_them():
+    core = _core.CoreKernels()
+    with pytest.raises(ValueError):
+        core.emd_rows(np.zeros((2, 10)), np.arange(9.0), 3, settings())
+    with pytest.raises(ValueError):
+        core.emd_rows(np.zeros(10), np.arange(10.0), 3, settings())
+    with pytest.raises(ValueError):
+        core.emd_rows(np.zeros((2, 10)), np.arange(10.0), 3, settings(), energy=np.zeros(5))
+    with pytest.raises(ValueError):
+        core.find_extrema(np.zeros((3, 3)))
+
+
+def test_open_kernels_follows_hht_core(monkeypatch):
+    monkeypatch.setenv("HHT_CORE", "0")
+    assert isinstance(open_kernels(), ReferenceKernels)
+    monkeypatch.setenv("HHT_CORE", "bogus")
+    with pytest.raises(ValueError, match="HHT_CORE"):
+        open_kernels()
+    monkeypatch.setenv("HHT_CORE", "1")
+    if _core.available():
+        assert isinstance(open_kernels(), _core.CoreKernels)
+    else:
+        with pytest.raises(RuntimeError, match="not built"):
+            open_kernels()

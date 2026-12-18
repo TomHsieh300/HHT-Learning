@@ -8,6 +8,7 @@ from .analytic import (
     hilbert,
     instantaneous_frequency,
 )
+from ._kernels import backend
 from .decomposition import EMDResult, emd, find_extrema
 from .ensemble import EnsembleResult, ceemdan, eemd
 from .methods import decompose
@@ -30,6 +31,7 @@ __all__ = [
     "HilbertSpectrum",
     "InstantaneousFrequency",
     "analytic_signal",
+    "backend",
     "decompose",
     "emd",
     "find_extrema",

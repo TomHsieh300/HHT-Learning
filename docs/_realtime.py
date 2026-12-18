@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from hht import _core, ceemdan, eemd, emd, instantaneous_frequency
+from hht import ceemdan, eemd, emd, instantaneous_frequency
 from hht._input import as_signal, as_times
 from hht.ensemble import _default_max_imfs
 
@@ -271,13 +271,7 @@ def repeat_ceemd(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule=
     post-processing EMD, then the IMF nearest to `previous` is chosen (select_imf, the same `previous` for every repeat)
     and its instantaneous amplitude and frequency are read. The noise of repeat r comes from the r-th child of
     SeedSequence(seed), so a run is reproducible and no two repeats share a draw.
-
-    This is the reference, in Python. When the compiled core of the hht package is built (python -m hht._build_core)
-    the repeats are computed by it instead, in threads (HHT_CORE=0 turns that off, HHT_THREADS sets their number): the
-    same noise, the same steps, and a result that agrees to rounding and does not depend on the number of threads.
     """
-    if _core.wanted():
-        return _repeat_ceemd_core(x, t, repeats, n_ensemble, lag, previous, rule, post, seed)
     dt = t[1] - t[0]
     freqs, amps, medians, indices, failed = [], [], [], [], 0
     for child in np.random.SeedSequence(seed).spawn(repeats):
@@ -331,43 +325,6 @@ def _follow_rows(rows, dt, previous, rule, lag, band=BAND):
     k = k[r]
     freq = phase_rate(phase[r, k], dt, lag)
     return found, k, freq, np.abs(z[r, k]), np.median(freq, axis=-1)
-
-
-def _repeat_ceemd_core(x, t, repeats, n_ensemble, lag, previous, rule, post, seed):
-    """repeat_ceemd with the CEEMDs computed by the compiled core, in threads.
-
-    The noise is drawn here with NumPy exactly as eemd() draws it, the core does the CEEMD and the post-processing
-    of a few repeats per call, and the selection and the Hilbert transform run on all of a call's repeats at once.
-    The repeats do not depend on each other, and the results are put together in the order of the repeats, so the
-    answer is the same for every number of threads.
-    """
-    x = as_signal(x, min_samples=8)  # the checks eemd() makes: a bad window raises here too
-    t = as_times(t, x)
-    n, dt = len(x), t[1] - t[0]
-    k_max = _default_max_imfs(n)
-    scale = 0.2 * float(np.std(x))
-    children = np.random.SeedSequence(seed).spawn(repeats)
-    n_threads = _core.threads()
-    size = max(1, min(CHUNK, math.ceil(repeats / n_threads)))
-
-    def work(chunk):
-        noise = np.empty((len(chunk), n_ensemble, n))
-        for i, child in enumerate(chunk):
-            noise[i] = scale * np.random.default_rng(child).standard_normal((n_ensemble, n))
-        rows = _core.ceemd(x, t, noise, k_max, post)
-        return _follow_rows(rows, dt, previous, rule, lag)
-
-    chunks = [children[i : i + size] for i in range(0, repeats, size)]
-    if n_threads == 1 or len(chunks) == 1:
-        parts = [work(c) for c in chunks]
-    else:
-        with ThreadPoolExecutor(max_workers=n_threads) as pool:
-            parts = list(pool.map(work, chunks))
-    found = np.concatenate([p[0] for p in parts])
-    freq = np.concatenate([p[2] for p in parts]).reshape(-1, n)
-    amp = np.concatenate([p[3] for p in parts]).reshape(-1, n)
-    return Repeats(freq, amp, np.concatenate([p[4] for p in parts]), np.concatenate([p[1] for p in parts]).astype(int),
-                   int(np.sum(~found)))
 
 
 def repeat_updates(sig, window_s, repeats, stride_s=450.0, lag=48, post=True, n_ensemble=10, seed=0):
