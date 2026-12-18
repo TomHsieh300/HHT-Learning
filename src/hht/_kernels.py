@@ -38,13 +38,16 @@ class RowsResult(NamedTuple):
     energy: np.ndarray  # (rows,) energy of the original signal of each row, to pass back when resuming
 
 
+FOLLOW_RULES = ("continuity", "energy")
+
+
 class FollowSettings(NamedTuple):
     """How the IMF to follow is chosen among the components of a repeat, and how its frequency is read."""
 
     dt: float  # sample spacing
     reference: float  # frequency the choice stays close to ("continuity"), in the unit of 1 / dt
     band: tuple[float, float]  # a component is a candidate when its median frequency lies in [band[0], band[1]]
-    rule: str  # "continuity": nearest to reference; anything else: the most energetic ("energy")
+    rule: str  # "continuity": nearest to reference; "energy": the most energetic; anything else is refused
     lag: int  # samples of the difference quotient that gives the frequency from the phase; at least 2
 
 
@@ -128,6 +131,8 @@ def checked_follow_input(rows, settings: FollowSettings) -> np.ndarray:
         raise ValueError("rows must be 3-D (repeats, components, n) with at least one component and 2 samples")
     if settings.lag < 2:
         raise ValueError("lag must be at least 2 samples")
+    if settings.rule not in FOLLOW_RULES:
+        raise ValueError(f"rule must be one of {FOLLOW_RULES}, not {settings.rule!r}")
     if not (0.0 < settings.dt < float("inf")):  # also false for NaN
         raise ValueError("dt must be positive and finite")
     return rows

@@ -24,7 +24,7 @@ ABI_VERSION = 2  # of the header this module was written for (hht_core.h)
 _STOPPING = {"sd": 0, "rilling": 1}
 _BOUNDARY = {"mirror": 0, "none": 1}
 _INTERPOLATION = {"cubic": 0, "linear": 1}
-_RULE = {"continuity": 0}  # every other rule is the energy rule, 1, as in the reference
+_RULE = {"continuity": 0, "energy": 1}  # the rules checked_follow_input lets through
 _MAX_SIFTS = 2**31 - 1  # the C field is 32 bits; no sifting runs that long, so a larger cap means "never reached"
 _BLOCKS_PER_THREAD = 4  # a batch is cut into this many blocks per thread
 _MIN_BLOCK_SAMPLES = 16000  # no block holds less work than this (rows x samples): handing one to a thread costs about 1 ms
@@ -274,7 +274,7 @@ class CoreKernels:
         rows = checked_follow_input(rows, settings)
         repeats, components, n = rows.shape
         opts = _FollowOptions(settings.dt, settings.reference, settings.band[0], settings.band[1], settings.lag,
-                              _RULE.get(settings.rule, 1))
+                              _RULE[settings.rule])
         plan = self._plan(n)
         result = FollowResult(np.empty(repeats, dtype=np.int64), np.empty(repeats, dtype=np.int64),
                               np.empty((repeats, n)), np.empty((repeats, n)), np.empty(repeats))

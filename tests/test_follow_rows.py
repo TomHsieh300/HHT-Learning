@@ -92,10 +92,10 @@ def test_the_most_energetic_component_of_the_band_wins_under_the_energy_rule(ker
     assert kernels.follow_rows(rows, settings(rule="energy")).index[0] == 1
 
 
-def test_any_rule_but_continuity_is_the_energy_rule(kernels):
-    rows = stack(seed=3)
-    np.testing.assert_array_equal(kernels.follow_rows(rows, settings(rule="energy")).index,
-                                  kernels.follow_rows(rows, settings(rule="whatever")).index)
+@pytest.mark.parametrize("rule", ["whatever", "enrgy", "", "Continuity", None])
+def test_a_rule_that_is_neither_continuity_nor_energy_is_refused(kernels, rule):
+    with pytest.raises(ValueError, match="rule"):
+        kernels.follow_rows(stack(seed=3), settings(rule=rule))
 
 
 # ---------- the decisions at the edges ----------
