@@ -19,7 +19,7 @@
 | Instantaneous frequency（phase gradient） | 完成，有測試 |
 | Hilbert spectrum、marginal spectrum | 完成，有測試 |
 | EEMD、CEEMD、CEEMDAN | 完成，有測試 |
-| 編譯式核心 | 選用的 C 核心，涵蓋 sift 迴圈與一個 window 的 CEEMD（`python -m hht._build_core`），由即時教學使用；spline 的選用 numba 路徑（`HHT_NUMBA=1`） |
+| 編譯式核心 | 選用的 C 核心，涵蓋極值、spline envelope、sifting 與 ensemble 迴圈（`python -m hht._build_core`，見 [docs/compiled_core.zh-TW.md](docs/compiled_core.zh-TW.md)）；NumPy 程式碼仍是 reference 與備援；reference 的 spline 另有選用的 numba 路徑（`HHT_NUMBA=1`） |
 | 與 MATLAB `emd` 比對 | 未做：預設值不同，IMF 不會逐值相同 |
 | Real-time（sliding window） | 原型與教材在 `docs/`（`_realtime.py`），含重複 1000 次的 CEEMD；不在套件內 |
 
@@ -35,7 +35,9 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-可選的加速：`pip install ".[fast]"` （從 checkout 安裝，如上；PyPI 上的 `hht` 是另一個專案）會安裝 numba，設定 `HHT_NUMBA=1` 就會編譯 spline 的三對角求解與求值：在 [docs/bench_parallel.py](docs/bench_parallel.py) 的執行上整體快 2.2 到 3.8 倍，而且該腳本會以 `array_equal` 比對 IMF（見 [docs/api.zh-TW.md](docs/api.zh-TW.md#natural_cubic_spline)）。
+可選的加速之一，編譯式核心：`python -m hht._build_core` 用任何 C 編譯器（gcc、clang，或透過 Visual Studio build tools 的 MSVC）編譯 `src/hht/_c`，之後公開函式的 kernel 就在它上面執行，`emd`、`eemd`、`ceemdan` 快 7 到 40 倍（表格見 [docs/compiled_core.zh-TW.md](docs/compiled_core.zh-TW.md#速度)）。沒有編譯器時 `pip install` 照常運作，一切在 NumPy 程式碼上執行；`hht.backend()` 會說明目前使用哪一個，`HHT_CORE=0` 或 `1` 可強制指定。
+
+可選的加速之二，加速 reference：`pip install ".[fast]"` （從 checkout 安裝，如上；PyPI 上的 `hht` 是另一個專案）會安裝 numba，設定 `HHT_NUMBA=1` 就會編譯 spline 的三對角求解與求值：在 [docs/bench_parallel.py](docs/bench_parallel.py) 的執行上整體快 2.2 到 3.8 倍，而且該腳本會以 `array_equal` 比對 IMF（見 [docs/api.zh-TW.md](docs/api.zh-TW.md#natural_cubic_spline)）。
 
 教材的示範腳本（`docs/demo_*.py`）另有一個較慢的煙霧測試，確認它們仍能從頭跑到尾
 （約 55 分鐘，其中即時教材佔 33 分鐘；不會重寫圖檔）：
@@ -147,7 +149,7 @@ python docs/demo_user_guide.py
 
 ## 已知限制
 
-* Spline 求解器是純 Python 迴圈，但單次分解的時間與紀錄長度成線性（在使用的機器上，一百萬個樣本、4 個 IMF 約 6 秒）。ensemble 方法會把它乘上 `n_ensemble`，而且 `ceemdan` 還會把每次 draw 的雜訊 mode 留在記憶體裡（一百萬個樣本、100 次 draw 約 15 GB）；`n_jobs` 可把工作分散到多個行程（見 [docs/user_guide.zh-TW.md](docs/user_guide.zh-TW.md#可重現性與成本)）。
+* 在 NumPy reference 上，spline 求解器是純 Python 迴圈，但單次分解的時間與紀錄長度成線性（在使用的機器上，一百萬個樣本、4 個 IMF 約 6 秒）；編譯式核心去掉了其中大部分。ensemble 方法會把成本乘上 `n_ensemble`，而且 `ceemdan` 還會把每次 draw 的雜訊 mode 留在記憶體裡（一百萬個樣本、100 次 draw 約 15 GB）；`n_jobs` 可把工作分散到多個 thread（核心）或行程（reference）（見 [docs/user_guide.zh-TW.md](docs/user_guide.zh-TW.md#可重現性與成本)）。
 * Instantaneous frequency 沒有不確定度估計。請以模擬判斷顯著性。
 * EMD 有 mode mixing、end effect 與對雜訊敏感的問題；教材以實測記錄了這些，
   包括一個純 EMD 失敗的案例。

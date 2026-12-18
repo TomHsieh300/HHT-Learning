@@ -115,6 +115,10 @@ A difference of that size between seeds on a few-second signal is the noise-assi
 being sensitive to the draw, so increase `n_ensemble` until the quantity you care about stops
 changing.
 
+The costs below are those of the NumPy reference (`HHT_CORE=0`). With the compiled core built
+(`python -m hht._build_core`), `emd`, `eemd`, `ceemd` and `ceemdan` run 7 to 40 times faster and the
+numba switch below no longer applies; see [compiled_core.md](compiled_core.md#speed).
+
 Cost: an ensemble run is `n_ensemble` decompositions (`ceemd`: twice the number of draws).
 On this 2000-sample signal with `n_ensemble=30`, `eemd` and `ceemd` took about 36 and 37 times as
 long as `emd`, and `ceemdan` about 63 times (0.01 s, 0.37 s, 0.38 s and 0.65 s on the machine that
@@ -153,10 +157,11 @@ With a coarse `n_time` the grid is small and the dense fill is used.
 **Memory.** `ceemdan` keeps the noise modes of every draw in memory: about `n_ensemble * floor(log2(n)) * n * 8` bytes with the default `max_imfs` (that many modes, plus one extra noise mode per draw), which is about 0.22 GB for 20,000 samples but about 15 GB for 1,000,000 samples and the default 100 draws. Lower `n_ensemble` or `max_imfs` for long records.
 
 **Parallel runs.** `n_jobs` spreads the trials of `eemd`, `ceemd` and `ceemdan` over worker
-processes, and for a given `seed` the IMFs are bit-for-bit the same for every value
+processes (over threads on the compiled core, with no start-up cost), and for a given `seed` the IMFs
+are bit-for-bit the same for every value on the same backend
 (`decompose(..., method="ceemdan", n_jobs=8)` works the same way). Starting the pool costs about a
 second, so it pays only when the serial run takes several seconds.
-[bench_parallel.py](bench_parallel.py) timed `n_ensemble=100` on a 22-core machine:
+[bench_parallel.py](bench_parallel.py) timed `n_ensemble=100` on a 22-core machine, on the reference:
 
 | method | samples | `n_jobs=1` | 2 | 4 | 8 | 16 | -1 (all 22) |
 |---|---|---|---|---|---|---|---|

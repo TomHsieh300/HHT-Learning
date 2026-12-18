@@ -23,7 +23,7 @@ render on GitHub.
   Hilbert transform are written out so every step can be inspected and quoted in a tutorial.
 * **Stable numbers.** The tutorials quote results of the code, so refactoring must not change any
   output; a golden test pins them.
-* **Small public surface.** Sixteen public names (plus `__version__`) in `hht.__all__`; everything else is private.
+* **Small public surface.** Seventeen public names (plus `__version__`) in `hht.__all__`; everything else is private.
 * **Fail early, trust inside.** Inputs are validated once at the public boundary; internal
   functions assume valid data.
 
@@ -39,6 +39,12 @@ src/hht/
 ├── analytic.py       analytic_signal, hilbert, instantaneous_frequency
 ├── spectrum.py       hilbert_spectrum, marginal_spectrum, HilbertSpectrum
 ├── spline.py         natural_cubic_spline
+├── _kernels.py       the Kernels interface and the choice of implementation (private)
+├── _reference.py     the kernels as NumPy code (private)
+├── _core.py          the kernels in C, through ctypes (private)
+├── _library.py       where the compiled library lives (private)
+├── _build_core.py    python -m hht._build_core: compile src/hht/_c
+├── _c/               the C sources of the core
 ├── _input.py         as_signal, as_times: the input boundary (private)
 └── py.typed          marks the package as typed
 ```
@@ -51,16 +57,18 @@ src/hht/
 | `ensemble` | Noise-assisted averaging of many decompositions. | `eemd`, `ceemdan`, `EnsembleResult` |
 | `analytic` | Fourier-domain analytic signal and the instantaneous quantities. | `analytic_signal`, `hilbert`, `instantaneous_frequency`, `InstantaneousFrequency` |
 | `spectrum` | Binning instantaneous frequency and amplitude into a time-frequency density; a grid with many cells per sample is filled sparsely. | `hilbert_spectrum`, `marginal_spectrum`, `HilbertSpectrum` |
-| `spline` | Natural cubic spline via the Thomas algorithm; the solve and the evaluation can be compiled with numba. | `natural_cubic_spline` |
+| `spline` | Natural cubic spline via the Thomas algorithm (the reference); the solve and the evaluation can be compiled with numba. | `natural_cubic_spline` |
 | `_input` | The one place where outside signals and time axes are checked. | none (private) |
+| `_kernels` | The narrow interface (`Kernels`: extrema, spline, `sift_rows`, `emd_rows`) between the public modules and the numerical code, and the choice of implementation at each call (`HHT_CORE`). | `backend` |
+| `_reference` | The kernels as NumPy code: adapters over `decomposition` and `spline`, with a process pool for `n_jobs`. | none (private) |
+| `_core`, `_c/` | The kernels in C, and the only module that imports `ctypes`; threads for `n_jobs`. See [compiled_core.md](compiled_core.md). | none (private) |
 
 No public name equals a submodule name, so `import hht.decomposition` always returns the module and
 `hht.emd` always returns the function.
 
 ## Module dependencies
 
-Arrows point from a module to what it imports. The graph has no cycles: `options`, `spline` and
-`_input` are leaves, and the tiers above use only the tiers below.
+Arrows point from a module to what it imports. The public modules depend on `_kernels`, the interface, and not on `ctypes` or on the C code. `_kernels` imports the two implementations only when a call is made, which is what keeps the one arrow that points back up (`_reference` uses the NumPy functions of `decomposition` and `spline`) from being an import cycle; `options`, `_input` and `_kernels` themselves import nothing above them.
 
 ```mermaid
 flowchart TB
@@ -92,6 +100,18 @@ flowchart TB
     decomposition --> spline
     decomposition --> input
     analytic --> input
+    kernels["_kernels"]
+    reference["_reference"]
+    core["_core (ctypes)"]
+    clib[("src/hht/_c")]
+    decomposition --> kernels
+    spline --> kernels
+    ensemble --> kernels
+    kernels -. "imported at call" .-> reference
+    kernels -. "imported at call" .-> core
+    reference --> decomposition
+    reference --> spline
+    core --> clib
     numpy[("NumPy")]
     leaf -.-> numpy
     mid -.-> numpy
@@ -315,7 +335,9 @@ sequenceDiagram
 | Modules are named after what they hold (`decomposition`, `analytic`), not after a function. | A module named `emd` is shadowed by the function `emd` that the package exports. |
 | Mirror extension is the default boundary treatment. | The raw-extrema alternative gave smaller end errors on clean signals but very large ones on noisy data (see [emd_algorithms.md](emd_algorithms.md)). |
 | No SciPy. | The spline and the Hilbert transform are part of what the tutorials teach. |
-| `n_jobs` parallelises over whole trials, with the noise drawn in the calling process and the results combined in submission order. | The speed-up needs no native code, and the output is bit-for-bit the same for every `n_jobs`, so it never needs a separate golden file. |
+| `n_jobs` parallelises over rows of a batch of trials (threads on the core, processes on the reference), with the noise drawn in the calling process and the results combined in trial order. | The output is bit-for-bit the same for every `n_jobs` on a given backend, so it never needs a separate golden file. |
+| The kernels work on batches of rows (`emd_rows`, `sift_rows`), and the ensemble methods are composed from them in Python. | One call into C amortises the cost of crossing the boundary over a whole batch, the summation order stays in NumPy, and a new decomposition needs no new C. |
+| The C core never allocates; NumPy owns every buffer. | There is nothing to leak and no allocation failure to handle in C; the proof is a sanitizer driver and a memory test, not a convention. |
 | The numba path is opt-in (`HHT_NUMBA=1`) and compiles the same `_thomas` and `_eval_sorted` functions without `fastmath`; the evaluation computes `a**3` as `math.pow`, because `a*a*a` rounds differently from NumPy. | The reference stays readable Python, operation order is kept and `test_spline_accel.py` demands agreement to rounding between the two paths (`array_equal` with `HHT_ACCEL_EXACT=1`, which holds on the development machine and not on the GitHub runner), and the second of import and compile time is not charged to short runs. |
 
 Known limits: the spline solver is a Python loop (a profile shows it is 40 to 50% of the time on noisy

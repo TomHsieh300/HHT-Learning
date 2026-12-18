@@ -17,7 +17,7 @@
 
 * **從頭寫起、可讀。** 執行期只依賴 NumPy；spline、sifting 與 Hilbert transform 都明寫出來，每一步都能檢視、也能在教材中引用。
 * **數字穩定。** 教材引用的是這份程式碼的結果，所以重構不能改變任何輸出；golden test 把它們固定下來。
-* **公開介面小。** `hht.__all__` 只有十六個公開名稱（外加 `__version__`），其餘都是內部的。
+* **公開介面小。** `hht.__all__` 只有十七個公開名稱（外加 `__version__`），其餘都是內部的。
 * **早失敗，內部信任。** 輸入只在公開邊界驗證一次；內部函式假設資料有效。
 
 ## 套件與模組
@@ -32,6 +32,12 @@ src/hht/
 ├── analytic.py       analytic_signal、hilbert、instantaneous_frequency
 ├── spectrum.py       hilbert_spectrum、marginal_spectrum、HilbertSpectrum
 ├── spline.py         natural_cubic_spline
+├── _kernels.py       Kernels 介面與實作的選擇（內部）
+├── _reference.py     以 NumPy 程式碼實作的 kernel（內部）
+├── _core.py          以 C 實作、經由 ctypes 的 kernel（內部）
+├── _library.py       編譯後函式庫的位置（內部）
+├── _build_core.py    python -m hht._build_core：編譯 src/hht/_c
+├── _c/               核心的 C 原始碼
 ├── _input.py         as_signal、as_times：輸入邊界（內部）
 └── py.typed          標示此套件帶有型別資訊
 ```
@@ -44,14 +50,17 @@ src/hht/
 | `ensemble` | 對許多分解做雜訊輔助的平均。 | `eemd`、`ceemdan`、`EnsembleResult` |
 | `analytic` | 頻域的 analytic signal 與瞬時量。 | `analytic_signal`、`hilbert`、`instantaneous_frequency`、`InstantaneousFrequency` |
 | `spectrum` | 把 instantaneous frequency 與振幅分箱成時間–頻率密度；每個樣本對應很多格子的格子網會以稀疏方式填入。 | `hilbert_spectrum`、`marginal_spectrum`、`HilbertSpectrum` |
-| `spline` | 以 Thomas algorithm 實作 natural cubic spline；求解與求值都可用 numba 編譯。 | `natural_cubic_spline` |
+| `spline` | 以 Thomas algorithm 實作 natural cubic spline（reference）；求解與求值都可用 numba 編譯。 | `natural_cubic_spline` |
 | `_input` | 唯一檢查外部訊號與時間軸的地方。 | 無（內部） |
+| `_kernels` | 公開模組與數值程式碼之間的窄介面（`Kernels`：極值、spline、`sift_rows`、`emd_rows`），以及每次呼叫時選用哪個實作（`HHT_CORE`）。 | `backend` |
+| `_reference` | 以 NumPy 程式碼實作的 kernel：是 `decomposition` 與 `spline` 之上的轉接層，`n_jobs` 用行程池。 | 無（內部） |
+| `_core`、`_c/` | 以 C 實作的 kernel，並且是唯一 import `ctypes` 的模組；`n_jobs` 用 thread。見 [compiled_core.zh-TW.md](compiled_core.zh-TW.md)。 | 無（內部） |
 
 沒有任何公開名稱與子模組同名，所以 `import hht.decomposition` 一定得到模組，`hht.emd` 一定得到函式。
 
 ## 模組相依關係
 
-箭頭從一個模組指向它 import 的對象。圖中沒有循環：`options`、`spline`、`_input` 是葉節點，上層只使用下層。
+箭頭從一個模組指向它 import 的對象。公開模組依賴的是介面 `_kernels`，而不是 `ctypes` 或 C 程式碼。`_kernels` 只在呼叫發生時才 import 這兩個實作，這使得唯一一條往上指的箭頭（`_reference` 使用 `decomposition` 與 `spline` 的 NumPy 函式）不會成為 import 循環；`options`、`_input` 與 `_kernels` 本身不 import 任何更上層的模組。
 
 ```mermaid
 flowchart TB
@@ -83,6 +92,18 @@ flowchart TB
     decomposition --> spline
     decomposition --> input
     analytic --> input
+    kernels["_kernels"]
+    reference["_reference"]
+    core["_core (ctypes)"]
+    clib[("src/hht/_c")]
+    decomposition --> kernels
+    spline --> kernels
+    ensemble --> kernels
+    kernels -. "呼叫時才 import" .-> reference
+    kernels -. "呼叫時才 import" .-> core
+    reference --> decomposition
+    reference --> spline
+    core --> clib
     numpy[("NumPy")]
     leaf -.-> numpy
     mid -.-> numpy
@@ -302,7 +323,9 @@ sequenceDiagram
 | 模組以內容命名（`decomposition`、`analytic`），不以函式命名。 | 名為 `emd` 的模組會被套件匯出的函式 `emd` 蓋掉。 |
 | 預設的邊界處理是 mirror 延伸。 | 不延伸、直接用原始極值的做法，在乾淨訊號上 end error 較小，但在有雜訊時非常大（見 [emd_algorithms.zh-TW.md](emd_algorithms.zh-TW.md)）。 |
 | 不用 SciPy。 | spline 與 Hilbert transform 本來就是教材要教的內容。 |
-| `n_jobs` 以整個 trial 為單位做平行化，雜訊在呼叫端行程產生，結果依提交順序合併。 | 加速不需要原生程式碼；對任何 `n_jobs`，輸出都 bit-for-bit 相同，因此不必另備 golden 檔。 |
+| `n_jobs` 以一批 trial 的各列為單位做平行化（核心用 thread，reference 用行程），雜訊在呼叫端行程產生，結果依 trial 順序合併。 | 在同一個後端上，對任何 `n_jobs`，輸出都 bit-for-bit 相同，因此不必另備 golden 檔。 |
+| Kernel 處理一批列（`emd_rows`、`sift_rows`），ensemble 方法在 Python 裡由它們組成。 | 一次進入 C 的呼叫把跨越邊界的成本攤到整批上，加總順序留在 NumPy，新的分解方法也不需要新的 C。 |
+| C 核心從不配置記憶體，所有 buffer 都由 NumPy 擁有。 | C 裡沒有可洩漏的東西，也沒有要處理的配置失敗；證明靠 sanitizer driver 與記憶體測試，而不是靠約定。 |
 | numba 路徑是選用的（`HHT_NUMBA=1`），在不開 `fastmath` 下編譯同樣的 `_thomas` 與 `_eval_sorted` 函式；求值把 `a**3` 算成 `math.pow`，因為 `a*a*a` 的捨入與 NumPy 不同。 | 參考實作仍是可讀的 Python，運算順序不變，`test_spline_accel.py` 要求兩條路徑在捨入誤差內一致（設 `HHT_ACCEL_EXACT=1` 則要求 `array_equal`，這在開發用的機器上成立，在 GitHub runner 上不成立），而且那一秒的 import 與編譯時間不會算在短的執行上。 |
 
 已知限制：spline 求解器是 Python 迴圈（profile 顯示它在噪訊訊號上占 40% 到 50% 的時間，在乾淨訊號上不到 10%；`HHT_NUMBA=1` 可去掉大部分）；這裡也沒有對 instantaneous frequency 估計不確定度（見 README）。`ceemdan` 會把每次 draw 的雜訊 mode 留在記憶體裡，一百萬個樣本、100 次 draw 約 15 GB；而在啟動方式是 spawn 或 forkserver 的地方（Windows、macOS，以及 Python 3.14 起的 Linux），`n_jobs > 1` 需要 `__main__` 保護。

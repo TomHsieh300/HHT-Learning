@@ -21,7 +21,7 @@ ground truth.
 | Instantaneous frequency (phase gradient) | done, tested |
 | Hilbert spectrum, marginal spectrum | done, tested |
 | EEMD, CEEMD, CEEMDAN | done, tested |
-| Compiled core | optional C core for the sift loop and the CEEMD of a window (`python -m hht._build_core`), used by the real-time tutorial; opt-in numba path for the spline (`HHT_NUMBA=1`) |
+| Compiled core | optional C core for the extrema, the spline envelopes, the sifting and the ensemble loops (`python -m hht._build_core`, see [docs/compiled_core.md](docs/compiled_core.md)); the NumPy code stays the reference and the fallback; opt-in numba path for the spline of the reference (`HHT_NUMBA=1`) |
 | Comparison against MATLAB `emd` | not done: the defaults differ, so the IMFs do not match value for value |
 | Real-time (sliding window) | prototype and tutorial in `docs/` (`_realtime.py`), with the CEEMD repeated 1000 times; not in the package |
 
@@ -38,7 +38,9 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-Optional speed-up: `pip install ".[fast]"` (from a checkout, as above; the name `hht` on PyPI is a different project) installs numba, and setting `HHT_NUMBA=1` compiles the spline's tridiagonal solve and its evaluation: 2.2 to 3.8 times faster end to end on the runs in [docs/bench_parallel.py](docs/bench_parallel.py), and that script compares the IMFs with `array_equal` (see [docs/api.md](docs/api.md#natural_cubic_spline)).
+Optional speed-up, the compiled core: `python -m hht._build_core` compiles `src/hht/_c` with any C compiler (gcc, clang, or MSVC through the Visual Studio build tools) and the public functions then run their kernels on it, 7 to 40 times faster for `emd`, `eemd` and `ceemdan` ([docs/compiled_core.md](docs/compiled_core.md#speed) has the table). Without a compiler `pip install` works as before and everything runs on the NumPy code; `hht.backend()` says which one is in use and `HHT_CORE=0` or `1` forces it.
+
+Optional speed-up of the reference: `pip install ".[fast]"` (from a checkout, as above; the name `hht` on PyPI is a different project) installs numba, and setting `HHT_NUMBA=1` compiles the spline's tridiagonal solve and its evaluation: 2.2 to 3.8 times faster end to end on the runs in [docs/bench_parallel.py](docs/bench_parallel.py), and that script compares the IMFs with `array_equal` (see [docs/api.md](docs/api.md#natural_cubic_spline)).
 
 The tutorial demo scripts (`docs/demo_*.py`) have a slower smoke test that checks
 they still run end to end (about 55 minutes, 33 of them for the real-time tutorial; figures are not rewritten):
@@ -152,7 +154,7 @@ python docs/demo_user_guide.py
 
 ## Known limitations
 
-* The spline solver is a pure Python loop, but one decomposition is linear in the record length (about 6 s for a million samples and 4 IMFs on the machine used). The ensemble methods multiply that by `n_ensemble`, and `ceemdan` also keeps every draw's noise modes in memory (about 15 GB for a million samples and 100 draws); `n_jobs` spreads it over processes (see [docs/user_guide.md](docs/user_guide.md#reproducibility-and-cost)).
+* On the NumPy reference the spline solver is a pure Python loop, but one decomposition is linear in the record length (about 6 s for a million samples and 4 IMFs on the machine used); the compiled core removes most of that. The ensemble methods multiply the cost by `n_ensemble`, and `ceemdan` also keeps every draw's noise modes in memory (about 15 GB for a million samples and 100 draws); `n_jobs` spreads it over threads (core) or processes (reference) (see [docs/user_guide.md](docs/user_guide.md#reproducibility-and-cost)).
 * No uncertainty estimate on the instantaneous frequency. Judge significance by simulation.
 * EMD suffers from mode mixing, end effects and noise sensitivity; the tutorials
   document these with measurements, including a case where plain EMD fails.

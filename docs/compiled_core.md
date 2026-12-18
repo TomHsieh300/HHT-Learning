@@ -72,14 +72,59 @@ discrete decisions, and a last-bit difference in a sum can in principle flip one
 ## What is not in C, and why
 
 * **Hilbert transform, analytic signal, instantaneous frequency.** The FFT is already compiled (NumPy's pocketfft), and
-  the rest is a few vectorised calls; the measured ratio is 1.0.
-* **Spectrum binning.** In a Hilbert spectrum of six IMFs of 20000 samples, the binning is about a quarter of the time and the FFT,
-  unwrap and the division of the grid the rest; moving it to C would give at most 1.3 times and would have to sum each cell's
-  weights in groups to stay bit-equal with the NumPy version.
+  the rest is a few vectorised calls; the measured ratio is 1.0 (see [Speed](#speed)).
+* **Spectrum binning.** A profile of `hilbert_spectrum` for six IMFs of 20000 samples (`python docs/solutions/core_speed.py
+  spectrum`) gives 14 % of the time to the binning (`_add_sparse`), 18 % to the FFT, 10 % to sorting, 13 % to `unwrap`
+  and `angle`, and the rest to the division of the grid. Moving the binning to C would give at most 1.2 times and would
+  have to sum the weights of each cell in groups to stay bit-equal with the NumPy version.
 
 ## Speed
 
-<!-- SPEED -->
+Milliseconds per call, the median of five rounds in which the two columns alternate, on Windows 11 with MSVC and 22
+threads (`n_jobs=None`). The last column is the lowest and highest round, because the speed of a desktop machine drifts.
+Produced by `python docs/solutions/core_speed.py`.
+
+| function | reference ms | core ms | speed-up | range over the rounds, reference / core ms |
+|---|---:|---:|---:|---|
+| find_extrema (n=2000) | 0.055 | 0.025 | 2.2x | 0.048-0.081 / 0.025-0.029 |
+| natural_cubic_spline (200 knots, 2000 queries) | 0.466 | 0.034 | 13.7x | 0.457-0.743 / 0.034-0.038 |
+| emd (n=2000) | 17.220 | 0.800 | 21.5x | 16.773-19.530 / 0.715-1.109 |
+| emd (n=20000) | 217.257 | 13.231 | 16.4x | 192.000-239.621 / 12.658-14.636 |
+| emd, rilling/none/linear (n=2000) | 143.576 | 21.144 | 6.8x | 113.216-270.597 / 19.338-21.480 |
+| eemd (n=2000, 20 draws) | 858.523 | 22.080 | 38.9x | 435.109-879.103 / 19.425-23.223 |
+| eemd complementary (n=2000, 20 draws) | 1748.409 | 42.690 | 41.0x | 852.357-1862.476 / 39.470-45.209 |
+| ceemdan (n=2000, 20 draws) | 1568.150 | 115.111 | 13.6x | 1035.344-1882.352 / 57.325-121.823 |
+| decompose method=ceemd (n=2000, 20 draws) | 1727.085 | 94.580 | 18.3x | 953.572-1861.781 / 43.307-97.110 |
+| analytic_signal (n=2000) | 0.208 | 0.212 | 1.0x | 0.128-0.212 / 0.094-0.221 |
+| instantaneous_frequency (n=2000) | 0.641 | 0.660 | 1.0x | 0.313-0.654 / 0.259-0.668 |
+| hilbert_spectrum (6 IMFs, n=20000) | 147.837 | 166.892 | 0.9x | 95.327-162.855 / 80.316-178.744 |
+| marginal_spectrum (n_freq=128) | 1.986 | 2.223 | 0.9x | 1.264-2.286 / 1.093-2.404 |
+
+The ranges of the reference column are wide for the ensemble methods; the ratio between the medians is therefore
+uncertain by about a factor of two there, and the core column is steadier. Functions that are not in C stay at 1.0, and
+their differences are noise.
+
+The sizes of `docs/bench_parallel.py`, two rounds (`python docs/solutions/core_speed.py big`):
+
+| function | reference ms | core ms | speed-up |
+|---|---:|---:|---:|
+| eemd (n=2000, 100 draws) | 2594 | 58.9 | 44x |
+| ceemdan (n=2000, 100 draws) | 5595 | 134.9 | 41x |
+| eemd (n=20000, 100 draws) | 31612 | 1730 | 18x |
+
+The tutorial scripts of `docs/` end to end, one run each (`python docs/solutions/core_speed.py demos`):
+
+| script | reference s | core s | speed-up |
+|---|---:|---:|---:|
+| demo_emd_algorithms.py | 11.4 | 2.1 | 5.4x |
+| demo_ensemble.py | 118.3 | 6.7 | 17.5x |
+| demo_realtime.py | 613.9 | 21.8 | 28.2x |
+| demo_hilbert_spectrum.py | 1.7 | 1.5 | 1.1x |
+| demo_user_guide.py | 12.1 | 2.1 | 5.8x |
+
+The speed-up of the ensemble methods comes from the C loops and from the threads together; with `n_jobs=1` the core is
+a single thread. Where the time of a call is mostly FFT, sorting and binning, as in the Hilbert spectrum, the core changes
+nothing.
 
 ## Proof
 
@@ -87,6 +132,6 @@ discrete decisions, and a last-bit difference in a sum can in principle flip one
   on the corpus, all eight option combinations, degenerate signals, uneven times, bad knots; reconstruction; independence
   from the number of threads.
 * `tests/c/run_sanitizers.sh`: a standalone driver with exact-size buffers under AddressSanitizer, UBSan, LeakSanitizer
-  and valgrind; the scratch buffer has poisoned gaps between its arrays under AddressSanitizer.
+  and, where installed, valgrind; the scratch buffer has poisoned gaps between its arrays under AddressSanitizer.
 * `tests/test_memory.py`: resident memory does not grow over hundreds of calls, the failing path included.
 * `tools/crap.py`, `tools/mutate_c.py`: CRAP of the Python functions, and a mutation pass over the C sources.
