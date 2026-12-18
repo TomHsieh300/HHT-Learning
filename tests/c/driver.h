@@ -18,6 +18,11 @@ extern int failures;
 /* malloc of exactly `count` elements (never a null pointer, so that zero-size buffers are still distinct). */
 void *exact(size_t count, size_t size);
 
+/* Writes every element of a scratch buffer through volatile pointers: a gap that a call left poisoned is reported, and the
+ * compiler cannot drop the writes as dead stores before the free. */
+void touch_doubles(double *p, size_t count);
+void touch_ints(int64_t *p, size_t count);
+
 /* A pseudo-random number in [-0.5, 0.5], and a test signal of n samples (two sines and noise), from a seed. */
 double uniform(unsigned *state);
 void fill_signal(double *x, int64_t n, unsigned seed);

@@ -3,7 +3,7 @@
  *
  * A length whose prime factors are 2, 3 and 5 is done by a Stockham autosort FFT of radices 4, 2, 3 and 5. Any other
  * length by Bluestein's algorithm: the transform becomes a convolution with a chirp, done by that same FFT at the
- * next power of two that holds 2n - 1 samples. The tables (twiddle factors, chirp, spectrum of the chirp) are built
+ * next such length that holds 2n - 1 samples. The tables (twiddle factors, chirp, spectrum of the chirp) are built
  * once by hht_plan_build into a buffer the caller owns and are only read afterwards, so threads share one plan.
  *
  * Plan layout, in hht_cplx: smooth n:  twiddles[n]
@@ -130,10 +130,10 @@ static void smooth_fft(const hht_cplx *tw, int64_t len, hht_cplx *x, hht_cplx *w
 
 /* ---- Bluestein's algorithm for every other length ---- */
 
-/* Length of the convolution: the first power of two that holds the 2n - 1 distinct lags. */
+/* Length of the convolution: the first length the smooth FFT can do that holds the 2n - 1 distinct lags. */
 static int64_t convolution_length(int64_t n) {
-    int64_t m = 1;
-    while (m < 2 * n - 1) m *= 2;
+    int64_t m = 2 * n - 1;
+    while (!is_smooth(m)) m++;
     return m;
 }
 

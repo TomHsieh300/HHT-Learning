@@ -134,9 +134,11 @@ def test_repeats_without_a_component_in_the_band_are_not_found_and_are_zero(kern
     assert got.freq.shape == (3, 250)
 
 
-def test_zero_components_are_not_in_the_band(kernels):
-    rows = np.zeros((2, 4, 64))
-    rows[1, 2] = tone(64, 0.0085)
+@pytest.mark.parametrize("n", [64, 211, 250, 844])
+def test_zero_components_are_not_in_the_band(kernels, n):
+    """Also where the FFT of NumPy returns negative zeros for a silent row (211, 844): its phase must not look like a signal."""
+    rows = np.zeros((2, 4, n))
+    rows[1, 2] = tone(n, 0.0085)
     got = kernels.follow_rows(rows, settings(lag=8))
     assert got.found.tolist() == [False, True] and got.index[1] == 2
 
@@ -263,9 +265,3 @@ def test_analytic_rows_of_nothing_and_of_zero_length(kernels):
         kernels.analytic_rows(np.empty((2, 0)))
     with pytest.raises(ValueError):
         kernels.analytic_rows(np.zeros(5))
-
-
-def test_the_analytic_signal_of_zeros_has_no_negative_zero(kernels):
-    """The sign of a zero decides atan2(0, -0) = pi: a zero component must have a constant phase, not a toggling one."""
-    z = kernels.analytic_rows(np.zeros((2, 250)))
-    assert not np.signbit(z.real).any() and not np.signbit(z.imag).any()

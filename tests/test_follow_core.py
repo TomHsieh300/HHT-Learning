@@ -78,6 +78,16 @@ def test_the_fft_of_lengths_with_large_prime_factors_agrees_with_numpy(n):
     np.testing.assert_allclose(z, np.fft.ifft(spectrum * weights, axis=-1), rtol=0, atol=1e-11 * np.sqrt(n))
 
 
+@pytest.mark.parametrize("n", [1, 2, 3, 7, 16, 64, 211, 250, 253, 500, 844, 2500])
+def test_the_analytic_signal_of_silence_is_plus_zero_everywhere(n):
+    """The sign of a zero decides atan2(0, -0) = pi: a silent row must have a constant phase, not a toggling one.
+
+    The FFT of NumPy gives -0 for some lengths (211, 844); the core makes every zero +0.
+    """
+    z = _core.CoreKernels().analytic_rows(np.zeros((2, n)))
+    assert not np.signbit(z.real).any() and not np.signbit(z.imag).any()
+
+
 def test_a_status_of_the_core_that_the_bridge_does_not_know_is_still_an_error():
     with pytest.raises(ValueError, match="status -99"):
         _core._check(-99)

@@ -21,6 +21,16 @@ void *exact(size_t count, size_t size) {
     return malloc(bytes > 0 ? bytes : 1);
 }
 
+void touch_doubles(double *p, size_t count) {
+    volatile double *v = p;
+    for (size_t i = 0; i < count; i++) v[i] = 0.0;
+}
+
+void touch_ints(int64_t *p, size_t count) {
+    volatile int64_t *v = p;
+    for (size_t i = 0; i < count; i++) v[i] = 0;
+}
+
 double uniform(unsigned *state) {
     *state = *state * 1664525u + 1013904223u;
     return ((*state >> 8) & 0xFFFF) / 65535.0 - 0.5;
@@ -66,11 +76,11 @@ static void run_emd(int64_t rows, int64_t n, int64_t k_max, hht_options opts) {
         }
     }
     /* a call leaves the scratch as ordinary memory: writing all of it must not trip over a leftover poisoned gap */
-    memset(scratch, 0, (size_t)hht_scratch_doubles(n) * sizeof(double));
-    memset(iscratch, 0, (size_t)hht_scratch_ints(n) * sizeof(int64_t));
+    touch_doubles(scratch, (size_t)hht_scratch_doubles(n));
+    touch_ints(iscratch, (size_t)hht_scratch_ints(n));
     CHECK(hht_sift_rows(Y, rows, n, t, &opts, H, row_sifts, scratch, iscratch) == HHT_OK);
-    memset(scratch, 0, (size_t)hht_scratch_doubles(n) * sizeof(double));
-    memset(iscratch, 0, (size_t)hht_scratch_ints(n) * sizeof(int64_t));
+    touch_doubles(scratch, (size_t)hht_scratch_doubles(n));
+    touch_ints(iscratch, (size_t)hht_scratch_ints(n));
 
     free(Y); free(t); free(imfs); free(res); free(energy); free(H); free(counts); free(sifts); free(row_sifts);
     free(scratch); free(iscratch);

@@ -11,8 +11,10 @@
  *    the output buffers in an unspecified (but initialised-by-the-caller) state; nothing leaks, because
  *    nothing was acquired.
  *  - Sizes and indices are int64_t. Signals are rows of n doubles in row-major order.
- *  - The scratch buffers are sized by hht_scratch_doubles(n) and hht_scratch_ints(n); a scratch buffer must
- *    not be shared by calls that run at the same time.
+ *  - The scratch buffers are sized by hht_scratch_doubles(n) and hht_scratch_ints(n), and for the Hilbert stage by
+ *    hht_analytic_scratch_doubles(n) and hht_follow_scratch_doubles(n); the FFT plan of a length is
+ *    built once by the caller into a buffer of hht_plan_doubles(n) and is only read by the calls that share it.
+ *    A scratch buffer must not be shared by calls that run at the same time.
  *  - Preconditions that the caller guarantees (the Python layer validates them once, where data enters):
  *    n >= 0, rows >= 0, all samples finite, t has n entries. t being strictly increasing is NOT assumed:
  *    a spline through knots that are not increasing returns HHT_E_KNOT_ORDER.
@@ -44,8 +46,7 @@ enum hht_interpolation { HHT_INTERP_CUBIC = 0, HHT_INTERP_LINEAR = 1 };
 
 /* How one IMF is sifted: the fields of hht.EMDOptions plus sd_threshold and max_sifts. */
 typedef struct hht_options {
-    int32_t stopping;       /* enum hht_rule { HHT_RULE_CONTINUITY = 0, HHT_RULE_ENERGY = 1 };
-enum hht_stopping */
+    int32_t stopping;       /* enum hht_stopping */
     int32_t boundary;       /* enum hht_boundary */
     int32_t interpolation;  /* enum hht_interpolation */
     int32_t max_sifts;      /* hard cap on sifting iterations per IMF */

@@ -94,3 +94,12 @@ def test_a_window_the_ensemble_would_reject_is_rejected():
     x[10] = np.nan
     with pytest.raises(ValueError):
         repeat_ceemd(x, t, 3, 4, seed=11)
+
+
+@pytest.mark.parametrize("repeat", [repeat_ceemd, repeat_ceemd_each])
+@pytest.mark.parametrize("lag", [1, 0, -4])
+def test_a_lag_that_cannot_give_a_frequency_is_refused_by_both_versions(repeat, lag):
+    """A difference over fewer than 2 samples is 0 / 0: the batched version and the loop over repeats both say so."""
+    t, x = qpo_window()
+    with pytest.raises(ValueError, match="lag"):
+        repeat(x, t, 2, 3, lag=lag, seed=1)

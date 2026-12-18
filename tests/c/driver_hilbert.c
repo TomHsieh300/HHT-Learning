@@ -44,6 +44,16 @@ static double *new_plan(int64_t n) {
     return plan;
 }
 
+/* The analytic signal of a silent row is +0 everywhere: a -0 would turn atan2(0, -0) into pi and make the phase toggle. */
+static void run_silent_row(int64_t n) {
+    double *x = exact((size_t)n, sizeof(double)), *z = exact((size_t)(2 * n), sizeof(double));
+    double *plan = new_plan(n), *scratch = exact((size_t)hht_analytic_scratch_doubles(n), sizeof(double));
+    for (int64_t j = 0; j < n; j++) x[j] = 0.0;
+    CHECK(hht_analytic_rows(x, 1, n, plan, z, scratch) == HHT_OK);
+    for (int64_t j = 0; j < 2 * n; j++) CHECK(z[j] == 0.0 && !signbit(z[j]));
+    free(x); free(z); free(plan); free(scratch);
+}
+
 static void run_analytic(int64_t n) {
     double *x = exact((size_t)n, sizeof(double)), *z = exact((size_t)(2 * n), sizeof(double));
     double *re = exact((size_t)n, sizeof(double)), *im = exact((size_t)n, sizeof(double));
@@ -56,7 +66,7 @@ static void run_analytic(int64_t n) {
         CHECK(fabs(z[2 * j + 1] - im[j]) < 1e-9 * (double)(n + 1));
         CHECK(fabs(z[2 * j] - x[j]) < 1e-9 * (double)(n + 1)); /* the real part of the analytic signal is the signal */
     }
-    memset(scratch, 0, (size_t)hht_analytic_scratch_doubles(n) * sizeof(double)); /* no poisoned gap left behind */
+    touch_doubles(scratch, (size_t)hht_analytic_scratch_doubles(n)); /* no poisoned gap left behind */
     free(x); free(z); free(re); free(im); free(plan); free(scratch);
 }
 
@@ -122,6 +132,29 @@ static void run_unwrap(int64_t n, double step) {
     free(z); free(phase);
 }
 
+/* Raw steps between half a turn and 3.24 rad: phases of -1.6 and 1.6 rad alternate, so each step is a jump of 3.2 rad
+ * read as -3.083 rad. */
+static void run_unwrap_just_over_half_a_turn(void) {
+    hht_cplx z[4];
+    double phase[4];
+    for (int j = 0; j < 4; j++) {
+        double angle = j % 2 == 0 ? -1.6 : 1.6;
+        z[j].re = cos(angle);
+        z[j].im = sin(angle);
+    }
+    hht_unwrapped_phase(z, 4, phase);
+    CHECK(fabs(phase[0] + 1.6) < 1e-12 && fabs(phase[1] - (1.6 - TAU)) < 1e-12);
+    CHECK(fabs(phase[2] + 1.6) < 1e-12 && fabs(phase[3] - (1.6 - TAU)) < 1e-12);
+}
+
+/* A step of exactly half a turn is not corrected, up or down (numpy.unwrap leaves |step| = pi alone). */
+static void run_unwrap_half_turns(void) {
+    hht_cplx z[4] = {{1.0, 0.0}, {-1.0, 0.0}, {1.0, 0.0}, {-1.0, 0.0}};
+    double phase[4];
+    hht_unwrapped_phase(z, 4, phase);
+    CHECK(phase[0] == 0.0 && phase[1] == TAU / 2 && phase[2] == 0.0 && phase[3] == TAU / 2);
+}
+
 static hht_follow_options follow_options(int64_t rule, double low, double high) {
     hht_follow_options o = {1.0, 0.05, low, high, 8, rule};
     return o;
@@ -172,7 +205,7 @@ static void run_follow(int64_t repeats, int64_t components, int64_t n, int64_t r
         if (low < 0.1) check_follow_choice(rule, found, index, freq, amp);
         else CHECK(found[0] == 0); /* a band that holds no tone */
     }
-    memset(scratch, 0, (size_t)hht_follow_scratch_doubles(n) * sizeof(double)); /* no poisoned gap left behind */
+    touch_doubles(scratch, (size_t)hht_follow_scratch_doubles(n)); /* no poisoned gap left behind */
     free(rows); free(plan); free(freq); free(amp); free(medians); free(found); free(index); free(scratch);
 }
 
@@ -181,6 +214,13 @@ static void run_refusals(void) {
     int64_t found[1], index[1];
     hht_follow_options opts = follow_options(HHT_RULE_CONTINUITY, 0.0, 1.0);
     CHECK(hht_plan_doubles(0) == 0 && hht_plan_build(0, plan) == HHT_E_SIZE);
+    CHECK(hht_analytic_scratch_doubles(0) == HHT_GAP && hht_follow_scratch_doubles(0) == 5 * HHT_GAP + 0);
+    /* the sizes of the plans: a table of n for a smooth length, else the tables of the convolution (m = 432, 512, 1728, and 225 = 2 n - 1 for n = 113) */
+    CHECK(hht_plan_doubles(250) == 2 * 250 && hht_plan_doubles(1) == 2);
+    CHECK(hht_plan_doubles(211) == 2 * (432 + 211 + 432 + 432) && hht_plan_doubles(253) == 2 * (512 + 253 + 512 + 512));
+    CHECK(hht_plan_doubles(844) == 2 * (1728 + 844 + 1728 + 1728) && hht_plan_doubles(113) == 2 * (225 + 113 + 225 + 225));
+    CHECK(hht_fft_work_doubles(0) == 0 && hht_fft_work_doubles(1) == 2 && hht_fft_work_doubles(250) == 2 * 250);
+    CHECK(hht_fft_work_doubles(211) == 4 * 432);
     CHECK(hht_plan_build(8, plan) == HHT_OK);
     CHECK(hht_analytic_rows(x, 1, 0, plan, z, scratch) == HHT_E_SIZE);
     CHECK(hht_follow_rows(x, 1, 1, 1, &opts, plan, found, index, out, out, medians, scratch) == HHT_E_SIZE);
@@ -192,12 +232,15 @@ static void run_refusals(void) {
 void run_hilbert_checks(void) {
     for (size_t a = 0; a < N_LENGTHS; a++) {
         run_analytic(LENGTHS[a]);
+        run_silent_row(LENGTHS[a]);
         run_fft_identities(LENGTHS[a]);
         run_median(LENGTHS[a]);
     }
     run_unwrap(20, 2.9);
     run_unwrap(20, -2.9);
     run_unwrap(2, 3.0);
+    run_unwrap_half_turns();
+    run_unwrap_just_over_half_a_turn();
     const int64_t sizes[] = {2, 3, 4, 7, 10, 64, 250, 253};
     for (size_t a = 0; a < sizeof sizes / sizeof *sizes; a++)
         for (int64_t repeats = 0; repeats <= 3; repeats += 3)

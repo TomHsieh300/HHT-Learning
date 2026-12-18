@@ -19,7 +19,9 @@ typedef struct candidate {
     double score; /* smaller is better */
 } candidate;
 
-int64_t hht_follow_scratch_doubles(int64_t n) { return 2 * (n + HHT_GAP) + hht_fft_work_doubles(n) + HHT_GAP + 3 * (n + HHT_GAP); }
+int64_t hht_follow_scratch_doubles(int64_t n) {
+    return (2 * n + HHT_GAP) + (hht_fft_work_doubles(n) + HHT_GAP) + 3 * (n + HHT_GAP);
+}
 
 static follow_scratch follow_bind(int64_t n, double *scratch) {
     follow_scratch w;

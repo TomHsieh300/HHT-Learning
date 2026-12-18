@@ -292,6 +292,12 @@ def _postprocess_rows(kernels, average, t, settings):
     return out
 
 
+def _require_lag(lag):
+    """The frequency is a difference of the phase over `lag` samples: fewer than 2 would divide 0 by 0."""
+    if lag < 2:
+        raise ValueError("lag must be at least 2 samples")
+
+
 def repeat_ceemd(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule="continuity", post=True, seed=0):
     """Repeat the CEEMD of the window `repeats` times with different white noise, and follow the QPO IMF in each (Hsieh & Chou 2020, sec. 3).
 
@@ -300,6 +306,7 @@ def repeat_ceemd(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule=
     selection and the Hilbert transform (``follow_rows``) run on all repeats of a batch at once, on the same kernels.
     The batches are put together in the order of the repeats, so the answer does not depend on the number of threads.
     """
+    _require_lag(lag)
     x = as_signal(x, min_samples=8)  # the checks eemd() makes: a bad window raises here too
     t = as_times(t, x)
     n, dt = len(x), t[1] - t[0]
@@ -328,6 +335,7 @@ def repeat_ceemd_each(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, 
     and its instantaneous amplitude and frequency are read. The noise of repeat r comes from the r-th child of
     SeedSequence(seed), so a run is reproducible and no two repeats share a draw.
     """
+    _require_lag(lag)
     dt = t[1] - t[0]
     freqs, amps, medians, indices, failed = [], [], [], [], 0
     for child in np.random.SeedSequence(seed).spawn(repeats):
