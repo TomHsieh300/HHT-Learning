@@ -155,3 +155,11 @@ def test_repeat_ceemd_core_path_reports_repeats_with_no_imf_in_the_band(monkeypa
     for core in (False, True):
         got = run(monkeypatch, core, 2, t, x, 5)
         assert got.failed == 5 and got.freq.shape == (0, 250) and got.amp.shape == (0, 250) and got.medians.size == 0
+
+
+def test_repeat_ceemd_core_path_rejects_the_input_the_python_path_rejects(monkeypatch):
+    t, x = qpo_window()
+    x[10] = np.nan
+    for core in (False, True):
+        with pytest.raises(ValueError):
+            run(monkeypatch, core, 2, t, x, 3)

@@ -14,6 +14,7 @@ Run:  python docs/solutions/realtime_ceemd.py     (about twenty minutes on four 
 
 from __future__ import annotations
 
+import os
 import pathlib
 import sys
 import time
@@ -22,6 +23,7 @@ import numpy as np
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+os.environ["HHT_CORE"] = "0"  # the Python reference: the times of Section 8 are those of the Python path (inherited by the worker processes)
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "docs"))
 

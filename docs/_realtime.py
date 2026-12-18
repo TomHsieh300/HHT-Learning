@@ -14,6 +14,7 @@ from typing import NamedTuple
 import numpy as np
 
 from hht import _core, ceemdan, eemd, emd, instantaneous_frequency
+from hht._input import as_signal, as_times
 from hht.ensemble import _default_max_imfs
 
 DT = 4 / 3  # s, the bin width of the light curves of the 4U 1636-53 paper
@@ -340,8 +341,8 @@ def _repeat_ceemd_core(x, t, repeats, n_ensemble, lag, previous, rule, post, see
     The repeats do not depend on each other, and the results are put together in the order of the repeats, so the
     answer is the same for every number of threads.
     """
-    x = np.ascontiguousarray(x, dtype=float)
-    t = np.ascontiguousarray(t, dtype=float)
+    x = as_signal(x, min_samples=8)  # the checks eemd() makes: a bad window raises here too
+    t = as_times(t, x)
     n, dt = len(x), t[1] - t[0]
     k_max = _default_max_imfs(n)
     scale = 0.2 * float(np.std(x))
