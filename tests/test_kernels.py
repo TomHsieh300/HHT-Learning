@@ -267,7 +267,7 @@ def test_core_spreads_a_batch_over_the_threads_that_were_asked_for():
     import threading
 
     t = np.arange(200.0)
-    rows = np.array([signal(200, seed)[1] for seed in range(60)])
+    rows = np.array([signal(200, seed)[1] for seed in range(400)])
     seen = set()
     with _core.CoreKernels(4) as kernels:
         real = kernels._lib.hht_emd_rows
@@ -283,6 +283,26 @@ def test_core_spreads_a_batch_over_the_threads_that_were_asked_for():
         kernels._lib_real, kernels._lib = kernels._lib, Spy()
         kernels.emd_rows(rows, t, 6, settings())
     assert len(seen) > 1
+
+
+@needs_core
+def test_a_small_batch_is_not_cut_into_blocks_that_cost_more_than_they_compute():
+    """A block of a few rows takes less time to hand to a thread than to run: 64 rows of 250 samples are one block."""
+    with _core.CoreKernels(22) as kernels:
+        assert kernels._blocks(64, 250) == [slice(0, 64)]
+
+
+@needs_core
+def test_blocks_cover_the_rows_once_and_each_holds_enough_work_but_the_last():
+    with _core.CoreKernels(22) as kernels:
+        for rows, n in ((1280, 250), (1000, 250), (30, 20000), (3, 20000), (1, 250)):
+            blocks = kernels._blocks(rows, n)
+            assert [i for b in blocks for i in range(b.start, b.stop)] == list(range(rows))
+            floor = -(-_core._MIN_BLOCK_SAMPLES // n)
+            assert all(b.stop - b.start >= min(floor, rows) for b in blocks[:-1])
+        assert len(kernels._blocks(1280, 250)) > 1 and len(kernels._blocks(30, 20000)) > 1  # still spread when it pays
+    with _core.CoreKernels(1) as serial:
+        assert serial._blocks(1280, 250) == [slice(0, 1280)]
 
 
 # ---------- decisions at the edge (found by mutating the C sources, tools/mutate_c.py) ----------
