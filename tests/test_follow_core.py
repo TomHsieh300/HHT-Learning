@@ -17,7 +17,8 @@ pytestmark = [
 SETTINGS = FollowSettings(5.0, 0.008, (0.004, 0.014), "continuity", 48)
 
 
-def repeats_of(n, count=23, components=6, seed=0):
+def repeats_of(n, components=6, seed=0):
+    count = 3 * (16000 // (components * n)) + 5  # several blocks even when a block must hold 16000 samples
     rng = np.random.default_rng(seed)
     t = 5.0 * np.arange(n)
     freqs = rng.uniform(0.002, 0.04, size=(count, components, 1))

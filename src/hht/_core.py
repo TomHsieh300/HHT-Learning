@@ -264,7 +264,7 @@ class CoreKernels:
             block = rows[b]
             _check(self._lib.hht_analytic_rows(_f(block), block.shape[0], n, _f(plan), _f(z[b].view(np.float64)), _f(scratch)))
 
-        self._run(self._blocks(count), work)
+        self._run(self._blocks(count, n), work)
         return z
 
     def follow_rows(self, rows, settings):
@@ -283,5 +283,5 @@ class CoreKernels:
                 _f(block), block.shape[0], components, n, opts, _f(plan), _i(result.found[b]), _i(result.index[b]),
                 _f(result.freq[b]), _f(result.amp[b]), _f(result.medians[b]), _f(scratch)))
 
-        self._run(self._blocks(repeats), work)
+        self._run(self._blocks(repeats, components * n), work)
         return result._replace(found=result.found.astype(bool))
