@@ -28,3 +28,7 @@ def test_package_is_marked_as_typed():
     from importlib.resources import files
 
     assert files("hht").joinpath("py.typed").is_file()
+
+
+def test_backend_names_the_implementation_that_serves_calls(backend):
+    assert hht.backend() == backend
