@@ -6,21 +6,22 @@ at the newest sample costs, not to offer a streaming API.
 
 from __future__ import annotations
 
-import math
+import os
 import time
-from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
 
 import numpy as np
 
-from hht import ceemdan, eemd, emd, instantaneous_frequency
+from hht import backend, ceemdan, eemd, emd, instantaneous_frequency
 from hht._input import as_signal, as_times
+from hht._kernels import SiftSettings, open_kernels
 from hht.ensemble import _default_max_imfs
+from hht.options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 
 DT = 4 / 3  # s, the bin width of the light curves of the 4U 1636-53 paper
 BAND = (0.004, 0.014)  # Hz, where the ~8 mHz QPO is looked for
 START = 0.008  # Hz, the nominal QPO frequency: the reference of the first window
-CHUNK = 8  # repeats per call of the compiled core, at most
+CHUNK = 64  # repeats decomposed per batch, at most
 METHODS = ("EMD", "EEMD", "CEEMDAN")  # the three compared in the tables; "CEEMD" is the pipeline of the papers (see repeat_ceemd)
 
 
@@ -264,8 +265,73 @@ class Repeats(NamedTuple):
         return m > np.mean(m - 3 * sd)
 
 
+def _threads() -> int:
+    """Threads for the batches: HHT_THREADS, else every core; one on the NumPy reference (it has no threads)."""
+    if backend() != "core":
+        return 1
+    return int(os.environ.get("HHT_THREADS", "0")) or os.cpu_count() or 1
+
+
+def _ceemd_rows(kernels, x, t, children, n_ensemble, post):
+    """The CEEMD of x for each child seed, with the post-processing if `post`, all at once: (repeats, components, n).
+
+    The noise of a repeat is drawn exactly as eemd() draws it, every draw is used as +w and -w, the trials of all
+    repeats go to the kernels in one batch, and the average of a repeat is taken in trial order.
+    """
+    n, k_max = len(x), _default_max_imfs(len(x))
+    settings = SiftSettings(EMDOptions(), DEFAULT_SD_THRESHOLD, DEFAULT_MAX_SIFTS)
+    scale = 0.2 * float(np.std(x))
+    noise = np.array([scale * np.random.default_rng(c).standard_normal((n_ensemble, n)) for c in children])
+    trials = np.stack([x + noise, x - noise], axis=2).reshape(-1, n)  # per repeat: +w, -w of draw 0, then of draw 1, ...
+    done = kernels.emd_rows(trials, t, k_max, settings).imfs.reshape(len(children), 2 * n_ensemble, k_max, n)
+    average = np.zeros((len(children), k_max, n))
+    for trial in range(2 * n_ensemble):
+        average += done[:, trial]
+    average /= 2 * n_ensemble
+    return _postprocess_rows(kernels, average, t, settings) if post else average
+
+
+def _postprocess_rows(kernels, average, t, settings):
+    """postprocess() of every repeat at once: the first IMF of each component plus the carry, then what is left."""
+    repeats, k_max, n = average.shape
+    out = np.empty((repeats, k_max + 1, n))
+    carry = np.zeros((repeats, n))
+    for i in range(k_max):
+        y = average[:, i] + carry
+        out[:, i] = kernels.emd_rows(y, t, 1, settings).imfs[:, 0]  # zeros where y has no IMF
+        carry = y - out[:, i]
+    out[:, k_max] = carry
+    return out
+
+
 def repeat_ceemd(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule="continuity", post=True, seed=0):
     """Repeat the CEEMD of the window `repeats` times with different white noise, and follow the QPO IMF in each (Hsieh & Chou 2020, sec. 3).
+
+    The same computation as repeat_ceemd_each, in batches of CHUNK repeats: the CEEMDs and their post-processing run on
+    the kernels of the hht package (the compiled core when it is built, on HHT_THREADS threads, else NumPy), and the
+    selection and the Hilbert transform run on all repeats of a batch at once. The batches are put together in the
+    order of the repeats, so the answer does not depend on the number of threads.
+    """
+    x = as_signal(x, min_samples=8)  # the checks eemd() makes: a bad window raises here too
+    t = as_times(t, x)
+    n, dt = len(x), t[1] - t[0]
+    children = np.random.SeedSequence(seed).spawn(repeats)
+    parts = []
+    with open_kernels(_threads()) as kernels:
+        for start in range(0, repeats, CHUNK):
+            rows = _ceemd_rows(kernels, x, t, children[start : start + CHUNK], n_ensemble, post)
+            parts.append(_follow_rows(rows, dt, previous, rule, lag))
+    found = np.concatenate([p[0] for p in parts])
+    freq = np.concatenate([p[2] for p in parts]).reshape(-1, n)
+    amp = np.concatenate([p[3] for p in parts]).reshape(-1, n)
+    return Repeats(freq, amp, np.concatenate([p[4] for p in parts]), np.concatenate([p[1] for p in parts]).astype(int),
+                   int(np.sum(~found)))
+
+
+def repeat_ceemd_each(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule="continuity", post=True, seed=0):
+    """repeat_ceemd, one repeat after the other through the public API: the oracle that the batched version is checked against.
+
+    Repeat the CEEMD of the window `repeats` times with different white noise, and follow the QPO IMF in each (Hsieh & Chou 2020, sec. 3).
 
     Every repeat is a complete CEEMD (n_ensemble noise draws, each used as +w and -w), followed, if `post`, by the
     post-processing EMD, then the IMF nearest to `previous` is chosen (select_imf, the same `previous` for every repeat)
