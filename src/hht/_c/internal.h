@@ -9,6 +9,22 @@
 /* Slack for the knots added by the boundary extension (at most 2 on each side). */
 #define HHT_KNOT_SLACK 8
 
+/*
+ * The scratch buffer is one allocation cut into arrays, so an overrun from one array into the next stays inside
+ * the allocation and a memory checker cannot see it. Built with AddressSanitizer, every array is followed by a
+ * poisoned gap, which turns such an overrun into a report. Otherwise the gap is empty and costs nothing.
+ */
+#if defined(__SANITIZE_ADDRESS__)
+#include <sanitizer/asan_interface.h>
+#define HHT_GAP 8 /* doubles or int64_t; a multiple of the 8-byte shadow granule */
+#define HHT_POISON(p, count) ASAN_POISON_MEMORY_REGION((p), (size_t)(count) * sizeof(*(p)))
+#define HHT_UNPOISON(p, count) ASAN_UNPOISON_MEMORY_REGION((p), (size_t)(count) * sizeof(*(p)))
+#else
+#define HHT_GAP 0
+#define HHT_POISON(p, count) ((void)(p), (void)(count))
+#define HHT_UNPOISON(p, count) ((void)(p), (void)(count))
+#endif
+
 /* The pointers into the caller's scratch buffers that one sifting needs. */
 typedef struct hht_scratch {
     double *kx, *ky, *h, *m, *cp, *dp; /* knots, spacings, second derivatives, Thomas coefficients: n + slack each */
@@ -17,6 +33,8 @@ typedef struct hht_scratch {
 } hht_scratch;
 
 hht_scratch hht_scratch_bind(int64_t n, double *doubles, int64_t *ints);
+/* Makes the gaps of a bound scratch ordinary memory again, before the caller frees or reuses it. */
+void hht_scratch_unbind(const hht_scratch *w, int64_t n);
 
 /* Interpolation of the knots (xk, yk) at xq. nk >= 2 unless noted. Scratch: 4 * nk doubles for the cubic. */
 int hht_cubic(const double *xk, const double *yk, int64_t nk, const double *xq, int64_t nq, double *out,
