@@ -56,6 +56,8 @@ def cases() -> dict:
         "eemd (n=2000, 20 draws)": lambda: hht.eemd(x2k, n_ensemble=20, seed=0),
         "eemd complementary (n=2000, 20 draws)": lambda: hht.eemd(x2k, n_ensemble=20, seed=0, complementary=True),
         "ceemdan (n=2000, 20 draws)": lambda: hht.ceemdan(x2k, n_ensemble=20, seed=0),
+        "eemd (n=2000, 20 draws, n_jobs=1)": lambda: hht.eemd(x2k, n_ensemble=20, seed=0, n_jobs=1),
+        "ceemdan (n=2000, 20 draws, n_jobs=1)": lambda: hht.ceemdan(x2k, n_ensemble=20, seed=0, n_jobs=1),
         "decompose method=ceemd (n=2000, 20 draws)": lambda: hht.decompose(x2k, method="ceemd", n_ensemble=20, seed=0),
         "analytic_signal (n=2000)": lambda: hht.analytic_signal(x2k),
         "instantaneous_frequency (n=2000)": lambda: hht.instantaneous_frequency(imfs2k[0], 100.0),

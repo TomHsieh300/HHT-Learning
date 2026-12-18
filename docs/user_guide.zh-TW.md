@@ -89,7 +89,7 @@ h = marginal_spectrum(hs)                                         # 各頻率上
 
 結果要被引用時一定要給 `seed`，並同時報告 `n_ensemble` 與 `noise_std`。在只有幾秒的訊號上，不同 seed 之間出現這種大小的差異，表示雜訊輔助的方法對 draw 很敏感，所以要增加 `n_ensemble`，直到你在意的量不再變動為止。
 
-以下的成本是 NumPy reference（`HHT_CORE=0`）的成本。建好編譯式核心（`python -m hht._build_core`）後，`emd`、`eemd`、`ceemd` 與 `ceemdan` 快 7 到 40 倍，下面的 numba 開關也不再適用；見 [compiled_core.zh-TW.md](compiled_core.zh-TW.md#速度)。
+以下的成本是 NumPy reference（`HHT_CORE=0`）的成本。建好編譯式核心（`python -m hht._build_core`）後，`emd`、`eemd`、`ceemd` 與 `ceemdan` 快 6 到 20 倍，下面的 numba 開關也不再適用；見 [compiled_core.zh-TW.md](compiled_core.zh-TW.md#速度)。
 
 成本：ensemble 執行就是 `n_ensemble` 次分解（`ceemd` 是 draw 數的兩倍）。在這個 2000 個樣本、`n_ensemble=30` 的訊號上，`eemd` 與 `ceemd` 約為 `emd` 的 36 倍與 37 倍時間，`ceemdan` 約 63 倍（印出這些數字的那台機器上分別是 0.01 秒、0.37 秒、0.38 秒與 0.65 秒；倍數可作參考，秒數不能）。spline 求解器是 Python 迴圈，所以成本隨紀錄長度增加。
 

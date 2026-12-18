@@ -266,7 +266,7 @@ Hilbert transform 與 IMF 的選擇仍在 NumPy，對一批的所有 repeat 一�
 * 4 Hz、十個週期的 window，1000 次 repeat 花 0.7 到 0.9 s，比單核的 Python 少約 80 到 100 倍。這是三個 0.25 s 的週期，
   所以每個週期用 1000 次 repeat 更新放不下；300 次 repeat 花 0.27 s，約一個週期，100 次 repeat 花 0.09 s，有餘裕。
 * 每個 0.01 s 的 bin 都更新放不下：10 次 repeat 就花 0.016 s。0.001 s 的 bin，100 次 repeat 的更新要 0.67 s，1000 次要 7 s。
-* thread 增加到約 8 至 12 個還有幫助：時間比 1 個 thread 短 2 到 3 倍，不是 22 倍，因為處理器的核心並不相同，而且 22 個 thread 比 12 個慢。
+* thread 增加到約 8 至 12 個還有幫助：時間比 1 個 thread 短 2 到 3 倍，不是 22 倍，而且 22 個 thread 比 12 個慢；原因尚未探究。
   Hilbert transform 與選擇約占一次 repeat 的八分之一，仍在 NumPy；把它搬進 C 是增加餘裕的方法，尚未做。
 * 30 到 100 次 repeat 在 4 Hz 是否足夠，像上面 mHz 紀錄的平均與離散那樣，尚未量測。
 

@@ -322,8 +322,8 @@ What follows from the numbers:
   about one cycle, and 100 repeats take 0.09 s and fit with room to spare.
 * An update at every bin of 0.01 s does not fit: 10 repeats take 0.016 s. At 0.001 s bins one update of 100 repeats
   takes 0.67 s and one of 1000 takes 7 s.
-* More threads help up to about 8 to 12: the time is 2 to 3 times shorter than on one thread, not 22 times, because the
-  cores of the processor are not alike, and 22 threads are slower than 12. The Hilbert transform and the selection are
+* More threads help up to about 8 to 12: the time is 2 to 3 times shorter than on one thread, not 22 times, and 22 threads
+  are slower than 12; the reason was not investigated. The Hilbert transform and the selection are
   about one eighth of a repeat and stay in NumPy; moving them into C is the way to more margin, and has not been done.
 * Whether 30 to 100 repeats are enough at 4 Hz, as they were for the mean and the spread of the mHz records above, was not measured.
 

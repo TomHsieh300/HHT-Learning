@@ -116,7 +116,7 @@ being sensitive to the draw, so increase `n_ensemble` until the quantity you car
 changing.
 
 The costs below are those of the NumPy reference (`HHT_CORE=0`). With the compiled core built
-(`python -m hht._build_core`), `emd`, `eemd`, `ceemd` and `ceemdan` run 7 to 40 times faster and the
+(`python -m hht._build_core`), `emd`, `eemd`, `ceemd` and `ceemdan` run 6 to 20 times faster and the
 numba switch below no longer applies; see [compiled_core.md](compiled_core.md#speed).
 
 Cost: an ensemble run is `n_ensemble` decompositions (`ceemd`: twice the number of draws).

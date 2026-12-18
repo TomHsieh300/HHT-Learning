@@ -35,7 +35,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-可選的加速之一，編譯式核心：`python -m hht._build_core` 用任何 C 編譯器（gcc、clang，或透過 Visual Studio build tools 的 MSVC）編譯 `src/hht/_c`，之後公開函式的 kernel 就在它上面執行，`emd`、`eemd`、`ceemdan` 快 7 到 40 倍（表格見 [docs/compiled_core.zh-TW.md](docs/compiled_core.zh-TW.md#速度)）。沒有編譯器時 `pip install` 照常運作，一切在 NumPy 程式碼上執行；`hht.backend()` 會說明目前使用哪一個，`HHT_CORE=0` 或 `1` 可強制指定。
+可選的加速之一，編譯式核心：`python -m hht._build_core` 用任何 C 編譯器（gcc、clang，或透過 Visual Studio build tools 的 MSVC）編譯 `src/hht/_c`，之後公開函式的 kernel 就在它上面執行，`emd`、`eemd`、`ceemdan` 快 6 到 20 倍（表格見 [docs/compiled_core.zh-TW.md](docs/compiled_core.zh-TW.md#速度)）。沒有編譯器時 `pip install` 照常運作，一切在 NumPy 程式碼上執行；`hht.backend()` 會說明目前使用哪一個，`HHT_CORE=0` 或 `1` 可強制指定。
 
 可選的加速之二，加速 reference：`pip install ".[fast]"` （從 checkout 安裝，如上；PyPI 上的 `hht` 是另一個專案）會安裝 numba，設定 `HHT_NUMBA=1` 就會編譯 spline 的三對角求解與求值：在 [docs/bench_parallel.py](docs/bench_parallel.py) 的執行上整體快 2.2 到 3.8 倍，而且該腳本會以 `array_equal` 比對 IMF（見 [docs/api.zh-TW.md](docs/api.zh-TW.md#natural_cubic_spline)）。
 
