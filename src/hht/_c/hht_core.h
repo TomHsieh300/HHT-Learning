@@ -28,21 +28,24 @@
 #define HHT_API __attribute__((visibility("default")))
 #endif
 
-#define HHT_ABI_VERSION 1
+#define HHT_ABI_VERSION 2
 
 enum hht_status {
     HHT_OK = 0,
     HHT_E_FEW_KNOTS = -1,   /* an envelope or spline needs at least 2 knots */
-    HHT_E_KNOT_ORDER = -2   /* knot positions are not strictly increasing */
+    HHT_E_KNOT_ORDER = -2,  /* knot positions are not strictly increasing */
+    HHT_E_SIZE = -3         /* a length or lag below its minimum (documented at each function) */
 };
 
+enum hht_rule { HHT_RULE_CONTINUITY = 0, HHT_RULE_ENERGY = 1 };
 enum hht_stopping { HHT_STOP_SD = 0, HHT_STOP_RILLING = 1 };
 enum hht_boundary { HHT_BOUNDARY_MIRROR = 0, HHT_BOUNDARY_NONE = 1 };
 enum hht_interpolation { HHT_INTERP_CUBIC = 0, HHT_INTERP_LINEAR = 1 };
 
 /* How one IMF is sifted: the fields of hht.EMDOptions plus sd_threshold and max_sifts. */
 typedef struct hht_options {
-    int32_t stopping;       /* enum hht_stopping */
+    int32_t stopping;       /* enum hht_rule { HHT_RULE_CONTINUITY = 0, HHT_RULE_ENERGY = 1 };
+enum hht_stopping */
     int32_t boundary;       /* enum hht_boundary */
     int32_t interpolation;  /* enum hht_interpolation */
     int32_t max_sifts;      /* hard cap on sifting iterations per IMF */
@@ -90,5 +93,53 @@ HHT_API int hht_sift_rows(const double *Y, int64_t rows, int64_t n, const double
 HHT_API int hht_emd_rows(const double *Y, int64_t rows, int64_t n, const double *t, int64_t k_max,
                          const hht_options *opts, double *energy, double *imfs, double *residue, int64_t *counts,
                          int64_t *n_sifts, double *scratch, int64_t *iscratch);
+
+
+/*
+ * The analytic signal and the choice of the IMF to follow, both by FFT of any length n.
+ *
+ * A plan holds the tables of the FFT for one n (twiddle factors and, for lengths with a prime factor above 5, the
+ * chirp of Bluestein's algorithm). hht_plan_build fills a buffer of hht_plan_doubles(n) doubles; afterwards the
+ * plan is only read, so any number of threads share one. n >= 1, else HHT_E_SIZE.
+ */
+HHT_API int64_t hht_plan_doubles(int64_t n);
+HHT_API int hht_plan_build(int64_t n, double *plan);
+
+/* Doubles of scratch for hht_analytic_rows and for hht_follow_rows on rows of n samples; one buffer per call. */
+HHT_API int64_t hht_analytic_scratch_doubles(int64_t n);
+HHT_API int64_t hht_follow_scratch_doubles(int64_t n);
+
+/*
+ * The analytic signal (FFT method: DC and Nyquist once, positive frequencies twice, negative ones dropped) of every
+ * row of rows (count x n, n >= 1). z receives count x n complex values as interleaved (real, imaginary) doubles.
+ */
+HHT_API int hht_analytic_rows(const double *rows, int64_t count, int64_t n, const double *plan, double *z,
+                              double *scratch);
+
+/* How the IMF to follow is chosen and read; see hht.FollowSettings. lag >= 2 and n >= 2, else HHT_E_SIZE. */
+typedef struct hht_follow_options {
+    double dt;                /* sample spacing */
+    double reference;         /* HHT_RULE_CONTINUITY: the median frequency the choice stays close to */
+    double band_low, band_high; /* a component is a candidate when its median frequency lies in [band_low, band_high] */
+    int64_t lag;              /* samples of the difference quotient that gives the frequency from the phase */
+    int64_t rule;             /* enum hht_rule */
+} hht_follow_options;
+
+/*
+ * For each of `repeats` batches of `components` rows of n samples (rows[(r * components + c) * n + j]): the analytic
+ * signal of every component, its unwrapped phase and the median of its instantaneous frequency (central differences);
+ * the candidate is the first of the components whose median is in the band that has the smallest
+ * |median - reference| (continuity) or the largest energy (energy). Per repeat r:
+ *   found[r]    1 if there is a candidate, else 0 and everything below is zero
+ *   index[r]    the chosen component
+ *   freq[r]     n values: the frequency of the chosen component, a difference of its phase over lag samples
+ *               (centred, one-sided at the ends)
+ *   amp[r]      n values: its amplitude |z|
+ *   medians[r]  the median of freq[r]
+ * Each repeat is written to its own slot, so splitting the repeats over threads cannot change a result.
+ */
+HHT_API int hht_follow_rows(const double *rows, int64_t repeats, int64_t components, int64_t n,
+                            const hht_follow_options *opts, const double *plan, int64_t *found, int64_t *index,
+                            double *freq, double *amp, double *medians, double *scratch);
 
 #endif

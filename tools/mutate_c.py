@@ -3,7 +3,7 @@
 Run (Linux or WSL, gcc):  python tools/mutate_c.py [jobs]
 
 Every mutant is built into a temporary directory and loaded through HHT_LIBRARY, so the sources and the installed
-library are never touched. Two checks look at it: the sanitizer driver (tests/c/driver.c, built with AddressSanitizer
+library are never touched. Two checks look at it: the sanitizer driver (tests/c/driver*.c, built with AddressSanitizer
 and UBSan) and the test files below. A mutant is *killed* when either fails, and *survives* when both pass: a survivor
 is either an equivalent mutation (the program means the same) or a gap in the tests.
 """
@@ -45,7 +45,7 @@ def candidates() -> list[tuple[pathlib.Path, int, int, str, str]]:
 
 def driver_fails(work: pathlib.Path) -> bool:
     """Build the sanitizer driver against the mutated sources in `work` and run it; True when it reports or hangs."""
-    sources = [*map(str, sorted(work.glob("*.c"))), str(ROOT / "tests" / "c" / "driver.c")]
+    sources = [*map(str, sorted(work.glob("*.c"))), *map(str, sorted((ROOT / "tests" / "c").glob("driver*.c")))]
     flags = ["-std=c99", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", f"-I{work}"]
     if subprocess.run(["gcc", *flags, *sources, "-o", str(work / "driver"), "-lm"], capture_output=True).returncode != 0:
         return False  # the library build below reports a mutant that does not compile

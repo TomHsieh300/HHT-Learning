@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from hht import EMDOptions, _core, ceemdan, eemd
-from hht._kernels import SiftSettings
+from hht._kernels import FollowSettings, SiftSettings
 
 psutil = pytest.importorskip("psutil")
 pytestmark = [
@@ -84,3 +84,20 @@ def test_the_ensemble_methods_do_not_leak(monkeypatch):
         ceemdan(X[:512], n_ensemble=4, seed=0)
 
     assert growth(call, 40) < ALLOWED_GROWTH
+
+
+def test_the_hilbert_stage_does_not_leak_across_many_calls_of_every_fft_path(kernels):
+    """A smooth length, a length that goes through Bluestein's algorithm, a threaded call and a refused one."""
+    settings = FollowSettings(5.0, 0.008, (0.004, 0.014), "continuity", 48)
+    batches = [np.random.default_rng(n).normal(size=(6, 5, n)) for n in (250, 253, 500, 844)]
+
+    def call():
+        for rows in batches:
+            kernels.follow_rows(rows, settings)
+            kernels.analytic_rows(rows[0])
+        with _core.CoreKernels(3) as pooled:
+            pooled.follow_rows(batches[0], settings)
+        with pytest.raises(ValueError):
+            kernels.follow_rows(batches[0], settings._replace(lag=1))
+
+    assert growth(call, 200) < ALLOWED_GROWTH

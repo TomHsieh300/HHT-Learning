@@ -32,7 +32,7 @@ def test_the_build_produces_a_library_that_loads_and_reports_its_abi(scratch_lib
             pytest.skip("no C compiler on this machine")
         raise
     assert built == scratch_library and built.exists()
-    assert ctypes.CDLL(str(built)).hht_abi_version() == 1
+    assert ctypes.CDLL(str(built)).hht_abi_version() == 2
 
 
 def test_a_missing_compiler_is_reported_by_name(monkeypatch, scratch_library):

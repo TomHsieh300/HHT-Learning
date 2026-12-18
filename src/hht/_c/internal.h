@@ -25,6 +25,15 @@
 #define HHT_UNPOISON(p, count) ((void)(p), (void)(count))
 #endif
 
+/* A complex number; an array of them has the layout of interleaved (real, imaginary) doubles. */
+typedef struct hht_cplx {
+    double re, im;
+} hht_cplx;
+
+/* Hands out `length` elements of *cursor and advances it past them and the guard gap that follows (poisoned). */
+double *hht_take_doubles(double **cursor, int64_t length);
+int64_t *hht_take_ints(int64_t **cursor, int64_t length);
+
 /* The pointers into the caller's scratch buffers that one sifting needs. */
 typedef struct hht_scratch {
     double *kx, *ky, *h, *m, *cp, *dp; /* knots, spacings, second derivatives, Thomas coefficients: n + slack each */
@@ -50,5 +59,20 @@ int hht_sift(const hht_scratch *w, const double *t, const double *x, int64_t n, 
              int64_t *done);
 
 double hht_sum_squares(const double *a, int64_t n);
+
+/* fft.c: DFT of any length n >= 1 in place, from a plan built by hht_plan_build; work has hht_fft_work_doubles(n)
+ * doubles. The inverse includes the factor 1 / n. */
+int64_t hht_fft_work_doubles(int64_t n);
+void hht_fft_forward(const double *plan, int64_t n, hht_cplx *x, hht_cplx *work);
+void hht_fft_inverse(const double *plan, int64_t n, hht_cplx *x, hht_cplx *work);
+
+/* analytic.c: the analytic signal of x[0..n) into z, with a work buffer for the FFT. */
+void hht_analytic_row(const double *plan, int64_t n, const double *x, hht_cplx *z, hht_cplx *work);
+
+/* phase.c: the phase of a signal and what is read from it. */
+void hht_unwrapped_phase(const hht_cplx *z, int64_t n, double *phase);              /* unwrap(angle(z)) */
+void hht_frequency(const double *phase, int64_t n, double inv_dt, double *freq);   /* central differences */
+void hht_phase_rate(const double *phase, int64_t n, double dt, int64_t lag, double *freq);
+double hht_median(double *a, int64_t n); /* n >= 1; reorders a */
 
 #endif

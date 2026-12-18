@@ -11,30 +11,22 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "driver.h"
 #include "hht_core.h"
 
-static int failures;
+int failures;
 
-#define CHECK(cond)                                                                   \
-    do {                                                                              \
-        if (!(cond)) {                                                                \
-            fprintf(stderr, "driver: check failed at line %d: %s\n", __LINE__, #cond); \
-            failures++;                                                               \
-        }                                                                             \
-    } while (0)
-
-/* malloc of exactly `count` elements (never a null pointer, so that zero-size buffers are still distinct). */
-static void *exact(size_t count, size_t size) {
+void *exact(size_t count, size_t size) {
     size_t bytes = count * size;
     return malloc(bytes > 0 ? bytes : 1);
 }
 
-static double uniform(unsigned *state) {
+double uniform(unsigned *state) {
     *state = *state * 1664525u + 1013904223u;
     return ((*state >> 8) & 0xFFFF) / 65535.0 - 0.5;
 }
 
-static void fill_signal(double *x, int64_t n, unsigned seed) {
+void fill_signal(double *x, int64_t n, unsigned seed) {
     unsigned state = seed;
     for (int64_t j = 0; j < n; j++) x[j] = sin(0.31 * (double)j) + 0.5 * sin(0.9 * (double)j + 0.4) + 0.4 * uniform(&state);
 }
@@ -134,6 +126,7 @@ int main(void) {
                     for (int bd = 0; bd < 2; bd++)
                         for (int i = 0; i < 2; i++) run_emd(row_counts[b], sizes[a], k_maxes[c], options(s, bd, i));
     }
+    run_hilbert_checks();
     if (failures) return 1;
     puts("driver: ok");
     return 0;

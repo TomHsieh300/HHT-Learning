@@ -17,15 +17,14 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import _follow
-from ._kernels import RowsResult, SiftSettings, checked_analytic_input, checked_follow_input
-from .analytic import analytic_rows
+from ._kernels import FollowResult, FollowSettings, RowsResult, SiftSettings, checked_analytic_input, checked_follow_input
 from ._library import LIBRARY
 
-ABI_VERSION = 1  # of the header this module was written for (hht_core.h)
+ABI_VERSION = 2  # of the header this module was written for (hht_core.h)
 _STOPPING = {"sd": 0, "rilling": 1}
 _BOUNDARY = {"mirror": 0, "none": 1}
 _INTERPOLATION = {"cubic": 0, "linear": 1}
+_RULE = {"continuity": 0}  # every other rule is the energy rule, 1, as in the reference
 _BLOCKS_PER_THREAD = 4  # a batch is cut into this many blocks per thread
 _I64, _F64 = ctypes.c_int64, ctypes.c_double
 _PF = ctypes.POINTER(_F64)
@@ -41,6 +40,12 @@ class _Options(ctypes.Structure):
     ]
 
 
+class _FollowOptions(ctypes.Structure):
+    """hht_follow_options of hht_core.h."""
+
+    _fields_ = [("dt", _F64), ("reference", _F64), ("band_low", _F64), ("band_high", _F64), ("lag", _I64), ("rule", _I64)]
+
+
 _SIGNATURES = {
     "hht_abi_version": ([], ctypes.c_int32),
     "hht_scratch_doubles": ([_I64], _I64),
@@ -48,6 +53,14 @@ _SIGNATURES = {
     "hht_find_extrema": ([_PF, _I64, _PI, _PI, _PI], ctypes.c_int),
     "hht_spline": ([_PF, _PF, _I64, _PF, _I64, _PF, _PF], ctypes.c_int),
     "hht_sift_rows": ([_PF, _I64, _I64, _PF, ctypes.POINTER(_Options), _PF, _PI, _PF, _PI], ctypes.c_int),
+    "hht_plan_doubles": ([_I64], _I64),
+    "hht_plan_build": ([_I64, _PF], ctypes.c_int),
+    "hht_analytic_scratch_doubles": ([_I64], _I64),
+    "hht_follow_scratch_doubles": ([_I64], _I64),
+    "hht_analytic_rows": ([_PF, _I64, _I64, _PF, _PF, _PF], ctypes.c_int),
+    "hht_follow_rows": (
+        [_PF, _I64, _I64, _I64, ctypes.POINTER(_FollowOptions), _PF, _PI, _PI, _PF, _PF, _PF, _PF], ctypes.c_int
+    ),
     "hht_emd_rows": (
         [_PF, _I64, _I64, _PF, _I64, ctypes.POINTER(_Options), _PF, _PF, _PF, _PI, _PI, _PF, _PI], ctypes.c_int
     ),
@@ -56,6 +69,7 @@ _SIGNATURES = {
 _ERRORS = {  # status -> message of the ValueError the NumPy reference raises for the same input
     -1: "need at least 2 knots and len(xk) == len(yk)",
     -2: "knot positions must be strictly increasing",
+    -3: "too few samples or a lag below 2",
 }
 
 
@@ -229,8 +243,41 @@ class CoreKernels:
         self._run(self._blocks(count), work)
         return result
 
+    def _plan(self, n: int) -> np.ndarray:
+        """The tables of the FFT for rows of n samples, built once per call and only read by the threads."""
+        plan = np.empty(self._lib.hht_plan_doubles(n))
+        _check(self._lib.hht_plan_build(n, _f(plan)))
+        return plan
+
     def analytic_rows(self, rows):
-        return analytic_rows(checked_analytic_input(rows))  # not in C yet
+        rows = checked_analytic_input(rows)
+        count, n = rows.shape
+        z = np.empty((count, n), dtype=np.complex128)
+        plan = self._plan(n)
+
+        def work(b: slice) -> None:
+            scratch = np.empty(self._lib.hht_analytic_scratch_doubles(n))
+            block = rows[b]
+            _check(self._lib.hht_analytic_rows(_f(block), block.shape[0], n, _f(plan), _f(z[b].view(np.float64)), _f(scratch)))
+
+        self._run(self._blocks(count), work)
+        return z
 
     def follow_rows(self, rows, settings):
-        return _follow.follow_rows(checked_follow_input(rows, settings), settings)  # not in C yet
+        rows = checked_follow_input(rows, settings)
+        repeats, components, n = rows.shape
+        opts = _FollowOptions(settings.dt, settings.reference, settings.band[0], settings.band[1], settings.lag,
+                              _RULE.get(settings.rule, 1))
+        plan = self._plan(n)
+        result = FollowResult(np.empty(repeats, dtype=np.int64), np.empty(repeats, dtype=np.int64),
+                              np.empty((repeats, n)), np.empty((repeats, n)), np.empty(repeats))
+
+        def work(b: slice) -> None:
+            scratch = np.empty(self._lib.hht_follow_scratch_doubles(n))
+            block = rows[b]
+            _check(self._lib.hht_follow_rows(
+                _f(block), block.shape[0], components, n, opts, _f(plan), _i(result.found[b]), _i(result.index[b]),
+                _f(result.freq[b]), _f(result.amp[b]), _f(result.medians[b]), _f(scratch)))
+
+        self._run(self._blocks(repeats), work)
+        return result._replace(found=result.found.astype(bool))
