@@ -77,6 +77,6 @@ jobs:
           LD_PRELOAD="$(gcc -print-file-name=libasan.so)" python -m pytest -q
         env:
           HHT_CORE: "1"
-          ASAN_OPTIONS: detect_leaks=0  # CPython itself is not leak-free at exit; the driver step checks the core
+          ASAN_OPTIONS: detect_leaks=0:quarantine_size_mb=0  # CPython keeps allocations to exit, the driver step checks leaks; the quarantine would read as growth in test_memory
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
           MPLBACKEND: Agg
