@@ -21,7 +21,10 @@ def pytest_configure(config):
 
 def pytest_collection_modifyitems(config, items):
     """Drop the core variant of the tests that run once."""
-    kept = [i for i in items if not (i.get_closest_marker("reference_only") and "[core]" in i.name)]
+    def is_repeat(item):
+        return item.get_closest_marker("reference_only") and item.callspec.params.get("backend") == "core"
+
+    kept = [i for i in items if not is_repeat(i)]
     config.hook.pytest_deselected(items=[i for i in items if i not in kept])
     items[:] = kept
 

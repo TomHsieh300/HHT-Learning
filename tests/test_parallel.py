@@ -97,10 +97,11 @@ class SpyPool:
 @pytest.fixture
 def spy(monkeypatch):
     SpyPool.created = SpyPool.maps = 0
-    monkeypatch.setattr("hht.ensemble.ProcessPoolExecutor", SpyPool)
+    monkeypatch.setattr("hht._reference.ProcessPoolExecutor", SpyPool)
     return SpyPool
 
 
+@pytest.mark.reference_only
 def test_default_n_jobs_never_creates_a_pool(spy):
     eemd(X, T, n_ensemble=2, seed=0, max_imfs=2)
     ceemdan(X, T, n_ensemble=2, seed=0, max_imfs=2)
@@ -108,11 +109,13 @@ def test_default_n_jobs_never_creates_a_pool(spy):
     assert spy.created == 0
 
 
-def test_eemd_sends_its_trials_to_the_pool_in_batches_of_n_jobs(spy):
+@pytest.mark.reference_only
+def test_eemd_sends_its_trials_to_one_pool(spy):
     eemd(X, T, n_ensemble=5, seed=0, max_imfs=2, n_jobs=2)
-    assert (spy.created, spy.maps) == (1, 3)  # 2 + 2 + 1 draws
+    assert (spy.created, spy.maps) == (1, 1)  # all five draws fit in one batch
 
 
+@pytest.mark.reference_only
 def test_ceemdan_sends_the_noise_and_every_stage_to_the_pool(spy):
     res = ceemdan(X, T, n_ensemble=3, seed=0, max_imfs=3, n_jobs=2)
     assert spy.created == 1
@@ -121,21 +124,15 @@ def test_ceemdan_sends_the_noise_and_every_stage_to_the_pool(spy):
 
 # ---------- the arguments reach every inner decomposition ----------
 
-def test_noise_modes_are_the_emd_of_the_noise_with_the_same_settings():
-    from hht.ensemble import _noise_modes
-
+def test_ceemdan_decomposes_its_noise_with_the_settings_of_the_call():
     n = 200
     t = np.cumsum(1.0 + 0.5 * np.sin(np.arange(n) / 5.0)) / 40.0
-    w = np.random.default_rng(4).standard_normal(n)
-    opts = EMDOptions()
-    got = _noise_modes(w, t, 3, 0.0, 3, opts)
-    from hht import emd
-
-    want = emd(w, t=t, max_imfs=3, sd_threshold=0.0, max_sifts=3)
-    np.testing.assert_array_equal(got[: want.imfs.shape[0]], want.imfs)
-    assert not np.allclose(want.imfs, emd(w, max_imfs=3, sd_threshold=0.0, max_sifts=3).imfs)  # t matters
-    assert not np.allclose(want.imfs, emd(w, t=t, max_imfs=3, max_sifts=3).imfs)  # so does sd_threshold
-    assert not np.allclose(want.imfs, emd(w, t=t, max_imfs=3, sd_threshold=0.0).imfs)  # and max_sifts
+    x = np.sin(t * 9.0)
+    kw = dict(n_ensemble=2, seed=4, max_imfs=3)
+    base = ceemdan(x, t, **kw)
+    assert not np.allclose(base.imfs, ceemdan(x, np.arange(float(n)), **kw).imfs)  # t matters
+    assert not np.allclose(base.imfs, ceemdan(x, t, sd_threshold=0.5, **kw).imfs)  # so does sd_threshold
+    assert not np.allclose(base.imfs, ceemdan(x, t, max_sifts=2, **kw).imfs)  # and max_sifts
 
 
 def test_a_loose_sd_threshold_reaches_the_inner_decompositions():
@@ -187,15 +184,21 @@ def test_ceemdan_decomposes_its_noise_on_the_same_time_axis(monkeypatch):
     from hht import ensemble
 
     seen = []
-    real = ensemble._noise_modes
+    real = ensemble.open_kernels
 
-    def spy(w, **kw):
-        seen.append(kw["t"])
-        return real(w, **kw)
+    def spy(n_jobs=1):
+        session = real(n_jobs)
+        emd_rows = session.emd_rows
 
-    monkeypatch.setattr(ensemble, "_noise_modes", spy)
+        def recording(rows, t, *args, **kw):
+            seen.append(t)
+            return emd_rows(rows, t, *args, **kw)
+
+        session.emd_rows = recording
+        return session
+
+    monkeypatch.setattr(ensemble, "open_kernels", spy)
     t = np.cumsum(1.0 + 0.5 * np.sin(np.arange(X.size) / 7.0)) / 30.0
     ceemdan(X, t, n_ensemble=2, seed=0, max_imfs=2)
-    assert len(seen) == 2
-    for used in seen:
-        np.testing.assert_array_equal(used, t)
+    assert len(seen) == 1  # the noise of every draw in one call
+    np.testing.assert_array_equal(seen[0], t)

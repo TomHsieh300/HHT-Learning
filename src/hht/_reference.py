@@ -8,7 +8,7 @@ spreads rows over worker processes when asked to.
 from __future__ import annotations
 
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import asdict
+from contextlib import ExitStack
 from functools import partial
 
 import numpy as np
@@ -59,16 +59,16 @@ class ReferenceKernels:
     def __init__(self, n_jobs: int = 1) -> None:
         self._jobs = n_jobs
         self._pool: ProcessPoolExecutor | None = None
+        self._stack = ExitStack()
 
     def __enter__(self) -> ReferenceKernels:
         if self._jobs > 1:
-            self._pool = ProcessPoolExecutor(max_workers=self._jobs)
+            self._pool = self._stack.enter_context(ProcessPoolExecutor(max_workers=self._jobs))
         return self
 
     def __exit__(self, *exc) -> None:
-        if self._pool is not None:
-            self._pool.shutdown()
-            self._pool = None
+        self._stack.close()
+        self._pool = None
 
     def _map(self, fn, items) -> list:
         """fn over items, in order, in the pool or in this process."""
