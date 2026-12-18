@@ -3,22 +3,41 @@
 
 #define MIRRORED 2 /* extrema mirrored about each end */
 
-/* Appends to w->kx / w->ky the extrema idx[0..count) mirrored about the first and last sample time. */
+/* The first MIRRORED extrema (as indices into t) that lie after the first sample time, nearest first. */
+static int64_t first_after_start(const double *t, const int64_t *idx, int64_t count, int64_t *out) {
+    int64_t found = 0;
+    for (int64_t j = 0; j < count && found < MIRRORED; j++)
+        if (t[idx[j]] > t[0]) out[found++] = idx[j];
+    return found;
+}
+
+/* The last MIRRORED extrema that lie before the last of the n sample times, nearest first. */
+static int64_t last_before_end(const double *t, int64_t n, const int64_t *idx, int64_t count, int64_t *out) {
+    int64_t found = 0;
+    for (int64_t j = count - 1; j >= 0 && found < MIRRORED; j--)
+        if (t[idx[j]] < t[n - 1]) out[found++] = idx[j];
+    return found;
+}
+
+static void put_knot(const hht_scratch *w, int64_t k, double position, double value) {
+    w->kx[k] = position;
+    w->ky[k] = value;
+}
+
+/* The knots of the extrema idx[0..count) with the nearest ones mirrored about both ends; returns their number. */
 static int64_t mirrored_knots(const hht_scratch *w, const double *t, const double *x, int64_t n, const int64_t *idx,
                               int64_t count) {
-    int64_t left[MIRRORED], right[MIRRORED], nl = 0, nr = 0, k = 0;
-    for (int64_t j = 0; j < count && nl < MIRRORED; j++)
-        if (t[idx[j]] > t[0]) left[nl++] = idx[j];
-    for (int64_t j = count - 1; j >= 0 && nr < MIRRORED; j--)
-        if (t[idx[j]] < t[n - 1]) right[nr++] = idx[j];
-    for (int64_t j = nl - 1; j >= 0; j--) { w->kx[k] = 2.0 * t[0] - t[left[j]]; w->ky[k++] = x[left[j]]; }
-    for (int64_t j = 0; j < count; j++) { w->kx[k] = t[idx[j]]; w->ky[k++] = x[idx[j]]; }
-    for (int64_t j = 0; j < nr; j++) { w->kx[k] = 2.0 * t[n - 1] - t[right[j]]; w->ky[k++] = x[right[j]]; }
+    int64_t left[MIRRORED], right[MIRRORED], k = 0;
+    int64_t n_left = first_after_start(t, idx, count, left);
+    int64_t n_right = last_before_end(t, n, idx, count, right);
+    for (int64_t j = n_left - 1; j >= 0; j--, k++) put_knot(w, k, 2.0 * t[0] - t[left[j]], x[left[j]]);
+    for (int64_t j = 0; j < count; j++, k++) put_knot(w, k, t[idx[j]], x[idx[j]]);
+    for (int64_t j = 0; j < n_right; j++, k++) put_knot(w, k, 2.0 * t[n - 1] - t[right[j]], x[right[j]]);
     return k;
 }
 
 static int64_t raw_knots(const hht_scratch *w, const double *t, const double *x, const int64_t *idx, int64_t count) {
-    for (int64_t j = 0; j < count; j++) { w->kx[j] = t[idx[j]]; w->ky[j] = x[idx[j]]; }
+    for (int64_t j = 0; j < count; j++) put_knot(w, j, t[idx[j]], x[idx[j]]);
     return count;
 }
 
