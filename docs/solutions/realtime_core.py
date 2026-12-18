@@ -9,6 +9,9 @@ becomes 8 mHz at 5 s. Nothing in the EMD, the CEEMD or the selection depends on 
 of the real window; only the band and the nominal frequency of the tracker need that stretch.
 
 Needs the compiled core:  python -m hht._build_core   Run:  python docs/solutions/realtime_core.py
+
+"Python" below is HHT_CORE=0, the NumPy reference, one repeat after the other (repeat_ceemd_each); "core" is repeat_ceemd on the
+compiled core, HHT_THREADS threads.
 """
 
 from __future__ import annotations
@@ -25,8 +28,9 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "docs"))
 
-from _realtime import _follow_rows, repeat_ceemd  # noqa: E402
+from _realtime import _ceemd_rows, _follow_rows, repeat_ceemd, repeat_ceemd_each  # noqa: E402
 from hht import _core, emd  # noqa: E402
+from hht._kernels import open_kernels  # noqa: E402
 from hht.ensemble import _default_max_imfs  # noqa: E402
 
 STRETCH = 500.0
@@ -82,28 +86,32 @@ def main():
         k_max = _default_max_imfs(n)
         print(f"\n== window of {n} samples at {dt} s ({n * dt:.2f} s, {n * dt / QPO_PERIOD:.0f} cycles of 4 Hz)")
 
-        py = best(lambda: emd(x, t=t, max_imfs=k_max), 5)[0]
-        c = best(lambda: _core.emd(x, t=t, max_imfs=k_max), 50)[0]
+        with with_env(HHT_CORE=0):
+            py = best(lambda: emd(x, t=t, max_imfs=k_max), 5)[0]
+        with with_env(HHT_CORE=1):
+            c = best(lambda: emd(x, t=t, max_imfs=k_max), 50)[0]
         print(f"  one EMD:  Python {1e3 * py:.2f} ms,  C {1e6 * c:.0f} us  ({py / c:.0f} times)")
 
         n_py = 6
         with with_env(HHT_CORE=0):
-            t_py = best(lambda: repeat_ceemd(x, t, n_py, PAIRS), 1)[0] / n_py
+            t_py = best(lambda: repeat_ceemd_each(x, t, n_py, PAIRS), 1)[0] / n_py
         print(f"  one repeat in Python: {1e3 * t_py:.1f} ms  ->  {REPEATS} repeats {t_py * REPEATS:.0f} s on one core")
 
         # the stages of one repeat on one thread
-        scale = 0.2 * float(np.std(x))
         children = np.random.SeedSequence(0).spawn(16)
+        scale = 0.2 * float(np.std(x))
         t0 = time.perf_counter()
-        noise = np.array([scale * np.random.default_rng(ch).standard_normal((PAIRS, n)) for ch in children])
+        for ch in children:
+            scale * np.random.default_rng(ch).standard_normal((PAIRS, n))
         t_noise = (time.perf_counter() - t0) / len(children)
-        t0 = time.perf_counter()
-        rows = _core.ceemd(x, t, noise, k_max, True)
-        t_core = (time.perf_counter() - t0) / len(children)
+        with with_env(HHT_CORE=1), open_kernels(1) as kernels:
+            t0 = time.perf_counter()
+            rows = _ceemd_rows(kernels, x, t, children, PAIRS, True)
+            t_core = (time.perf_counter() - t0) / len(children)
         t0 = time.perf_counter()
         _follow_rows(rows, t[1] - t[0], None, "continuity", 48)
         t_follow = (time.perf_counter() - t0) / len(children)
-        print(f"  one repeat on the core, by stage: noise {1e3 * t_noise:.2f} ms, CEEMD + post-processing {1e3 * t_core:.2f} ms, "
+        print(f"  one repeat on the core, by stage: noise {1e3 * t_noise:.2f} ms, CEEMD + post-processing (with its noise) {1e3 * t_core:.2f} ms, "
               f"Hilbert transform and selection {1e3 * t_follow:.2f} ms")
 
         runs = 5 if n < 2000 else 3
@@ -124,15 +132,6 @@ def main():
             for m in (10, 30, 50, 100, 300, 1000):
                 sec, med = best(lambda: repeat_ceemd(x, t, m, PAIRS), 2 * runs)
                 print(f"  {m:4d} repeats, {cores} threads: shortest {sec:6.3f} s, median {med:6.3f} s")
-            # CEEMD and post-processing alone, in the same chunks and threads: the rest of the call is NumPy
-            from concurrent.futures import ThreadPoolExecutor
-
-            def alone(_):
-                return _core.ceemd(x, t, noise[:8], k_max, True)
-
-            with ThreadPoolExecutor(cores) as pool:
-                sec, med = best(lambda: list(pool.map(alone, range(REPEATS // 8))), runs)
-            print(f"  {REPEATS} repeats, the C core alone on {cores} threads (no noise, no Hilbert transform): shortest {sec:6.3f} s, median {med:6.3f} s")
 
 
 if __name__ == "__main__":

@@ -3,8 +3,9 @@
 Run (Linux or WSL, gcc):  python tools/mutate_c.py [jobs]
 
 Every mutant is built into a temporary directory and loaded through HHT_LIBRARY, so the sources and the installed
-library are never touched. A mutant is *killed* when the test files below fail with it, and *survives* when they
-pass: a survivor is either an equivalent mutation (the program means the same) or a gap in the tests.
+library are never touched. Two checks look at it: the sanitizer driver (tests/c/driver.c, built with AddressSanitizer
+and UBSan) and the test files below. A mutant is *killed* when either fails, and *survives* when both pass: a survivor
+is either an equivalent mutation (the program means the same) or a gap in the tests.
 """
 
 from __future__ import annotations
@@ -42,6 +43,18 @@ def candidates() -> list[tuple[pathlib.Path, int, int, str, str]]:
     return found
 
 
+def driver_fails(work: pathlib.Path) -> bool:
+    """Build the sanitizer driver against the mutated sources in `work` and run it; True when it reports or hangs."""
+    sources = [*map(str, sorted(work.glob("*.c"))), str(ROOT / "tests" / "c" / "driver.c")]
+    flags = ["-std=c99", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", f"-I{work}"]
+    if subprocess.run(["gcc", *flags, *sources, "-o", str(work / "driver"), "-lm"], capture_output=True).returncode != 0:
+        return False  # the library build below reports a mutant that does not compile
+    try:
+        return subprocess.run([str(work / "driver")], capture_output=True, timeout=60).returncode != 0
+    except subprocess.TimeoutExpired:
+        return True
+
+
 def run_mutant(job: tuple[pathlib.Path, int, int, str, str]) -> tuple[bool, str]:
     path, number, column, old, new = job
     label = f"{path.name}:{number + 1}:{column} {old.strip()} -> {new.strip()}"
@@ -53,6 +66,8 @@ def run_mutant(job: tuple[pathlib.Path, int, int, str, str]) -> tuple[bool, str]
         line = lines[number]
         lines[number] = line[:column] + new + line[column + len(old) :]
         (work / path.name).write_text("\n".join(lines) + "\n")
+        if driver_fails(work):
+            return True, label + " (driver)"
         library = work / "mutant.so"
         build = subprocess.run(["gcc", "-std=c99", "-O1", "-shared", "-fPIC", "-ffp-contract=off", f"-I{work}", *map(str, sorted(work.glob("*.c"))), "-o", str(library), "-lm"], capture_output=True)
         if build.returncode != 0:

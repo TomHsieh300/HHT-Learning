@@ -73,7 +73,12 @@ static void run_emd(int64_t rows, int64_t n, int64_t k_max, hht_options opts) {
             CHECK(fabs(sum - Y[r * n + j]) < 1e-9);
         }
     }
+    /* a call leaves the scratch as ordinary memory: writing all of it must not trip over a leftover poisoned gap */
+    memset(scratch, 0, (size_t)hht_scratch_doubles(n) * sizeof(double));
+    memset(iscratch, 0, (size_t)hht_scratch_ints(n) * sizeof(int64_t));
     CHECK(hht_sift_rows(Y, rows, n, t, &opts, H, row_sifts, scratch, iscratch) == HHT_OK);
+    memset(scratch, 0, (size_t)hht_scratch_doubles(n) * sizeof(double));
+    memset(iscratch, 0, (size_t)hht_scratch_ints(n) * sizeof(int64_t));
 
     free(Y); free(t); free(imfs); free(res); free(energy); free(H); free(counts); free(sifts); free(row_sifts);
     free(scratch); free(iscratch);

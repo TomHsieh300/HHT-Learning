@@ -283,3 +283,56 @@ def test_core_spreads_a_batch_over_the_threads_that_were_asked_for():
         kernels._lib_real, kernels._lib = kernels._lib, Spy()
         kernels.emd_rows(rows, t, 6, settings())
     assert len(seen) > 1
+
+
+# ---------- decisions at the edge (found by mutating the C sources, tools/mutate_c.py) ----------
+
+def test_a_residue_of_rounding_noise_ends_the_decomposition(both):
+    """Exhausted: the residue holds less than 1e-24 of the energy of the signal it came from."""
+    t = np.arange(100.0)
+    wiggle = 1e-12 * np.sin(t / 3.0)[None, :]  # many extrema, but its energy is 1e-22 against 1e6
+    for kernels in both:
+        assert kernels.emd_rows(wiggle, t, 3, settings(), energy=np.array([1e6])).counts[0] == 0
+        assert kernels.emd_rows(wiggle, t, 3, settings()).counts[0] >= 1  # the same wiggle on its own is a signal
+
+
+def test_sifting_that_collapses_to_rounding_noise_extracts_no_mode(both):
+    """No progress: the IMF is below 1e-20 of the energy of the residue, so the residue stays the signal."""
+    t = np.arange(64.0)
+    x = (1e6 + 1e-6 * np.sin(t / 3.0))[None, :]
+    for kernels in both:
+        got = kernels.emd_rows(x, t, 3, settings())
+        assert got.counts[0] == 0
+        np.testing.assert_array_equal(got.residue, x)
+
+
+def test_an_extremum_at_the_time_of_the_first_or_last_sample_is_not_mirrored(both):
+    """Only extrema strictly inside the time range are mirrored about its ends."""
+    t = np.arange(30.0)
+    t[1] = t[0]  # the extremum at index 1 has the time of the first sample
+    t[-2] = t[-1]  # and the one at index 28 the time of the last
+    x = np.sin(np.arange(30.0) * 1.3)[None, :]
+    x[0, 1], x[0, 28] = 2.0, -2.0  # a maximum at index 1, a minimum at index 28
+    results = []
+    for kernels in both:
+        try:
+            results.append(("ok", kernels.sift_rows(x, t, settings())[0]))
+        except ValueError as exc:
+            results.append(("error", str(exc)))
+    assert results[0][0] == results[1][0]
+    if results[0][0] == "ok":
+        np.testing.assert_allclose(results[1][1], results[0][1], atol=1e-9)
+
+
+@pytest.mark.parametrize("name,x", [
+    ("offset", 5.0 + np.sin(np.arange(120.0) / 3.0)),  # many extrema, no zero crossing
+    ("zigzag", np.tile([0.0, 1.0, 0.0, -1.0], 30)),  # exact zeros between the extrema
+    ("zeros between", np.sin(np.pi * np.arange(100.0) / 4.0).round(12)),
+])
+def test_rilling_agrees_on_signals_with_exact_zeros_and_no_crossings(both, name, x):
+    ref, core = both
+    t = np.arange(float(x.size))
+    for options in (EMDOptions(stopping="rilling"), EMDOptions(stopping="rilling", boundary="none", interpolation="linear")):
+        a, b = ref.sift_rows(x[None, :], t, settings(options)), core.sift_rows(x[None, :], t, settings(options))
+        np.testing.assert_array_equal(a[1], b[1])
+        np.testing.assert_allclose(b[0], a[0], atol=1e-9)

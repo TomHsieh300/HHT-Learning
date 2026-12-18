@@ -9,7 +9,7 @@
 * [Hilbert transform 與 instantaneous frequency](#hilbert-transform-與-instantaneous-frequency)：`analytic_signal`、`hilbert`、`instantaneous_frequency`、`InstantaneousFrequency`
 * [Hilbert spectrum](#hilbert-spectrum)：`hilbert_spectrum`、`marginal_spectrum`、`HilbertSpectrum`
 * [內插](#內插)：`natural_cubic_spline`
-* [套件 metadata](#套件-metadata)：`__version__`
+* [套件 metadata](#套件-metadata)：`__version__`、`backend`
 * [錯誤](#錯誤)
 
 ## 慣例
@@ -18,6 +18,7 @@
 * **取樣時間** `t` 預設為 `0, 1, 2, ...`。`emd`、`eemd`、`ceemdan` 接受不等間隔的時間；Hilbert transform 相關函式需要等間隔取樣（內部用 FFT），因此改用取樣率 `fs`。
 * **頻率**的單位是「每單位時間軸的週期數」（`fs` 用 Hz 就得到 Hz）。
 * **結果**是 `NamedTuple`，可以解包（`imfs, residue, n_sifts = emd(x)`）或用欄位名稱讀取（`res.imfs`）。
+* **後端。**數值 kernel（極值、spline、sifting、ensemble 迴圈）在 NumPy reference 上執行，或在已建置時於編譯式 C 核心上執行；見 [compiled_core.zh-TW.md](compiled_core.zh-TW.md)。兩者在捨入誤差內一致，不是 bit-for-bit 相同；`backend()` 會說明下一次呼叫由哪一個處理。
 * **隨機性**只來自 `eemd` 與 `ceemdan` 的 `seed` 參數；seed 相同，輸出就能重現。`emd` 與其他函式都是確定性的。
 * **輸入只在進入處驗證一次**（也就是公開函式）；其後的程式碼信任收到的資料。
 
@@ -137,12 +138,12 @@ Ensemble EMD；`complementary=True` 時即 CEEMD（每個雜訊 draw 都以 `+w`
 | `seed` | `numpy.random.default_rng` 接受的任何值。 |
 | `sd_threshold`、`max_sifts` | 與 `emd` 相同，套用到每一次內部分解。 |
 | `emd_options` | `EMDOptions`，或含其欄位的 dict，套用到每一次內部分解。 |
-| `n_jobs` | worker 行程數：`1`（預設）在呼叫端行程內執行，較大的整數使用行程池，`-1` 使用所有核心。 |
+| `n_jobs` | worker 數：`1`（預設）在呼叫端 thread 內執行，較大的整數在編譯式核心上使用該數量的 worker thread，在 NumPy reference 上使用 worker 行程，`-1` 使用所有核心。 |
 
 **回傳**填好 `imfs_std` 的 [`EnsembleResult`](#ensembleresult)。`imfs.sum(0) + residue` 在平均後的雜訊範圍內（EEMD）或捨入誤差內（CEEMD）等於 `x`。
 **丟出** `ValueError`：`x` 少於 8 個樣本、`n_ensemble < 1`、`noise_std < 0`、`max_imfs < 1`、`n_jobs` 不是正整數也不是 `-1`，或 `emd_options` 含未知 key 或無效值。
 
-**平行執行。** 對同一個 `seed`，不論 `n_jobs` 為何，結果都 bit-for-bit 相同：雜訊在呼叫端行程以相同順序產生，各 trial 也以相同順序合併。只要啟動方式是 "spawn" 或 "forkserver"（Windows 與 macOS 的預設，Linux 則從 Python 3.14 起；之前是 "fork"），使用 `n_jobs > 1` 的腳本就必須用 `if __name__ == "__main__":` 保護進入點。啟動行程池約需一秒，因此只有執行時間達數秒的情況才划算；量測結果見 [user_guide.zh-TW.md](user_guide.zh-TW.md#可重現性與成本)。
+**平行執行。** 在同一個後端上，對同一個 `seed`，不論 `n_jobs` 為何，結果都 bit-for-bit 相同：雜訊在呼叫端行程以相同順序產生，各 trial 也以相同順序合併。在 NumPy reference 上，只要啟動方式是 "spawn" 或 "forkserver"（Windows 與 macOS 的預設，Linux 則從 Python 3.14 起；之前是 "fork"），使用 `n_jobs > 1` 的腳本就必須用 `if __name__ == "__main__":` 保護進入點。啟動行程池約需一秒，因此只有執行時間達數秒的情況才划算；量測結果見 [user_guide.zh-TW.md](user_guide.zh-TW.md#可重現性與成本)。
 
 ### `ceemdan`
 
@@ -262,6 +263,14 @@ natural_cubic_spline(xk, yk, xq) -> ndarray
 ## 套件 metadata
 
 `hht.__version__` 是已安裝 distribution 的版本；若是從未安裝的原始碼目錄匯入，則為 `"0+unknown"`。
+
+### `backend`
+
+```python
+backend() -> str
+```
+
+編譯式核心處理呼叫時回傳 `"core"`，由 NumPy 程式碼處理時回傳 `"reference"`。由環境變數 `HHT_CORE` 決定：`auto`（預設）在核心已建置時使用它，`0` 不使用，`1` 要求使用，若無法使用則丟出 `RuntimeError`（並說明原因：未建置、無法載入，或是為另一個版本建置的），而不是退回 NumPy。每次呼叫都會重新判斷。
 
 ## 錯誤
 

@@ -11,7 +11,7 @@ may change without notice. How the pieces fit together is in [architecture.md](a
 * [Hilbert transform and instantaneous frequency](#hilbert-transform-and-instantaneous-frequency): `analytic_signal`, `hilbert`, `instantaneous_frequency`, `InstantaneousFrequency`
 * [Hilbert spectrum](#hilbert-spectrum): `hilbert_spectrum`, `marginal_spectrum`, `HilbertSpectrum`
 * [Interpolation](#interpolation): `natural_cubic_spline`
-* [Package metadata](#package-metadata): `__version__`
+* [Package metadata](#package-metadata): `__version__`, `backend`
 * [Errors](#errors)
 
 ## Conventions
@@ -26,6 +26,7 @@ may change without notice. How the pieces fit together is in [architecture.md](a
   read by field name (`res.imfs`).
 * **Randomness** comes only from the `seed` argument of `eemd` and `ceemdan`; with the same
   seed the output is reproducible. `emd` and everything else is deterministic.
+* **Backends.** The numerical kernels (extrema, spline, sifting, the ensemble loops) run on the NumPy reference or, when it is built, on a compiled C core; see [compiled_core.md](compiled_core.md). The two agree to rounding, not bit for bit, and `backend()` says which one serves the next call.
 * **Inputs are validated once, where they enter** (the public functions). Code behind them trusts
   what it receives.
 
@@ -164,7 +165,7 @@ Ensemble EMD; with `complementary=True`, CEEMD (every noise draw is used as `+w`
 | `seed` | Anything accepted by `numpy.random.default_rng`. |
 | `sd_threshold`, `max_sifts` | As in `emd`, applied to every inner decomposition. |
 | `emd_options` | An `EMDOptions` or a dict of its fields, applied to every inner decomposition. |
-| `n_jobs` | Worker processes: `1` (default) runs in the calling process, a larger integer uses a process pool, `-1` uses every core. |
+| `n_jobs` | Workers: `1` (default) runs in the calling thread, a larger integer uses that many worker threads on the compiled core or worker processes on the NumPy reference, `-1` uses every core. |
 
 **Returns** an [`EnsembleResult`](#ensembleresult) with `imfs_std` filled in. `imfs.sum(0) +
 residue` equals `x` up to the averaged noise (EEMD) or up to rounding (CEEMD).
@@ -172,9 +173,9 @@ residue` equals `x` up to the averaged noise (EEMD) or up to rounding (CEEMD).
 `max_imfs < 1`, `n_jobs` is not a positive integer or `-1`, or `emd_options` contains an unknown
 key or an invalid value.
 
-**Parallel runs.** The result for a given `seed` is bit-for-bit the same for every `n_jobs`: the noise
+**Parallel runs.** On a given backend the result for a given `seed` is bit-for-bit the same for every `n_jobs`: the noise
 is drawn in the calling process in the same order, and the trials are combined in the same order.
-A script that uses `n_jobs > 1` must protect its entry point with `if __name__ == "__main__":` whenever the start method is "spawn" or "forkserver": the default on Windows and macOS, and on Linux from Python 3.14 (it was "fork" before). Starting
+With the NumPy reference a script that uses `n_jobs > 1` must protect its entry point with `if __name__ == "__main__":` whenever the start method is "spawn" or "forkserver": the default on Windows and macOS, and on Linux from Python 3.14 (it was "fork" before). Starting
 the pool costs about a second, so it pays only for runs that take several seconds; see the
 measurements in [user_guide.md](user_guide.md#reproducibility-and-cost).
 
@@ -319,6 +320,16 @@ by NumPy as without `HHT_NUMBA`.
 
 `hht.__version__` is the installed distribution's version, or `"0+unknown"` when the package is
 imported from a source tree that is not installed.
+
+### `backend`
+
+```python
+backend() -> str
+```
+
+`"core"` when the compiled core serves calls, `"reference"` when the NumPy code does. The environment variable `HHT_CORE` decides: `auto` (default) uses the core when it is built, `0` never does, `1` requires it and
+raises `RuntimeError` (naming why: not built, cannot be loaded, or built for another version) instead of falling back.
+The choice is made at every call.
 
 ## Errors
 
