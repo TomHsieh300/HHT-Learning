@@ -34,10 +34,8 @@ class InstantaneousFrequency(NamedTuple):
     phase: np.ndarray  # unwrapped phase in radians
 
 
-def analytic_signal(x) -> np.ndarray:
-    """Return the complex analytic signal z = x + i H[x] (FFT method)."""
-    x = as_signal(x, min_samples=2)
-    n = x.size
+def analytic_weights(n: int) -> np.ndarray:
+    """What the FFT method multiplies the spectrum of n samples by: DC and Nyquist once, positive frequencies twice."""
     weights = np.zeros(n)
     weights[0] = 1.0  # DC is kept once
     if n % 2 == 0:
@@ -45,7 +43,17 @@ def analytic_signal(x) -> np.ndarray:
         weights[1 : n // 2] = 2.0
     else:
         weights[1 : (n + 1) // 2] = 2.0
-    return np.fft.ifft(np.fft.fft(x) * weights)
+    return weights
+
+
+def analytic_rows(a: np.ndarray) -> np.ndarray:
+    """The analytic signal of every row of a (the FFT method over the last axis); a must be finite and have n >= 1."""
+    return np.fft.ifft(np.fft.fft(a, axis=-1) * analytic_weights(a.shape[-1]), axis=-1)
+
+
+def analytic_signal(x) -> np.ndarray:
+    """Return the complex analytic signal z = x + i H[x] (FFT method)."""
+    return analytic_rows(as_signal(x, min_samples=2))
 
 
 def hilbert(x) -> np.ndarray:

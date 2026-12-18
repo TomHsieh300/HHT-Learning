@@ -13,7 +13,9 @@ from functools import partial
 
 import numpy as np
 
-from ._kernels import RowsResult, SiftSettings
+from ._follow import follow_rows
+from ._kernels import FollowResult, FollowSettings, RowsResult, SiftSettings, checked_analytic_input, checked_follow_input
+from .analytic import analytic_rows
 from .decomposition import _is_exhausted, _made_no_progress, _sift, reference_find_extrema
 from .spline import reference_spline
 
@@ -84,6 +86,12 @@ class ReferenceKernels:
         done = self._map(partial(_sift_row, t=t, settings=settings), rows)
         imfs = np.array([imf for imf, _ in done]).reshape(rows.shape)
         return imfs, np.array([d for _, d in done], dtype=np.int64)
+
+    def analytic_rows(self, rows):
+        return analytic_rows(checked_analytic_input(rows))
+
+    def follow_rows(self, rows, settings):
+        return follow_rows(checked_follow_input(rows, settings), settings)
 
     def emd_rows(self, rows, t, k_max, settings, energy=None):
         energies = [None] * len(rows) if energy is None else list(energy)

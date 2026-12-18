@@ -14,7 +14,8 @@ import numpy as np
 
 from hht import backend, ceemdan, eemd, emd, instantaneous_frequency
 from hht._input import as_signal, as_times
-from hht._kernels import SiftSettings, open_kernels
+from hht._follow import phase_rate
+from hht._kernels import FollowSettings, SiftSettings, open_kernels
 from hht.ensemble import _default_max_imfs
 from hht.options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 
@@ -70,19 +71,6 @@ def postprocess(imfs, t):
         carry = y - first
     out.append(carry)
     return np.array(out)
-
-
-def phase_rate(phase, dt, lag):
-    """Frequency (Hz) from the phase by a difference over `lag` samples, centred, one-sided at the ends.
-
-    At the last sample only the past is available, so the estimate there is a backward difference over
-    lag/2 samples: it is the average frequency of the last lag/2 samples, and it lags the true one.
-    """
-    n = np.shape(phase)[-1]
-    k = np.arange(n)
-    lo = np.maximum(0, k - lag // 2)
-    hi = np.minimum(n - 1, k + lag // 2)
-    return (phase[..., hi] - phase[..., lo]) / ((hi - lo) * dt) / (2 * np.pi)
 
 
 def fir_phase(x, taps):
@@ -309,23 +297,25 @@ def repeat_ceemd(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule=
 
     The same computation as repeat_ceemd_each, in batches of CHUNK repeats: the CEEMDs and their post-processing run on
     the kernels of the hht package (the compiled core when it is built, on HHT_THREADS threads, else NumPy), and the
-    selection and the Hilbert transform run on all repeats of a batch at once. The batches are put together in the
-    order of the repeats, so the answer does not depend on the number of threads.
+    selection and the Hilbert transform (``follow_rows``) run on all repeats of a batch at once, on the same kernels.
+    The batches are put together in the order of the repeats, so the answer does not depend on the number of threads.
     """
     x = as_signal(x, min_samples=8)  # the checks eemd() makes: a bad window raises here too
     t = as_times(t, x)
     n, dt = len(x), t[1] - t[0]
     children = np.random.SeedSequence(seed).spawn(repeats)
+    follow_settings = FollowSettings(dt, START if previous is None else previous, BAND, rule, lag)
     parts = []
     with open_kernels(_threads()) as kernels:
         for start in range(0, repeats, CHUNK):
             rows = _ceemd_rows(kernels, x, t, children[start : start + CHUNK], n_ensemble, post)
-            parts.append(_follow_rows(rows, dt, previous, rule, lag))
-    found = np.concatenate([p[0] for p in parts])
-    freq = np.concatenate([p[2] for p in parts]).reshape(-1, n)
-    amp = np.concatenate([p[3] for p in parts]).reshape(-1, n)
-    return Repeats(freq, amp, np.concatenate([p[4] for p in parts]), np.concatenate([p[1] for p in parts]).astype(int),
-                   int(np.sum(~found)))
+            parts.append(kernels.follow_rows(rows, follow_settings))
+    found = np.concatenate([p.found for p in parts])
+
+    def of_found(field):
+        return np.concatenate([getattr(p, field) for p in parts])[found]
+
+    return Repeats(of_found("freq"), of_found("amp"), of_found("medians"), of_found("index").astype(int), int(np.sum(~found)))
 
 
 def repeat_ceemd_each(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule="continuity", post=True, seed=0):
@@ -358,39 +348,6 @@ def repeat_ceemd_each(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, 
     return Repeats(
         np.array(freqs).reshape(-1, n), np.array(amps).reshape(-1, n), np.array(medians), np.array(indices, dtype=int), failed
     )
-
-
-def _analytic_rows(a):
-    """The analytic signal of every row of a (the FFT method of hht.analytic_signal, over the last axis)."""
-    n = a.shape[-1]
-    weights = np.zeros(n)
-    weights[0] = 1.0
-    if n % 2 == 0:
-        weights[n // 2] = 1.0
-        weights[1 : n // 2] = 2.0
-    else:
-        weights[1 : (n + 1) // 2] = 2.0
-    return np.fft.ifft(np.fft.fft(a, axis=-1) * weights, axis=-1)
-
-
-def _follow_rows(rows, dt, previous, rule, lag, band=BAND):
-    """select_imf and the instantaneous frequency and amplitude of the chosen IMF, for many CEEMDs at once.
-
-    rows has shape (repeats, components, n). Returns (found, indices, freq, amp, medians): `found` flags the
-    repeats that have an IMF in the band, the others have their entries (one per found repeat) in order.
-    """
-    z = _analytic_rows(rows)
-    phase = np.unwrap(np.angle(z), axis=-1)
-    median = np.median(np.gradient(phase, axis=-1) * (1 / dt) / (2 * np.pi), axis=-1)
-    reference = START if previous is None else previous
-    score = np.abs(median - reference) if rule == "continuity" else -np.sum(rows**2, axis=-1)
-    in_band = (band[0] <= median) & (median <= band[1])
-    k = np.argmin(np.where(in_band, score, np.inf), axis=-1)
-    found = in_band.any(axis=-1)
-    r = np.nonzero(found)[0]
-    k = k[r]
-    freq = phase_rate(phase[r, k], dt, lag)
-    return found, k, freq, np.abs(z[r, k]), np.median(freq, axis=-1)
 
 
 def repeat_updates(sig, window_s, repeats, stride_s=450.0, lag=48, post=True, n_ensemble=10, seed=0):

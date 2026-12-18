@@ -38,6 +38,26 @@ class RowsResult(NamedTuple):
     energy: np.ndarray  # (rows,) energy of the original signal of each row, to pass back when resuming
 
 
+class FollowSettings(NamedTuple):
+    """How the IMF to follow is chosen among the components of a repeat, and how its frequency is read."""
+
+    dt: float  # sample spacing
+    reference: float  # frequency the choice stays close to ("continuity"), in the unit of 1 / dt
+    band: tuple[float, float]  # a component is a candidate when its median frequency lies in [band[0], band[1]]
+    rule: str  # "continuity": nearest to reference; anything else: the most energetic ("energy")
+    lag: int  # samples of the difference quotient that gives the frequency from the phase; at least 2
+
+
+class FollowResult(NamedTuple):
+    """The IMF followed in every repeat of a batch. Where ``found`` is False the other entries of the repeat are zero."""
+
+    found: np.ndarray  # (repeats,) bool: some component has its median frequency in the band
+    index: np.ndarray  # (repeats,) int64: the chosen component
+    freq: np.ndarray  # (repeats, n) frequency of the chosen component
+    amp: np.ndarray  # (repeats, n) its amplitude
+    medians: np.ndarray  # (repeats,) median of freq
+
+
 class Kernels(Protocol):
     """What the Python layer asks of an implementation. All arrays are float64 and validated by the caller."""
 
@@ -53,6 +73,12 @@ class Kernels(Protocol):
     def emd_rows(self, rows: np.ndarray, t: np.ndarray, k_max: int, settings: SiftSettings,
                  energy: np.ndarray | None = None) -> RowsResult:
         """At most k_max IMFs of every row. ``energy`` (from an earlier result) resumes a decomposition on its residue."""
+
+    def analytic_rows(self, rows: np.ndarray) -> np.ndarray:
+        """The analytic signal of every row of a 2-D array, n >= 1 samples each: complex128, same shape."""
+
+    def follow_rows(self, rows: np.ndarray, settings: FollowSettings) -> FollowResult:
+        """The IMF to follow in every repeat of a (repeats, components, n) batch, with its frequency and amplitude."""
 
 
 class KernelSession(Kernels, AbstractContextManager, Protocol):
@@ -93,3 +119,21 @@ def open_kernels(n_jobs: int = 1) -> KernelSession:
     from ._reference import ReferenceKernels
 
     return ReferenceKernels(n_jobs)
+
+
+def checked_follow_input(rows, settings: FollowSettings) -> np.ndarray:
+    """rows as a contiguous float64 (repeats, components, n) array, or ValueError: what both implementations need of it."""
+    rows = np.ascontiguousarray(rows, dtype=np.float64)
+    if rows.ndim != 3 or rows.shape[1] < 1 or rows.shape[2] < 2:
+        raise ValueError("rows must be 3-D (repeats, components, n) with at least one component and 2 samples")
+    if settings.lag < 2:
+        raise ValueError("lag must be at least 2 samples")
+    return rows
+
+
+def checked_analytic_input(rows) -> np.ndarray:
+    """rows as a contiguous float64 (rows, n) array with n >= 1, or ValueError."""
+    rows = np.ascontiguousarray(rows, dtype=np.float64)
+    if rows.ndim != 2 or rows.shape[1] < 1:
+        raise ValueError("rows must be 2-D (rows, n) with n >= 1")
+    return rows

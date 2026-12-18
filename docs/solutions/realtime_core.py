@@ -28,9 +28,9 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "docs"))
 
-from _realtime import _ceemd_rows, _follow_rows, repeat_ceemd, repeat_ceemd_each  # noqa: E402
+from _realtime import BAND, START, _ceemd_rows, repeat_ceemd, repeat_ceemd_each  # noqa: E402
 from hht import _core, emd  # noqa: E402
-from hht._kernels import open_kernels  # noqa: E402
+from hht._kernels import FollowSettings, open_kernels  # noqa: E402
 from hht.ensemble import _default_max_imfs  # noqa: E402
 
 STRETCH = 500.0
@@ -108,9 +108,9 @@ def main():
             t0 = time.perf_counter()
             rows = _ceemd_rows(kernels, x, t, children, PAIRS, True)
             t_core = (time.perf_counter() - t0) / len(children)
-        t0 = time.perf_counter()
-        _follow_rows(rows, t[1] - t[0], None, "continuity", 48)
-        t_follow = (time.perf_counter() - t0) / len(children)
+            t0 = time.perf_counter()
+            kernels.follow_rows(rows, FollowSettings(t[1] - t[0], START, BAND, "continuity", 48))
+            t_follow = (time.perf_counter() - t0) / len(children)
         print(f"  one repeat on the core, by stage: noise {1e3 * t_noise:.2f} ms, CEEMD + post-processing (with its noise) {1e3 * t_core:.2f} ms, "
               f"Hilbert transform and selection {1e3 * t_follow:.2f} ms")
 

@@ -17,7 +17,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from ._kernels import RowsResult, SiftSettings
+from . import _follow
+from ._kernels import RowsResult, SiftSettings, checked_analytic_input, checked_follow_input
+from .analytic import analytic_rows
 from ._library import LIBRARY
 
 ABI_VERSION = 1  # of the header this module was written for (hht_core.h)
@@ -226,3 +228,9 @@ class CoreKernels:
 
         self._run(self._blocks(count), work)
         return result
+
+    def analytic_rows(self, rows):
+        return analytic_rows(checked_analytic_input(rows))  # not in C yet
+
+    def follow_rows(self, rows, settings):
+        return _follow.follow_rows(checked_follow_input(rows, settings), settings)  # not in C yet
