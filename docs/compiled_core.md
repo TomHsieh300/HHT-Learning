@@ -101,7 +101,7 @@ the median frequency of such a row at 0, so the choice is the same.
   without intermediate arrays.
 * **The noise of the repeated CEEMD.** It is drawn by `numpy.random.default_rng` for each `SeedSequence` child. The same draw
   from C would need SeedSequence, PCG64 and the ziggurat sampler of NumPy, with their tables and the `log` and `exp` of the
-  platform. It takes about 0.07 ms of the 1.3 ms of a repeat of 250 samples (see [realtime_hht.md](realtime_hht.md)), so it stays in NumPy.
+  platform. It takes about 0.03 ms of the 1.1 ms of a repeat of 250 samples (see [realtime_hht.md](realtime_hht.md)), so it stays in NumPy.
 * **Spectrum binning.** A profile of `hilbert_spectrum` for six IMFs of 20000 samples (`python docs/solutions/core_speed.py
   spectrum`) gives 14 % of the time to the binning (`_add_sparse`), 18 % to the FFT, 10 % to sorting, 13 % to `unwrap`
   and `angle`, and the rest to the division of the grid. Moving the binning to C would give at most 1.2 times and would

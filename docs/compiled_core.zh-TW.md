@@ -83,7 +83,7 @@ NumPy 的 FFT 對某些長度（211、844）的靜音 row 會給出 -0，但這�
   核心的 FFT 在單一 thread 上並不比它快（`analytic_rows` 的速度見[速度](#速度)）。核心在即時教學中得到的，是整個階段 `follow_rows`：它在所有 thread 上執行而不是在呼叫端的 thread，
   unwrap、中位數與選擇也不經過中間陣列。
 * **重複 CEEMD 的雜訊。** 它由 `numpy.random.default_rng` 對每個 `SeedSequence` child 抽出。要在 C 中得到同一組抽樣，需要在 C 中實作 NumPy 的 SeedSequence、PCG64 與 ziggurat 取樣器，
-  連同它們的表以及平台的 `log` 與 `exp`。它只占 250 個樣本一個 repeat 的 1.3 ms 中約 0.07 ms（見 [realtime_hht.zh-TW.md](realtime_hht.zh-TW.md)），所以留在 NumPy。
+  連同它們的表以及平台的 `log` 與 `exp`。它只占 250 個樣本一個 repeat 的 1.1 ms 中約 0.03 ms（見 [realtime_hht.zh-TW.md](realtime_hht.zh-TW.md)），所以留在 NumPy。
 * **頻譜的分格。** 對六個 IMF、每個 20000 個樣本的 `hilbert_spectrum` 做 profile（`python docs/solutions/core_speed.py spectrum`），
   分格（`_add_sparse`）占 14 % 的時間，FFT 占 18 %，排序占 10 %，`unwrap` 與 `angle` 占 13 %，其餘是格點的除法。把分格搬到 C 最多快 1.2 倍，
   而且必須把每個格子的權重分組加總，才會與 NumPy 版逐位元相同。
