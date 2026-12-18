@@ -26,12 +26,17 @@ void hht_analytic_row(const double *plan, int64_t n, const double *x, hht_cplx *
     }
 }
 
-int64_t hht_analytic_scratch_doubles(int64_t n) { return hht_fft_work_doubles(n) + HHT_GAP; }
+int64_t hht_analytic_scratch_doubles(int64_t n) {
+    hht_arena measure = {NULL, 0};
+    hht_arena_take(&measure, hht_fft_work_doubles(n));
+    return measure.used;
+}
 
 int hht_analytic_rows(const double *rows, int64_t count, int64_t n, const double *plan, double *z, double *scratch) {
     if (n < 1) return HHT_E_SIZE;
-    hht_cplx *work = (hht_cplx *)hht_take_doubles(&scratch, hht_fft_work_doubles(n));
+    hht_arena arena = {scratch, 0};
+    hht_cplx *work = (hht_cplx *)hht_arena_take(&arena, hht_fft_work_doubles(n));
     for (int64_t r = 0; r < count; r++) hht_analytic_row(plan, n, rows + r * n, (hht_cplx *)(z + 2 * r * n), work);
-    HHT_UNPOISON((double *)work + hht_fft_work_doubles(n), HHT_GAP);
+    hht_arena_release(&arena);
     return HHT_OK;
 }

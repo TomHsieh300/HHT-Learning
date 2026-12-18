@@ -25,6 +25,7 @@ _STOPPING = {"sd": 0, "rilling": 1}
 _BOUNDARY = {"mirror": 0, "none": 1}
 _INTERPOLATION = {"cubic": 0, "linear": 1}
 _RULE = {"continuity": 0}  # every other rule is the energy rule, 1, as in the reference
+_MAX_SIFTS = 2**31 - 1  # the C field is 32 bits; no sifting runs that long, so a larger cap means "never reached"
 _BLOCKS_PER_THREAD = 4  # a batch is cut into this many blocks per thread
 _MIN_BLOCK_SAMPLES = 16000  # no block holds less work than this (rows x samples): handing one to a thread costs about 1 ms
 _I64, _F64 = ctypes.c_int64, ctypes.c_double
@@ -122,7 +123,7 @@ def _i(a: np.ndarray):
 def _options(settings: SiftSettings) -> _Options:
     o = settings.options
     return _Options(_STOPPING[o.stopping], _BOUNDARY[o.boundary], _INTERPOLATION[o.interpolation],
-                    settings.max_sifts, settings.sd_threshold, o.theta1, o.theta2, o.alpha)
+                    min(max(settings.max_sifts, 0), _MAX_SIFTS), settings.sd_threshold, o.theta1, o.theta2, o.alpha)
 
 
 def _signals(rows, t) -> tuple[np.ndarray, np.ndarray]:
@@ -182,6 +183,8 @@ class CoreKernels:
 
     def _run(self, blocks: list[slice], work) -> None:
         """work(block) for every block, on the pool when there is one; the first error is raised."""
+        if self._jobs > 1 and self._pool is None:
+            raise RuntimeError(f"CoreKernels({self._jobs}) has no workers until it is entered: use it in a `with` block")
         if self._pool is None:
             for b in blocks:
                 work(b)

@@ -13,8 +13,8 @@
 
 #include "internal.h"
 
-#define PI 3.14159265358979323846264338327950288
-#define TWO_PI 6.28318530717958647692528676655900577
+#define PI HHT_PI
+#define TWO_PI HHT_TWO_PI
 #define MAX_RADIX 5
 /* cos and sin of 2 pi / 5 and 4 pi / 5, and sin of 2 pi / 3 */
 #define COS_1_5 0.30901699437494742410
@@ -137,29 +137,33 @@ static int64_t convolution_length(int64_t n) {
     return m;
 }
 
-typedef struct bluestein_plan {
-    const hht_cplx *twiddles, *chirp, *chirp_spectrum;
-    int64_t m;
-} bluestein_plan;
+/* Where the tables of a Bluestein plan of length n lie, in hht_cplx from the start of the plan (the one definition of it). */
+typedef struct bluestein_layout {
+    int64_t m;                                      /* convolution length */
+    int64_t twiddles_at, chirp_at, spectrum_at, build_work_at, total;
+} bluestein_layout;
 
-static bluestein_plan bluestein_bind(const double *plan, int64_t n) {
-    bluestein_plan b;
-    b.m = convolution_length(n);
-    b.twiddles = (const hht_cplx *)plan;
-    b.chirp = b.twiddles + b.m;
-    b.chirp_spectrum = b.chirp + n;
-    return b;
+static bluestein_layout bluestein_layout_of(int64_t n) {
+    bluestein_layout l;
+    l.m = convolution_length(n);
+    l.twiddles_at = 0;
+    l.chirp_at = l.twiddles_at + l.m;
+    l.spectrum_at = l.chirp_at + n;
+    l.build_work_at = l.spectrum_at + l.m;
+    l.total = l.build_work_at + l.m;
+    return l;
 }
 
 static void bluestein_forward(const double *plan, int64_t n, hht_cplx *x, hht_cplx *work) {
-    bluestein_plan b = bluestein_bind(plan, n);
-    hht_cplx *a = work, *spare = work + b.m;
-    for (int64_t k = 0; k < n; k++) a[k] = multiply(x[k], b.chirp[k]);
-    for (int64_t k = n; k < b.m; k++) a[k] = ZERO;
-    smooth_fft(b.twiddles, b.m, a, spare);
-    for (int64_t k = 0; k < b.m; k++) a[k] = conjugate(multiply(a[k], b.chirp_spectrum[k]));
-    smooth_fft(b.twiddles, b.m, a, spare); /* the conjugates on both sides make this the inverse transform */
-    for (int64_t k = 0; k < n; k++) x[k] = multiply(b.chirp[k], scale(conjugate(a[k]), 1.0 / (double)b.m));
+    bluestein_layout l = bluestein_layout_of(n);
+    const hht_cplx *tables = (const hht_cplx *)plan, *chirp = tables + l.chirp_at, *spectrum = tables + l.spectrum_at;
+    hht_cplx *a = work, *spare = work + l.m;
+    for (int64_t k = 0; k < n; k++) a[k] = multiply(x[k], chirp[k]);
+    for (int64_t k = n; k < l.m; k++) a[k] = ZERO;
+    smooth_fft(tables, l.m, a, spare);
+    for (int64_t k = 0; k < l.m; k++) a[k] = conjugate(multiply(a[k], spectrum[k]));
+    smooth_fft(tables, l.m, a, spare); /* the conjugates on both sides make this the inverse transform */
+    for (int64_t k = 0; k < n; k++) x[k] = multiply(chirp[k], scale(conjugate(a[k]), 1.0 / (double)l.m));
 }
 
 /* ---- the plan ---- */
@@ -167,8 +171,7 @@ static void bluestein_forward(const double *plan, int64_t n, hht_cplx *x, hht_cp
 int64_t hht_plan_doubles(int64_t n) {
     if (n < 1) return 0;
     if (is_smooth(n)) return 2 * n;
-    int64_t m = convolution_length(n);
-    return 2 * (m + n + m + m);
+    return 2 * bluestein_layout_of(n).total;
 }
 
 static void fill_twiddles(hht_cplx *w, int64_t len) {
@@ -179,12 +182,18 @@ static void fill_twiddles(hht_cplx *w, int64_t len) {
     }
 }
 
-/* exp(-i pi k^2 / n), with k^2 reduced modulo 2n first so that the angle stays small and exact. */
+/*
+ * exp(-i pi k^2 / n), with k^2 reduced modulo 2n first so that the angle stays small and exact. The residue comes from
+ * (k + 1)^2 = k^2 + 2k + 1, every sum below 4n, so it cannot overflow for any n an allocation can hold (k * k would
+ * from n of about 3e9).
+ */
 static void fill_chirp(hht_cplx *chirp, int64_t n) {
+    int64_t period = 2 * n, square = 0; /* square = k^2 mod 2n */
     for (int64_t k = 0; k < n; k++) {
-        double angle = PI * (double)((k * k) % (2 * n)) / (double)n;
+        double angle = PI * (double)square / (double)n;
         chirp[k].re = cos(angle);
         chirp[k].im = -sin(angle);
+        square = (square + 2 * k + 1) % period;
     }
 }
 
@@ -206,11 +215,11 @@ int hht_plan_build(int64_t n, double *plan) {
         fill_twiddles((hht_cplx *)plan, n);
         return HHT_OK;
     }
-    bluestein_plan b = bluestein_bind(plan, n);
-    hht_cplx *twiddles = (hht_cplx *)plan, *chirp = twiddles + b.m, *spectrum = chirp + n;
-    fill_twiddles(twiddles, b.m);
+    bluestein_layout l = bluestein_layout_of(n);
+    hht_cplx *tables = (hht_cplx *)plan, *twiddles = tables + l.twiddles_at, *chirp = tables + l.chirp_at;
+    fill_twiddles(twiddles, l.m);
     fill_chirp(chirp, n);
-    fill_chirp_spectrum(twiddles, chirp, n, b.m, spectrum, spectrum + b.m);
+    fill_chirp_spectrum(twiddles, chirp, n, l.m, tables + l.spectrum_at, tables + l.build_work_at);
     return HHT_OK;
 }
 

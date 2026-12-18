@@ -19,26 +19,21 @@ typedef struct candidate {
     double score; /* smaller is better */
 } candidate;
 
-int64_t hht_follow_scratch_doubles(int64_t n) {
-    return (2 * n + HHT_GAP) + (hht_fft_work_doubles(n) + HHT_GAP) + 3 * (n + HHT_GAP);
-}
-
-static follow_scratch follow_bind(int64_t n, double *scratch) {
+/* The one place that says which arrays a repeat needs and how long each is. */
+static follow_scratch follow_layout(int64_t n, hht_arena *arena) {
     follow_scratch w;
-    w.z = (hht_cplx *)hht_take_doubles(&scratch, 2 * n);
-    w.fft_work = (hht_cplx *)hht_take_doubles(&scratch, hht_fft_work_doubles(n));
-    w.phase = hht_take_doubles(&scratch, n);
-    w.best_phase = hht_take_doubles(&scratch, n);
-    w.selection = hht_take_doubles(&scratch, n);
+    w.z = (hht_cplx *)hht_arena_take(arena, 2 * n);
+    w.fft_work = (hht_cplx *)hht_arena_take(arena, hht_fft_work_doubles(n));
+    w.phase = hht_arena_take(arena, n);
+    w.best_phase = hht_arena_take(arena, n);
+    w.selection = hht_arena_take(arena, n);
     return w;
 }
 
-static void follow_unbind(const follow_scratch *w, int64_t n) {
-    HHT_UNPOISON((double *)w->z + 2 * n, HHT_GAP);
-    HHT_UNPOISON((double *)w->fft_work + hht_fft_work_doubles(n), HHT_GAP);
-    HHT_UNPOISON(w->phase + n, HHT_GAP);
-    HHT_UNPOISON(w->best_phase + n, HHT_GAP);
-    HHT_UNPOISON(w->selection + n, HHT_GAP);
+int64_t hht_follow_scratch_doubles(int64_t n) {
+    hht_arena measure = {NULL, 0};
+    follow_layout(n, &measure);
+    return measure.used;
 }
 
 /* Leaves the analytic signal of x in w->z and its unwrapped phase in w->phase; returns the median frequency. */
@@ -100,10 +95,11 @@ int hht_follow_rows(const double *rows, int64_t repeats, int64_t components, int
                     const double *plan, int64_t *found, int64_t *index, double *freq, double *amp, double *medians,
                     double *scratch) {
     if (n < 2 || components < 1 || opts->lag < 2) return HHT_E_SIZE;
-    follow_scratch w = follow_bind(n, scratch);
+    hht_arena arena = {scratch, 0};
+    follow_scratch w = follow_layout(n, &arena);
     for (int64_t r = 0; r < repeats; r++)
         follow_repeat(rows + r * components * n, components, n, opts, plan, &w, found + r, index + r, freq + r * n,
                       amp + r * n, medians + r);
-    follow_unbind(&w, n);
+    hht_arena_release(&arena);
     return HHT_OK;
 }

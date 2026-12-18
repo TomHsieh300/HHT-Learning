@@ -1,53 +1,70 @@
 /* Layout of the scratch buffers the caller provides: one allocation cut into arrays, each followed by a guard gap. */
 #include "internal.h"
 
-#define KNOT_ARRAYS 6    /* kx, ky, h, m, cp, dp */
-#define SAMPLE_ARRAYS 3  /* upper, lower, mean */
-
-int64_t hht_scratch_doubles(int64_t n) {
-    return KNOT_ARRAYS * (n + HHT_KNOT_SLACK + HHT_GAP) + SAMPLE_ARRAYS * (n + HHT_GAP);
-}
-
-int64_t hht_scratch_ints(int64_t n) { return 2 * (n + HHT_KNOT_SLACK + HHT_GAP); }
-
-/* Hands out `length` elements of *cursor and advances it past them and the guard gap that follows. */
-double *hht_take_doubles(double **cursor, int64_t length) {
-    double *array = *cursor;
-    HHT_POISON(array + length, HHT_GAP);
-    *cursor += length + HHT_GAP;
+double *hht_arena_take(hht_arena *arena, int64_t length) {
+    double *array = arena->base ? arena->base + arena->used : NULL;
+    if (array) HHT_POISON(array + length, HHT_GAP);
+    arena->used += length + HHT_GAP;
     return array;
 }
 
-int64_t *hht_take_ints(int64_t **cursor, int64_t length) {
-    int64_t *array = *cursor;
-    HHT_POISON(array + length, HHT_GAP);
-    *cursor += length + HHT_GAP;
+int64_t *hht_iarena_take(hht_iarena *arena, int64_t length) {
+    int64_t *array = arena->base ? arena->base + arena->used : NULL;
+    if (array) HHT_POISON(array + length, HHT_GAP);
+    arena->used += length + HHT_GAP;
     return array;
 }
 
-hht_scratch hht_scratch_bind(int64_t n, double *doubles, int64_t *ints) {
+void hht_arena_release(const hht_arena *arena) {
+    if (arena->base) HHT_UNPOISON(arena->base, arena->used);
+}
+
+void hht_iarena_release(const hht_iarena *arena) {
+    if (arena->base) HHT_UNPOISON(arena->base, arena->used);
+}
+
+/* The one place that says which arrays a sifting needs and how long each is. */
+static hht_scratch layout(int64_t n, hht_arena *d, hht_iarena *i) {
     int64_t knots = n + HHT_KNOT_SLACK;
     hht_scratch w;
-    w.kx = hht_take_doubles(&doubles, knots);
-    w.ky = hht_take_doubles(&doubles, knots);
-    w.h = hht_take_doubles(&doubles, knots);
-    w.m = hht_take_doubles(&doubles, knots);
-    w.cp = hht_take_doubles(&doubles, knots);
-    w.dp = hht_take_doubles(&doubles, knots);
-    w.upper = hht_take_doubles(&doubles, n);
-    w.lower = hht_take_doubles(&doubles, n);
-    w.mean = hht_take_doubles(&doubles, n);
-    w.maxima = hht_take_ints(&ints, knots);
-    w.minima = hht_take_ints(&ints, knots);
+    w.kx = hht_arena_take(d, knots);
+    w.ky = hht_arena_take(d, knots);
+    w.h = hht_arena_take(d, knots);
+    w.m = hht_arena_take(d, knots);
+    w.cp = hht_arena_take(d, knots);
+    w.dp = hht_arena_take(d, knots);
+    w.upper = hht_arena_take(d, n);
+    w.lower = hht_arena_take(d, n);
+    w.mean = hht_arena_take(d, n);
+    w.maxima = hht_iarena_take(i, knots);
+    w.minima = hht_iarena_take(i, knots);
     return w;
 }
 
-void hht_scratch_unbind(const hht_scratch *w, int64_t n) {
-    int64_t knots = n + HHT_KNOT_SLACK;
-    double *const knot_arrays[] = {w->kx, w->ky, w->h, w->m, w->cp, w->dp};
-    double *const sample_arrays[] = {w->upper, w->lower, w->mean};
-    for (int i = 0; i < KNOT_ARRAYS; i++) HHT_UNPOISON(knot_arrays[i] + knots, HHT_GAP);
-    for (int i = 0; i < SAMPLE_ARRAYS; i++) HHT_UNPOISON(sample_arrays[i] + n, HHT_GAP);
-    HHT_UNPOISON(w->maxima + knots, HHT_GAP);
-    HHT_UNPOISON(w->minima + knots, HHT_GAP);
+int64_t hht_scratch_doubles(int64_t n) {
+    hht_arena d = {NULL, 0};
+    hht_iarena i = {NULL, 0};
+    layout(n, &d, &i);
+    return d.used;
+}
+
+int64_t hht_scratch_ints(int64_t n) {
+    hht_arena d = {NULL, 0};
+    hht_iarena i = {NULL, 0};
+    layout(n, &d, &i);
+    return i.used;
+}
+
+hht_scratch hht_scratch_bind(int64_t n, double *doubles, int64_t *ints) {
+    hht_arena d = {doubles, 0};
+    hht_iarena i = {ints, 0};
+    hht_scratch w = layout(n, &d, &i);
+    w.doubles = d;
+    w.ints = i;
+    return w;
+}
+
+void hht_scratch_unbind(const hht_scratch *w) {
+    hht_arena_release(&w->doubles);
+    hht_iarena_release(&w->ints);
 }

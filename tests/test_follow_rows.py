@@ -265,3 +265,9 @@ def test_analytic_rows_of_nothing_and_of_zero_length(kernels):
         kernels.analytic_rows(np.empty((2, 0)))
     with pytest.raises(ValueError):
         kernels.analytic_rows(np.zeros(5))
+
+
+@pytest.mark.parametrize("dt", [0.0, -5.0, float("nan"), float("inf")])
+def test_a_sample_spacing_that_is_not_positive_and_finite_is_refused(kernels, dt):
+    with pytest.raises(ValueError, match="dt"):
+        kernels.follow_rows(stack(repeats=1), settings(dt=dt))

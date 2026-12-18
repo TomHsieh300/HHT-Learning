@@ -74,6 +74,8 @@ class ReferenceKernels:
 
     def _map(self, fn, items) -> list:
         """fn over items, in order, in the pool or in this process."""
+        if self._jobs > 1 and self._pool is None:
+            raise RuntimeError(f"ReferenceKernels({self._jobs}) has no workers until it is entered: use it in a `with` block")
         return list(map(fn, items) if self._pool is None else self._pool.map(fn, items))
 
     def find_extrema(self, x):

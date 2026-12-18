@@ -3,8 +3,8 @@
 
 #include "internal.h"
 
-#define PI 3.14159265358979323846264338327950288
-#define TWO_PI 6.28318530717958647692528676655900577
+#define PI HHT_PI
+#define TWO_PI HHT_TWO_PI
 
 /* numpy.mod for a positive divisor: the result lies in [0, period). */
 static double floor_mod(double a, double period) {

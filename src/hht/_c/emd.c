@@ -14,7 +14,7 @@ int hht_sift_rows(const double *Y, int64_t rows, int64_t n, const double *t, con
     int status = HHT_OK;
     for (int64_t r = 0; r < rows && status == HHT_OK; r++)
         status = hht_sift(&w, t, Y + r * n, n, opts, H + r * n, n_sifts + r);
-    hht_scratch_unbind(&w, n);
+    hht_scratch_unbind(&w);
     return status;
 }
 
@@ -57,6 +57,6 @@ int hht_emd_rows(const double *Y, int64_t rows, int64_t n, const double *t, int6
         status = emd_row(&w, t, n, k_max, opts, energy[r], imfs + r * k_max * n, residue + r * n,
                          n_sifts + r * k_max, counts + r);
     }
-    hht_scratch_unbind(&w, n);
+    hht_scratch_unbind(&w);
     return status;
 }

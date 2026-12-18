@@ -128,6 +128,8 @@ def checked_follow_input(rows, settings: FollowSettings) -> np.ndarray:
         raise ValueError("rows must be 3-D (repeats, components, n) with at least one component and 2 samples")
     if settings.lag < 2:
         raise ValueError("lag must be at least 2 samples")
+    if not (0.0 < settings.dt < float("inf")):  # also false for NaN
+        raise ValueError("dt must be positive and finite")
     return rows
 
 

@@ -356,3 +356,32 @@ def test_rilling_agrees_on_signals_with_exact_zeros_and_no_crossings(both, name,
         a, b = ref.sift_rows(x[None, :], t, settings(options)), core.sift_rows(x[None, :], t, settings(options))
         np.testing.assert_array_equal(a[1], b[1])
         np.testing.assert_allclose(b[0], a[0], atol=1e-9)
+
+
+@pytest.mark.parametrize("max_sifts", [2**31, 2**33, 2**62])
+def test_a_max_sifts_beyond_32_bits_is_a_cap_that_is_never_reached_on_both_implementations(both, max_sifts):
+    """It must not wrap around to a small cap (2**33 once became 0 sifts and an empty IMF without an error)."""
+    ref, core = both
+    t, x = signal(200, 4)
+    a, b = ref.emd_rows(x[None, :], t, 3, settings(max_sifts=max_sifts)), core.emd_rows(x[None, :], t, 3, settings(max_sifts=max_sifts))
+    assert b.counts[0] >= 1
+    np.testing.assert_array_equal(a.counts, b.counts)
+    np.testing.assert_array_equal(a.n_sifts, b.n_sifts)
+
+
+def test_a_negative_max_sifts_is_no_sifting_on_both_implementations(both):
+    ref, core = both
+    t, x = signal(100, 5)
+    a, b = ref.sift_rows(x[None, :], t, settings(max_sifts=-5)), core.sift_rows(x[None, :], t, settings(max_sifts=-5))
+    np.testing.assert_array_equal(a[1], b[1])
+    np.testing.assert_array_equal(a[0], b[0])
+
+
+@pytest.mark.parametrize("make", [ReferenceKernels, lambda jobs: _core.CoreKernels(jobs)], ids=["reference", "core"])
+def test_workers_that_were_asked_for_but_never_started_are_an_error_not_a_serial_run(make):
+    if make is not ReferenceKernels and not _core.available():
+        pytest.skip("compiled core not built")
+    t, x = signal(60, 6)
+    kernels = make(3)  # not entered with `with`: no pool exists
+    with pytest.raises(RuntimeError, match="with"):
+        kernels.sift_rows(np.stack([x, x]), t, settings())

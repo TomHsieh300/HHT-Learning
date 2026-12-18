@@ -25,25 +25,46 @@
 #define HHT_UNPOISON(p, count) ((void)(p), (void)(count))
 #endif
 
+#define HHT_PI 3.14159265358979323846264338327950288
+#define HHT_TWO_PI 6.28318530717958647692528676655900577
+
 /* A complex number; an array of them has the layout of interleaved (real, imaginary) doubles. */
 typedef struct hht_cplx {
     double re, im;
 } hht_cplx;
 
-/* Hands out `length` elements of *cursor and advances it past them and the guard gap that follows (poisoned). */
-double *hht_take_doubles(double **cursor, int64_t length);
-int64_t *hht_take_ints(int64_t **cursor, int64_t length);
+/*
+ * A scratch buffer cut into arrays, each followed by a guard gap (poisoned under AddressSanitizer). The same code that
+ * binds the arrays also measures the buffer: with base == NULL nothing is handed out (NULL) and only `used` grows, so the
+ * size function of a layout cannot disagree with the layout itself.
+ */
+typedef struct hht_arena {
+    double *base;
+    int64_t used; /* elements handed out so far, gaps included */
+} hht_arena;
+
+typedef struct hht_iarena {
+    int64_t *base;
+    int64_t used;
+} hht_iarena;
+
+double *hht_arena_take(hht_arena *arena, int64_t length);
+int64_t *hht_iarena_take(hht_iarena *arena, int64_t length);
+/* Makes the gaps ordinary memory again, before the caller frees or reuses the buffer. */
+void hht_arena_release(const hht_arena *arena);
+void hht_iarena_release(const hht_iarena *arena);
 
 /* The pointers into the caller's scratch buffers that one sifting needs. */
 typedef struct hht_scratch {
     double *kx, *ky, *h, *m, *cp, *dp; /* knots, spacings, second derivatives, Thomas coefficients: n + slack each */
     double *upper, *lower, *mean;      /* the two envelopes and their mean: n each */
     int64_t *maxima, *minima;          /* extrema indices: n + slack each */
+    hht_arena doubles;                 /* what the arrays above were cut from */
+    hht_iarena ints;
 } hht_scratch;
 
 hht_scratch hht_scratch_bind(int64_t n, double *doubles, int64_t *ints);
-/* Makes the gaps of a bound scratch ordinary memory again, before the caller frees or reuses it. */
-void hht_scratch_unbind(const hht_scratch *w, int64_t n);
+void hht_scratch_unbind(const hht_scratch *w);
 
 /* Interpolation of the knots (xk, yk) at xq. nk >= 2 unless noted. Scratch: 4 * nk doubles for the cubic. */
 int hht_cubic(const double *xk, const double *yk, int64_t nk, const double *xq, int64_t nq, double *out,
