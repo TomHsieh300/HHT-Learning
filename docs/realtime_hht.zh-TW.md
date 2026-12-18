@@ -223,6 +223,46 @@ bin，約一個 QPO 週期。各次 repeat 彼此獨立，所以可以分到多�
 process 花了 129 s。一顆核心只有在每個 bin 做 9 次 repeat（1.33 s / 0.136 s）時才跟得上串流；每個 bin 都做
 1000 次 repeat 約需 100 顆核心。
 
+### 編譯式核心，用於 Hz 量級的 QPO
+
+上面的 136 s 屬於 mHz 的 QPO。Hz 量級的 QPO（Su et al. 2015：4 Hz、0.01 s bin）的 window 約十個週期、250 個
+樣本，一個週期是 0.25 s，所以每個週期更新一次，就要在 0.25 s 內做完 1000 次 repeat。Python 路徑做這些要 57 s，
+時間花在許多小的 NumPy 呼叫（spline、extrema）上，那是 interpreter 的負擔，不是算術。[`_core.c`](../src/hht/_core.c) 是把
+sift 迴圈、CEEMD 與 post-processing EMD 以 C 照寫，決策與順序都相同；`python -m hht._build_core` 用任何 C 編譯器建置，
+建好後 [`repeat_ceemd`](_realtime.py) 就用它（`HHT_CORE=0` 選用 Python reference，`HHT_THREADS` 設定 thread 數）。雜訊由 NumPy
+照 Python 路徑完全相同的方式抽取，核心每次呼叫分解數次 repeat，呼叫在 thread 中執行，Hilbert transform 與 IMF 的選擇仍在 NumPy，
+對一次呼叫的所有 repeat 一起做。結果與 Python 路徑在捨入誤差內一致，而且對任何 thread 數都相同。下列時間由
+[`realtime_core.py`](solutions/realtime_core.py) 印出。它的 window 是 4 Hz 情形，時間軸拉長 500 倍（0.01 s 的 4 Hz 成為 5 s 的 8 mHz），
+因為 tracker 的頻帶是 8 mHz QPO 的頻帶；分解本身與時間單位無關。
+
+這種 window 的一次 EMD，IMF 數取 CEEMD 的數目（一顆核心）：
+
+| window | Python | C | 倍數 |
+|---|---|---|---|
+| 250 個樣本、0.01 s（10 個週期） | 2.60 ms | 51 µs | 51 |
+| 500 個樣本、0.01 s（20 個週期） | 3.59 ms | 97 µs | 37 |
+| 2500 個樣本、0.001 s（10 個週期） | 14.3 ms | 641 µs | 22 |
+
+1000 次 repeat（每次是 10 組雜訊的 CEEMD，即 20 次 EMD，再加 post-processing）的秒數，依 thread 數：
+
+| window | Python、1 核 | 核心、1 thread | 2 | 4 | 8 | 22 | 一個 QPO 週期內的 repeat 數（22 threads） | 一個 bin 內的 repeat 數（22 threads） |
+|---|---|---|---|---|---|---|---|---|
+| 250 個樣本、0.01 s | 57 | 1.30 | 0.64 | 0.31 | 0.21 | 0.205 | 1220 | 49 |
+| 500 個樣本、0.01 s | 106 | 2.92 | 1.48 | 0.77 | 0.51 | 0.30 | 840 | 33 |
+| 2500 個樣本、0.001 s | 294 | 17.5 | 8.5 | 5.2 | 2.9 | 2.89 | 86 | 不到 1 |
+
+（一台筆電，16 核心的混合架構處理器、22 個邏輯核心，並與其他程式共用：單次執行之間最多差到 2 倍，每一格是腳本三次執行中最短的。）
+250 個樣本時，一次 repeat 在核心中花 0.93 ms，抽雜訊 0.04 ms，Hilbert transform 與選擇 0.14 ms。
+
+從這些數字得到：
+
+* 4 Hz、十個週期的 window，1000 次 repeat 花 0.205 s，比 Python 少 280 倍，也就是每個 QPO 週期更新一次還剩 18%，
+  但用掉機器上所有的核心。二十個週期的 window 要 0.30 s，一個週期內放不下；放得下 840 次 repeat。
+* 每個 0.01 s 的 bin 都更新放不下：1000 次 repeat 得在 0.01 s 內完成，比 22 threads 上的時間少 20 倍，放得下的約 50 次 repeat。
+  0.001 s 的 bin，一次 1000 repeat 的更新要 2.9 s，約十二個週期。
+* 22 個 thread 比 1 個快 6 到 10 倍，不是 22 倍：處理器的核心並不相同，250 與 2500 個樣本的 window 超過 8 個 thread 之後時間幾乎不變。4 Hz 時 30 到 100 次 repeat 夠不夠，
+  像上面 mHz 的 record 中的平均與散布那樣，沒有量過。
+
 ### 平均需要幾次 repeat
 
 對兩個 window（第一條 record 的第 4500 與 8800 個樣本結束）各分解 1000 次。表中比較前 $`n`$ 次 repeat 的 mean 與

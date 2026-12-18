@@ -21,7 +21,7 @@ ground truth.
 | Instantaneous frequency (phase gradient) | done, tested |
 | Hilbert spectrum, marginal spectrum | done, tested |
 | EEMD, CEEMD, CEEMDAN | done, tested |
-| Compiled core | partial: opt-in numba path for the spline (`HHT_NUMBA=1`) |
+| Compiled core | optional C core for the sift loop and the CEEMD of a window (`python -m hht._build_core`), used by the real-time tutorial; opt-in numba path for the spline (`HHT_NUMBA=1`) |
 | Comparison against MATLAB `emd` | not done: the defaults differ, so the IMFs do not match value for value |
 | Real-time (sliding window) | prototype and tutorial in `docs/` (`_realtime.py`), with the CEEMD repeated 1000 times; not in the package |
 

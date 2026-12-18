@@ -19,7 +19,7 @@
 | Instantaneous frequency（phase gradient） | 完成，有測試 |
 | Hilbert spectrum、marginal spectrum | 完成，有測試 |
 | EEMD、CEEMD、CEEMDAN | 完成，有測試 |
-| 編譯式核心 | 部分：spline 的選用 numba 路徑（`HHT_NUMBA=1`） |
+| 編譯式核心 | 選用的 C 核心，涵蓋 sift 迴圈與一個 window 的 CEEMD（`python -m hht._build_core`），由即時教學使用；spline 的選用 numba 路徑（`HHT_NUMBA=1`） |
 | 與 MATLAB `emd` 比對 | 未做：預設值不同，IMF 不會逐值相同 |
 | Real-time（sliding window） | 原型與教材在 `docs/`（`_realtime.py`），含重複 1000 次的 CEEMD；不在套件內 |
 
