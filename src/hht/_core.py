@@ -24,7 +24,7 @@ ABI_VERSION = 1  # of the header this module was written for (hht_core.h)
 _STOPPING = {"sd": 0, "rilling": 1}
 _BOUNDARY = {"mirror": 0, "none": 1}
 _INTERPOLATION = {"cubic": 0, "linear": 1}
-_ROW_BYTES = 8 << 20  # rows of a batch are handed to the workers in blocks of about this many bytes of output
+_BLOCKS_PER_THREAD = 4  # a batch is cut into this many blocks per thread
 _I64, _F64 = ctypes.c_int64, ctypes.c_double
 _PF = ctypes.POINTER(_F64)
 _PI = ctypes.POINTER(_I64)
@@ -57,24 +57,36 @@ _ERRORS = {  # status -> message of the ValueError the NumPy reference raises fo
 }
 
 
+def _bind(lib: ctypes.CDLL) -> ctypes.CDLL:
+    for name, (argtypes, restype) in _SIGNATURES.items():
+        fn = getattr(lib, name)
+        fn.argtypes, fn.restype = argtypes, restype
+    return lib
+
+
 @functools.cache
-def _load() -> ctypes.CDLL | None:
-    """The shared library with its signatures set, or None when it is not built, does not load, or is stale."""
+def _open() -> tuple[ctypes.CDLL | None, str]:
+    """(library with its signatures set, "") or (None, why it cannot be used)."""
     if not LIBRARY.exists():
-        return None
+        return None, f"not built ({LIBRARY.name} is missing): python -m hht._build_core"
     try:
-        lib = ctypes.CDLL(str(LIBRARY))
-        for name, (argtypes, restype) in _SIGNATURES.items():
-            fn = getattr(lib, name)
-            fn.argtypes, fn.restype = argtypes, restype
-    except (OSError, AttributeError):
-        return None
-    return lib if lib.hht_abi_version() == ABI_VERSION else None
+        lib = _bind(ctypes.CDLL(str(LIBRARY)))
+    except (OSError, AttributeError) as exc:
+        return None, f"{LIBRARY.name} could not be loaded ({exc}): rebuild it with python -m hht._build_core"
+    found = lib.hht_abi_version()
+    if found != ABI_VERSION:
+        return None, f"{LIBRARY.name} has ABI version {found}, expected {ABI_VERSION}: rebuild it with python -m hht._build_core"
+    return lib, ""
 
 
 def available() -> bool:
-    """True when the shared library is built and loads."""
-    return _load() is not None
+    """True when the shared library is built, loads and matches this module."""
+    return _open()[0] is not None
+
+
+def unavailable_reason() -> str:
+    """Why the core cannot be used ("" when it can)."""
+    return _open()[1]
 
 
 def _check(status: int) -> None:
@@ -121,9 +133,9 @@ class CoreKernels:
     """
 
     def __init__(self, n_jobs: int = 1) -> None:
-        lib = _load()
+        lib = _open()[0]
         if lib is None:
-            raise RuntimeError("the compiled core is not built: python -m hht._build_core")
+            raise RuntimeError(f"the compiled core is unavailable: {unavailable_reason()}")
         self._lib = lib
         self._jobs = n_jobs
         self._pool: ThreadPoolExecutor | None = None
@@ -138,11 +150,14 @@ class CoreKernels:
             self._pool.shutdown()
             self._pool = None
 
-    def _blocks(self, rows: int, row_bytes: int) -> list[slice]:
-        """Slices of the row range: one without a pool, else blocks bounded by bytes (not by the thread count)."""
+    def _blocks(self, rows: int) -> list[slice]:
+        """Slices of the row range: one without a pool, else about four blocks per thread so that the load evens out.
+
+        Rows are independent and each is written to its own place, so any split gives the same result.
+        """
         if self._pool is None:
             return [slice(0, rows)]
-        step = max(1, _ROW_BYTES // max(1, row_bytes))
+        step = max(1, -(-rows // (_BLOCKS_PER_THREAD * self._jobs)))
         return [slice(a, min(a + step, rows)) for a in range(0, rows, step)]
 
     def _run(self, blocks: list[slice], work) -> None:
@@ -188,7 +203,7 @@ class CoreKernels:
             _check(self._lib.hht_sift_rows(_f(block), block.shape[0], block.shape[1], _f(t), opts, _f(out[b]),
                                            _i(n_sifts[b]), _f(s.doubles), _i(s.ints)))
 
-        self._run(self._blocks(rows.shape[0], rows.shape[1] * 8), work)
+        self._run(self._blocks(rows.shape[0]), work)
         return out, n_sifts
 
     def emd_rows(self, rows, t, k_max, settings, energy=None):
@@ -209,5 +224,5 @@ class CoreKernels:
                 _f(block), block.shape[0], n, _f(t), k_max, opts, _f(result.energy[b]), _f(result.imfs[b]),
                 _f(result.residue[b]), _i(result.counts[b]), _i(result.n_sifts[b]), _f(s.doubles), _i(s.ints)))
 
-        self._run(self._blocks(count, max(1, k_max) * n * 8), work)
+        self._run(self._blocks(count), work)
         return result

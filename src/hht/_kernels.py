@@ -75,7 +75,7 @@ def use_core() -> bool:
     if mode == "0":
         return False
     if mode == "1" and not _core.available():
-        raise RuntimeError("HHT_CORE=1 but the compiled core is not built: python -m hht._build_core")
+        raise RuntimeError(f"HHT_CORE=1 but the compiled core is unavailable: {_core.unavailable_reason()}")
     return _core.available()
 
 

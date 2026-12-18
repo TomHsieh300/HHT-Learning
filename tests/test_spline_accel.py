@@ -8,6 +8,8 @@ import pytest
 from hht import spline
 from hht.spline import _solve_tridiagonal, _thomas
 
+pytestmark = pytest.mark.reference_only  # numba compiles the NumPy reference; the core has its own tests
+
 
 def system(n, seed=0):
     rng = np.random.default_rng(seed)

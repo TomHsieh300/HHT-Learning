@@ -221,3 +221,65 @@ def test_open_kernels_follows_hht_core(monkeypatch):
     else:
         with pytest.raises(RuntimeError, match="not built"):
             open_kernels()
+
+
+# ---------- why the core is not available ----------
+
+@pytest.fixture
+def fresh_loader(monkeypatch):
+    """The loader with an empty cache, restored afterwards."""
+    _core._open.cache_clear()
+    yield
+    monkeypatch.undo()
+    _core._open.cache_clear()
+
+
+def test_a_missing_library_is_reported_as_not_built(fresh_loader, monkeypatch, tmp_path):
+    monkeypatch.setattr(_core, "LIBRARY", tmp_path / "nothing.dll")
+    assert not _core.available()
+    assert "not built" in _core.unavailable_reason()
+
+
+def test_a_library_that_does_not_load_is_reported_as_such(fresh_loader, monkeypatch, tmp_path):
+    broken = tmp_path / "broken.dll"
+    broken.write_text("this is not a shared library")
+    monkeypatch.setattr(_core, "LIBRARY", broken)
+    assert not _core.available()
+    assert "could not be loaded" in _core.unavailable_reason()
+
+
+@needs_core
+def test_a_library_of_another_abi_version_is_reported_as_stale(fresh_loader, monkeypatch):
+    monkeypatch.setattr(_core, "ABI_VERSION", _core.ABI_VERSION + 1)
+    assert not _core.available()
+    assert "rebuild" in _core.unavailable_reason()
+
+
+def test_requiring_the_core_says_why_it_is_missing(fresh_loader, monkeypatch, tmp_path):
+    monkeypatch.setattr(_core, "LIBRARY", tmp_path / "nothing.dll")
+    monkeypatch.setenv("HHT_CORE", "1")
+    with pytest.raises(RuntimeError, match="HHT_CORE=1.*not built"):
+        open_kernels()
+
+
+@needs_core
+def test_core_spreads_a_batch_over_the_threads_that_were_asked_for():
+    import threading
+
+    t = np.arange(200.0)
+    rows = np.array([signal(200, seed)[1] for seed in range(60)])
+    seen = set()
+    with _core.CoreKernels(4) as kernels:
+        real = kernels._lib.hht_emd_rows
+
+        class Spy:
+            def __getattr__(self, name):
+                return getattr(kernels._lib_real, name)
+
+            def hht_emd_rows(self, *args):
+                seen.add(threading.get_ident())
+                return real(*args)
+
+        kernels._lib_real, kernels._lib = kernels._lib, Spy()
+        kernels.emd_rows(rows, t, 6, settings())
+    assert len(seen) > 1
