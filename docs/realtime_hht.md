@@ -277,13 +277,12 @@ per bin (1.33 s / 0.136 s); 1000 repeats at every bin would take about 100 cores
 The 136 s above belong to an mHz QPO. A Hz-range QPO (Su et al. 2015: 4 Hz, 0.01 s bins) has a window of about
 ten cycles of 250 samples and a cycle of 0.25 s, so an update per cycle needs the 1000 repeats in 0.25 s. The
 Python path takes about a minute for them, and the time goes to small NumPy calls (the spline, the extrema), which is
-interpreter overhead and not arithmetic. [`_core.c`](../src/hht/_core.c) is a transcription of the sift loop, of the CEEMD
-and of the post-processing EMD in C with the same decisions in the same order; `python -m hht._build_core`
-builds it with any C compiler, and [`repeat_ceemd`](_realtime.py) uses it when it is built (`HHT_CORE=0` selects the Python reference,
-`HHT_THREADS` the number of threads). The noise is drawn by NumPy exactly as in the Python path, the core
-does the decompositions of eight repeats per call, the calls run in threads, and the Hilbert transform and
-the choice of the IMF stay in NumPy, on all repeats of a call at once. The result agrees with the Python path to
-rounding and is the same for every number of threads. [`realtime_core.py`](solutions/realtime_core.py) prints the timings below. Its
+interpreter overhead and not arithmetic. The [compiled core](compiled_core.md) runs the sifting and the EMDs of a
+batch of rows in C; `python -m hht._build_core` builds it with any C compiler, and [`repeat_ceemd`](_realtime.py) uses it
+when it is built (`HHT_CORE=0` selects the Python reference). The noise is drawn by NumPy exactly as in the Python path,
+the core decomposes a batch of rows per call, the batches run in threads, and the Hilbert transform and the choice of the
+IMF stay in NumPy, on all repeats of a batch at once. The result agrees with the Python path to rounding and is the
+same for every number of threads. [`realtime_core.py`](solutions/realtime_core.py) prints the timings below. Its
 windows are those of the 4 Hz case with the time axis stretched by 500 (4 Hz at 0.01 s is 8 mHz at 5 s), because the band
 of the tracker is that of the 8 mHz QPO; the decompositions do not depend on the unit of time. The timings
 are those of the decomposition and of the selection; plotting is not included.
@@ -292,43 +291,40 @@ One EMD of such a window, with the number of IMFs of the CEEMD (one core):
 
 | window | Python | C | ratio |
 |---|---|---|---|
-| 250 samples at 0.01 s (10 cycles) | 2.62 ms | 51 µs | 52 |
-| 500 samples at 0.01 s (20 cycles) | 6.45 ms | 181 µs | 36 |
-| 2500 samples at 0.001 s (10 cycles) | 23.9 ms | 1.21 ms | 20 |
+| 250 samples at 0.01 s (10 cycles) | 2.62 ms | 84 µs | 31 |
+| 500 samples at 0.01 s (20 cycles) | 3.51 ms | 131 µs | 27 |
+| 2500 samples at 0.001 s (10 cycles) | 12.45 ms | 678 µs | 18 |
 
 1000 repeats (a CEEMD of 10 noise draws, 20 EMDs, plus the post-processing), in seconds, by the number of threads:
 
-| window | Python, 1 core | core, 1 thread | 2 | 4 | 8 | 22 |
-|---|---|---|---|---|---|---|
-| 250 samples at 0.01 s | 65 | 3.13 | 1.51 | 0.65 | 0.45 | 0.40 |
-| 500 samples at 0.01 s | 215 | 6.48 | 3.02 | 1.57 | 1.01 | 0.87 |
-| 2500 samples at 0.001 s | 597 | 33.3 | 8.64 | 4.37 | 3.03 | 2.14 |
+| window | Python, 1 core | core, 1 thread | 2 | 4 | 8 | 12 | 22 |
+|---|---|---|---|---|---|---|---|
+| 250 samples at 0.01 s | 71 | 1.33 | 0.92 | 0.71 | 0.68 | 0.68 | 0.86 |
+| 500 samples at 0.01 s | 107 | 3.19 | 2.00 | 1.47 | 1.30 | 1.24 | 1.43 |
+| 2500 samples at 0.001 s | 321 | 20.8 | 12.7 | 8.75 | 7.46 | 7.10 | 7.22 |
 
 and the same call on 22 threads with fewer repeats, in seconds:
 
 | window | 10 | 30 | 100 | 300 | 1000 |
 |---|---|---|---|---|---|
-| 250 samples at 0.01 s | 0.014 | 0.026 | 0.048 | 0.126 | 0.39 |
-| 500 samples at 0.01 s | 0.017 | 0.036 | 0.098 | 0.263 | 0.80 |
-| 2500 samples at 0.001 s | 0.029 | 0.069 | 0.259 | 1.56 | 5.15 |
+| 250 samples at 0.01 s | 0.016 | 0.033 | 0.094 | 0.266 | 0.88 |
+| 500 samples at 0.01 s | 0.021 | 0.050 | 0.146 | 0.425 | 1.42 |
+| 2500 samples at 0.001 s | 0.069 | 0.196 | 0.668 | 2.06 | 7.11 |
 
-These are the shortest of five runs (three at 2500 samples) in one run of the script. The machine is a laptop with a 16-core
-hybrid processor (22 logical cores) shared with other programs, and the times are not steady: over four runs of the
-script, 1000 repeats of the 250-sample window on 22 threads took 0.205, 0.234, 0.400 and 0.404 s, and the entries
-of the same setting differed by up to a factor 2.4. At 250 samples one repeat takes about 1 ms in the core,
-0.04 ms to draw its noise and 0.18 ms for the Hilbert transform and the selection.
+These are the shortest of several runs in one run of the script. The machine is a laptop with a 16-core hybrid
+processor (22 logical cores) shared with other programs, and the times are not steady. At 250 samples one repeat takes
+about 1.6 ms in the core, 0.03 ms to draw its noise and 0.21 ms for the Hilbert transform and the selection.
 
 What follows from the numbers:
 
-* At 4 Hz with a window of ten cycles, 1000 repeats take 0.2 to 0.4 s on 22 threads, 160 times less than in
-  Python in the run above. That is about the cycle of 0.25 s: an update per cycle with 1000 repeats fits only
-  when the machine is at its fastest, and uses every core. 300 repeats take 0.13 s and fit in a cycle with room to spare. A window of twenty cycles
-  needs 0.87 s for 1000 repeats and 0.26 s for 300.
-* An update at every bin of 0.01 s does not fit: about 7 repeats take 0.01 s, and 1000 would take 40 times that. At 0.001 s bins one
-  update of 100 repeats takes 0.26 s and one of 1000 takes 2 to 5 s, 8 to 20 cycles.
-* On 22 threads the time is 8 to 15 times shorter than on one, not 22: the cores of the processor are not alike.
-  Of the 0.39 s of the 250-sample window, the C core alone takes 0.32 s on 22 threads; the rest (noise, Hilbert
-  transform, selection) is NumPy. Moving that part into C is the way to more margin, and has not been done.
+* At 4 Hz with a window of ten cycles, 1000 repeats take 0.7 to 0.9 s, about 80 to 100 times less than in Python on one
+  core. That is three cycles of 0.25 s, so an update per cycle with 1000 repeats does not fit; 300 repeats take 0.27 s,
+  about one cycle, and 100 repeats take 0.09 s and fit with room to spare.
+* An update at every bin of 0.01 s does not fit: 10 repeats take 0.016 s. At 0.001 s bins one update of 100 repeats
+  takes 0.67 s and one of 1000 takes 7 s.
+* More threads help up to about 8 to 12: the time is 2 to 3 times shorter than on one thread, not 22 times, because the
+  cores of the processor are not alike, and 22 threads are slower than 12. The Hilbert transform and the selection are
+  about one eighth of a repeat and stay in NumPy; moving them into C is the way to more margin, and has not been done.
 * Whether 30 to 100 repeats are enough at 4 Hz, as they were for the mean and the spread of the mHz records above, was not measured.
 
 ### How many repeats the mean needs
