@@ -26,6 +26,7 @@ _BOUNDARY = {"mirror": 0, "none": 1}
 _INTERPOLATION = {"cubic": 0, "linear": 1}
 _RULE = {"continuity": 0}  # every other rule is the energy rule, 1, as in the reference
 _BLOCKS_PER_THREAD = 4  # a batch is cut into this many blocks per thread
+_MIN_BLOCK_SAMPLES = 16000  # no block holds less work than this (rows x samples): handing one to a thread costs about 1 ms
 _I64, _F64 = ctypes.c_int64, ctypes.c_double
 _PF = ctypes.POINTER(_F64)
 _PI = ctypes.POINTER(_I64)
@@ -166,14 +167,17 @@ class CoreKernels:
             self._pool.shutdown()
             self._pool = None
 
-    def _blocks(self, rows: int) -> list[slice]:
-        """Slices of the row range: one without a pool, else about four blocks per thread so that the load evens out.
+    def _blocks(self, rows: int, n: int) -> list[slice]:
+        """Slices of the row range of rows of n samples: one without a pool, else about four blocks per thread so that the
+        load evens out, but none (the last excepted) with less than _MIN_BLOCK_SAMPLES of work, which a thread would take
+        longer to be given than to run.
 
         Rows are independent and each is written to its own place, so any split gives the same result.
         """
         if self._pool is None:
             return [slice(0, rows)]
-        step = max(1, -(-rows // (_BLOCKS_PER_THREAD * self._jobs)))
+        least = -(-_MIN_BLOCK_SAMPLES // max(n, 1))
+        step = max(least, -(-rows // (_BLOCKS_PER_THREAD * self._jobs)))
         return [slice(a, min(a + step, rows)) for a in range(0, rows, step)]
 
     def _run(self, blocks: list[slice], work) -> None:
@@ -219,7 +223,7 @@ class CoreKernels:
             _check(self._lib.hht_sift_rows(_f(block), block.shape[0], block.shape[1], _f(t), opts, _f(out[b]),
                                            _i(n_sifts[b]), _f(s.doubles), _i(s.ints)))
 
-        self._run(self._blocks(rows.shape[0]), work)
+        self._run(self._blocks(*rows.shape), work)
         return out, n_sifts
 
     def emd_rows(self, rows, t, k_max, settings, energy=None):
@@ -240,7 +244,7 @@ class CoreKernels:
                 _f(block), block.shape[0], n, _f(t), k_max, opts, _f(result.energy[b]), _f(result.imfs[b]),
                 _f(result.residue[b]), _i(result.counts[b]), _i(result.n_sifts[b]), _f(s.doubles), _i(s.ints)))
 
-        self._run(self._blocks(count), work)
+        self._run(self._blocks(count, n), work)
         return result
 
     def _plan(self, n: int) -> np.ndarray:
