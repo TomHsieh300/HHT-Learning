@@ -22,8 +22,12 @@ def as_signal(x, *, min_samples: int = 0) -> np.ndarray:
 
 
 def as_times(t, x: np.ndarray) -> np.ndarray:
-    """Return the sample times of x: 0, 1, 2, ... when t is None, else t as floats."""
+    """Return the sample times of x: 0, 1, 2, ... when t is None, else t as finite, strictly increasing floats."""
     t = np.arange(x.size, dtype=float) if t is None else np.asarray(t, dtype=float)
     if t.shape != x.shape:
         raise ValueError("t and x must have the same shape")
+    if not np.all(np.isfinite(t)):
+        raise ValueError("t contains NaN or inf")
+    if np.any(np.diff(t) <= 0.0):
+        raise ValueError("t must be strictly increasing")
     return t

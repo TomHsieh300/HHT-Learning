@@ -15,7 +15,7 @@
 ## 慣例
 
 * **訊號**是 1 維陣列（`numpy.asarray` 能接受的都行），元素必須是有限浮點數。出現 NaN 或無限大會丟 `ValueError`。
-* **取樣時間** `t` 預設為 `0, 1, 2, ...`。`emd`、`eemd`、`ceemdan` 接受不等間隔的時間；Hilbert transform 相關函式需要等間隔取樣（內部用 FFT），因此改用取樣率 `fs`。
+* **取樣時間** `t` 預設為 `0, 1, 2, ...`，必須是有限值且嚴格遞增，否則丟 `ValueError`。`emd`、`eemd`、`ceemdan` 接受不等間隔的時間；Hilbert transform 相關函式需要等間隔取樣（內部用 FFT），因此改用取樣率 `fs`。
 * **頻率**的單位是「每單位時間軸的週期數」（`fs` 用 Hz 就得到 Hz）。
 * **結果**是 `NamedTuple`，可以解包（`imfs, residue, n_sifts = emd(x)`）或用欄位名稱讀取（`res.imfs`）。
 * **後端。**數值 kernel（極值、spline、sifting、ensemble 迴圈）在 NumPy reference 上執行，或在已建置時於編譯式 C 核心上執行；見 [compiled_core.zh-TW.md](compiled_core.zh-TW.md)。兩者在捨入誤差內一致，不是 bit-for-bit 相同；`backend()` 會說明下一次呼叫由哪一個處理。
@@ -62,7 +62,7 @@ emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100,
 | 參數 | 意義 |
 |---|---|
 | `x` | 1 維訊號。 |
-| `t` | 取樣時間，形狀與 `x` 相同。預設 `0, 1, 2, ...`。允許不等間隔。 |
+| `t` | 取樣時間，形狀與 `x` 相同，有限且嚴格遞增。預設 `0, 1, 2, ...`。允許不等間隔。 |
 | `max_imfs` | 取到這麼多個 IMF 就停。`None` 表示一直做到 residue 單調為止。 |
 | `sd_threshold` | SD 準則低於此值時，sifting 停止（`stopping="sd"` 時使用）。 |
 | `max_sifts` | 每個 IMF 的 sifting 次數上限。 |
@@ -74,7 +74,7 @@ emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100,
 最後六個參數正是 [`EMDOptions`](#emdoptions) 的欄位；`emd` 用它們建出一個 `EMDOptions`，所以預設值與驗證都只在那一處。
 
 **回傳** [`EMDResult`](#emdresult)。
-**丟出** `ValueError`：訊號不是 1 維或含 NaN/inf、`t` 的形狀與 `x` 不同，或 `stopping`、`boundary`、`interpolation` 不是允許的值。`stopping="rilling"` 時還會拒絕非正的 `theta1`/`theta2`，以及不在 `[0, 1]` 的 `alpha`。
+**丟出** `ValueError`：訊號不是 1 維或含 NaN/inf、`t` 的形狀與 `x` 不同或不是有限且嚴格遞增，或 `stopping`、`boundary`、`interpolation` 不是允許的值。`stopping="rilling"` 時還會拒絕非正的 `theta1`/`theta2`，以及不在 `[0, 1]` 的 `alpha`。
 
 ```python
 import numpy as np
@@ -141,7 +141,7 @@ Ensemble EMD；`complementary=True` 時即 CEEMD（每個雜訊 draw 都以 `+w`
 | `n_jobs` | worker 數：`1`（預設）在呼叫端 thread 內執行，較大的整數在編譯式核心上使用該數量的 worker thread，在 NumPy reference 上使用 worker 行程，`-1` 使用所有核心。 |
 
 **回傳**填好 `imfs_std` 的 [`EnsembleResult`](#ensembleresult)。`imfs.sum(0) + residue` 在平均後的雜訊範圍內（EEMD）或捨入誤差內（CEEMD）等於 `x`。
-**丟出** `ValueError`：`x` 少於 8 個樣本、`n_ensemble < 1`、`noise_std < 0`、`max_imfs < 1`、`n_jobs` 不是正整數也不是 `-1`，或 `emd_options` 含未知 key 或無效值。
+**丟出** `ValueError`：`x` 少於 8 個樣本、`n_ensemble < 1`、`noise_std < 0`、`max_imfs < 1`、`n_jobs` 不是正整數也不是 `-1`、`t` 不符合 `emd` 的要求，或 `emd_options` 含未知 key 或無效值。
 
 **平行執行。** 在同一個後端上，對同一個 `seed`，不論 `n_jobs` 為何，結果都 bit-for-bit 相同：雜訊在呼叫端行程以相同順序產生，各 trial 也以相同順序合併。在 NumPy reference 上，只要啟動方式是 "spawn" 或 "forkserver"（Windows 與 macOS 的預設，Linux 則從 Python 3.14 起；之前是 "fork"），使用 `n_jobs > 1` 的腳本就必須用 `if __name__ == "__main__":` 保護進入點。啟動行程池約需一秒，因此只有執行時間達數秒的情況才划算；量測結果見 [user_guide.zh-TW.md](user_guide.zh-TW.md#可重現性與成本)。
 

@@ -18,7 +18,8 @@ may change without notice. How the pieces fit together is in [architecture.md](a
 
 * **Signals** are 1-D arrays (anything `numpy.asarray` accepts) of finite floats. NaN or infinity
   is rejected with `ValueError`.
-* **Sample times** `t` default to `0, 1, 2, ...`. `emd`, `eemd` and `ceemdan` accept uneven times;
+* **Sample times** `t` default to `0, 1, 2, ...`. They must be finite and strictly increasing
+  (`ValueError` otherwise). `emd`, `eemd` and `ceemdan` accept uneven times;
   the Hilbert-transform functions need uniform sampling (they use an FFT) and take a sampling
   rate `fs` instead.
 * **Frequencies** are in cycles per unit of the time axis (`fs` in Hz gives Hz).
@@ -76,7 +77,7 @@ Decompose `x` into intrinsic mode functions (IMFs) plus a residue, so that
 | Parameter | Meaning |
 |---|---|
 | `x` | 1-D signal. |
-| `t` | Sample times, same shape as `x`. Default `0, 1, 2, ...`. Uneven sampling is allowed. |
+| `t` | Sample times, same shape as `x`, finite and strictly increasing. Default `0, 1, 2, ...`. Uneven sampling is allowed. |
 | `max_imfs` | Stop after this many IMFs. `None` means until the residue is monotonic. |
 | `sd_threshold` | Sifting stops when the SD criterion drops below this value (used when `stopping="sd"`). |
 | `max_sifts` | Hard cap on sifting iterations per IMF. |
@@ -90,7 +91,7 @@ from them, so the defaults and the validation live in one place.
 
 **Returns** an [`EMDResult`](#emdresult).
 **Raises** `ValueError` for a signal that is not 1-D or contains NaN/inf, for `t` whose shape
-differs from `x`, and for an unknown `stopping`, `boundary` or `interpolation`. With
+differs from `x` or that is not finite and strictly increasing, and for an unknown `stopping`, `boundary` or `interpolation`. With
 `stopping="rilling"` it also rejects non-positive `theta1`/`theta2` and `alpha` outside `[0, 1]`.
 
 ```python
@@ -170,7 +171,7 @@ Ensemble EMD; with `complementary=True`, CEEMD (every noise draw is used as `+w`
 **Returns** an [`EnsembleResult`](#ensembleresult) with `imfs_std` filled in. `imfs.sum(0) +
 residue` equals `x` up to the averaged noise (EEMD) or up to rounding (CEEMD).
 **Raises** `ValueError` if `x` has fewer than 8 samples, `n_ensemble < 1`, `noise_std < 0`,
-`max_imfs < 1`, `n_jobs` is not a positive integer or `-1`, or `emd_options` contains an unknown
+`max_imfs < 1`, `n_jobs` is not a positive integer or `-1`, `t` is rejected as in `emd`, or `emd_options` contains an unknown
 key or an invalid value.
 
 **Parallel runs.** On a given backend the result for a given `seed` is bit-for-bit the same for every `n_jobs`: the noise

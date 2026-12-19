@@ -33,6 +33,22 @@ def test_times_must_match_the_signal(fn):
         fn(GOOD, t=np.arange(GOOD.size + 1.0))
 
 
+@pytest.mark.parametrize("fn", [emd, eemd, ceemdan])
+@pytest.mark.parametrize(
+    ("times", "text"),
+    [
+        (np.r_[np.arange(GOOD.size - 1.0), np.nan], "t contains NaN or inf"),
+        (np.r_[np.arange(GOOD.size - 1.0), np.inf], "t contains NaN or inf"),
+        (np.arange(GOOD.size, 0.0, -1.0), "t must be strictly increasing"),
+        (np.r_[np.arange(GOOD.size - 1.0), GOOD.size - 2.0], "t must be strictly increasing"),
+    ],
+    ids=["nan", "inf", "decreasing", "repeated"],
+)
+def test_times_must_be_finite_and_strictly_increasing(fn, times, text):
+    with pytest.raises(ValueError, match=text):
+        fn(GOOD, t=times)
+
+
 def test_lists_are_accepted_like_arrays():
     np.testing.assert_array_equal(hilbert(GOOD.tolist()), hilbert(GOOD))
     np.testing.assert_array_equal(emd(GOOD.tolist()).imfs, emd(GOOD).imfs)
