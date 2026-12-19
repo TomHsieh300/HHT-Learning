@@ -403,6 +403,14 @@ def repeat_stats(sig, runs, lags_s, n=None):
     return {s: tuple(np.array(a) for a in v) for s, v in out.items()}
 
 
+def _adopt_settings(settings):
+    """Give a worker the HHT_* settings (backend, threads) of the caller. A forkserver outlives a call and keeps the
+    environment of the moment it started, so the workers of a later call would otherwise use another backend."""
+    for key in [k for k in os.environ if k.startswith("HHT_")]:
+        del os.environ[key]
+    os.environ.update(settings)
+
+
 def run_parallel(jobs, processes=None):
     """Run independent jobs [(function, args, kwargs)] in worker processes and return the results in the order of the jobs.
 
@@ -412,6 +420,7 @@ def run_parallel(jobs, processes=None):
     """
     from concurrent.futures import ProcessPoolExecutor
 
-    with ProcessPoolExecutor(max_workers=processes or len(jobs)) as pool_:
+    settings = {k: v for k, v in os.environ.items() if k.startswith("HHT_")}
+    with ProcessPoolExecutor(max_workers=processes or len(jobs), initializer=_adopt_settings, initargs=(settings,)) as pool_:
         futures = [pool_.submit(fn, *args, **kwargs) for fn, args, kwargs in jobs]
         return [f.result() for f in futures]

@@ -208,3 +208,23 @@ def test_run_parallel_returns_results_in_job_order_like_a_serial_run():
     parallel = run_parallel(jobs, processes=2)
     for s, p in zip(serial, parallel):
         assert np.array_equal(s.freq, p.freq)
+
+
+def _worker_backend_settings():
+    import os
+
+    return os.environ.get("HHT_CORE"), os.environ.get("HHT_THREADS")
+
+
+def test_run_parallel_gives_the_workers_the_backend_settings_of_the_caller(monkeypatch):
+    # A forkserver (the default start method of Python 3.14 on Linux) outlives the call and keeps the environment of the
+    # moment it started, so the workers must be told the settings of this call, not those of the first one.
+    from _realtime import run_parallel
+
+    run_parallel([(_worker_backend_settings, (), {})], processes=1)
+    monkeypatch.setenv("HHT_CORE", "0")
+    monkeypatch.setenv("HHT_THREADS", "3")
+    assert run_parallel([(_worker_backend_settings, (), {})], processes=1) == [("0", "3")]
+    monkeypatch.setenv("HHT_CORE", "1")
+    monkeypatch.setenv("HHT_THREADS", "2")
+    assert run_parallel([(_worker_backend_settings, (), {})], processes=1) == [("1", "2")]
