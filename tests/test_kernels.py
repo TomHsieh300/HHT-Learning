@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from hht import EMDOptions, _core
-from hht._kernels import SiftSettings, open_kernels
+from hht._kernels import FollowSettings, SiftSettings, open_kernels
 from hht._reference import ReferenceKernels
 
 pytestmark = pytest.mark.reference_only  # compares both implementations itself; the backend fixture would only repeat it
@@ -382,6 +382,40 @@ def test_workers_that_were_asked_for_but_never_started_are_an_error_not_a_serial
     if make is not ReferenceKernels and not _core.available():
         pytest.skip("compiled core not built")
     t, x = signal(60, 6)
+    rows = np.stack([x, x])
     kernels = make(3)  # not entered with `with`: no pool exists
-    with pytest.raises(RuntimeError, match="with"):
-        kernels.sift_rows(np.stack([x, x]), t, settings())
+    calls = {
+        "sift_rows": lambda: kernels.sift_rows(rows, t, settings()),
+        "emd_rows": lambda: kernels.emd_rows(rows, t, 3, settings()),
+        "analytic_rows": lambda: kernels.analytic_rows(rows),
+        "follow_rows": lambda: kernels.follow_rows(rows[None], FollowSettings(1.0, 0.1, (0.0, 1.0), "continuity", 4)),
+    }
+    for name, call in calls.items():  # every method that spreads rows over workers, on both implementations alike
+        with pytest.raises(RuntimeError, match="with"):
+            call()
+
+
+def exact_zero_signals():
+    """Signals on a coarse grid, so that samples of h = x - mean come out as exact zeros: the Rilling stopping rule counts the
+    zero crossings of h, and a product that is exactly 0 is not one."""
+    rng = np.random.default_rng(0)
+    for trial in range(400):
+        n = int(rng.integers(12, 60))
+        if trial % 3 == 0:
+            yield rng.integers(-3, 4, n).astype(float)
+        elif trial % 3 == 1:
+            yield np.tile([0.0, 1, 0, -1], n)[:n] + np.tile([0.0, 0, 2, 0, 0, -2], n)[:n]
+        else:
+            yield np.round(rng.normal(size=n) * 2) / 2
+
+
+def test_sifting_agrees_on_signals_with_exact_zero_samples(both):
+    ref, core = both
+    for x in exact_zero_signals():
+        t = np.arange(x.size, dtype=float)
+        cases = [(EMDOptions(stopping="rilling"), 0.05), (EMDOptions(stopping="rilling", boundary="none", interpolation="linear"), 0.05),
+                 (EMDOptions(), 0.0), (EMDOptions(), 0.05)]  # sd == 0.0 exactly when the mean envelope is exactly zero
+        for options, sd in cases:
+            a, b = ref.sift_rows(x[None], t, settings(options, sd)), core.sift_rows(x[None], t, settings(options, sd))
+            np.testing.assert_allclose(b[0], a[0], rtol=0, atol=1e-9)
+            np.testing.assert_array_equal(b[1], a[1])

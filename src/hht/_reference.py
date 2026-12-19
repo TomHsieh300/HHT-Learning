@@ -72,10 +72,13 @@ class ReferenceKernels:
         self._stack.close()
         self._pool = None
 
-    def _map(self, fn, items) -> list:
-        """fn over items, in order, in the pool or in this process."""
+    def _require_started(self) -> None:
+        """Workers asked for with n_jobs > 1 exist only inside the `with` block; outside it a call is an error, not a serial run."""
         if self._jobs > 1 and self._pool is None:
             raise RuntimeError(f"ReferenceKernels({self._jobs}) has no workers until it is entered: use it in a `with` block")
+
+    def _map(self, fn, items) -> list:
+        """fn over items, in order, in the pool or in this process."""
         return list(map(fn, items) if self._pool is None else self._pool.map(fn, items))
 
     def find_extrema(self, x):
@@ -85,17 +88,21 @@ class ReferenceKernels:
         return reference_spline(xk, yk, xq)
 
     def sift_rows(self, rows, t, settings):
+        self._require_started()
         done = self._map(partial(_sift_row, t=t, settings=settings), rows)
         imfs = np.array([imf for imf, _ in done]).reshape(rows.shape)
         return imfs, np.array([d for _, d in done], dtype=np.int64)
 
     def analytic_rows(self, rows):
+        self._require_started()
         return analytic_rows(checked_analytic_input(rows))
 
     def follow_rows(self, rows, settings):
+        self._require_started()
         return follow_rows(checked_follow_input(rows, settings), settings)
 
     def emd_rows(self, rows, t, k_max, settings, energy=None):
+        self._require_started()
         energies = [None] * len(rows) if energy is None else list(energy)
         done = self._map(partial(_emd_row_args, t=t, k_max=k_max, settings=settings), zip(rows, energies))
         return _pad(done, k_max, rows.shape[1])
