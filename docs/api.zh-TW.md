@@ -270,7 +270,29 @@ natural_cubic_spline(xk, yk, xq) -> ndarray
 backend() -> str
 ```
 
-編譯式核心處理呼叫時回傳 `"core"`，由 NumPy 程式碼處理時回傳 `"reference"`。由環境變數 `HHT_CORE` 決定：`auto`（預設）在核心已建置時使用它，`0` 不使用，`1` 要求使用，若無法使用則丟出 `RuntimeError`（並說明原因：未建置、無法載入，或是為另一個版本建置的），而不是退回 NumPy。每次呼叫都會重新判斷。
+編譯式核心處理呼叫時回傳 `"core"`，由 NumPy 程式碼處理時回傳 `"reference"`。由環境變數 `HHT_CORE` 決定：`auto`（預設）在核心已建置時使用它，`0` 不使用，`1` 要求使用，若無法使用則丟出 `RuntimeError`（並說明原因：未建置、無法載入，或是為另一個版本建置的），而不是退回 NumPy。每次呼叫都會重新判斷；但函式庫能否載入，每個 process 只在第一次呼叫時檢查一次，所以建置前就已啟動的 process 會繼續回報 `"reference"`。
+
+**建置核心。** `pip install` 不會編譯它。每份安裝建置一次：
+
+```powershell
+python -m hht._build_core
+```
+
+它需要 C 編譯器（Windows 上是透過 Visual Studio Build Tools 的 MSVC，否則是 `$CC`、`gcc`、`clang` 或 `cc`），把
+`_lib/hhtcore.dll`（`.so`、`.dylib`）寫進已安裝的套件並印出路徑；失敗時以非零狀態結束並印出原因。`src/hht/_c`
+有任何變動後都要重新建置，包含 `hht` 的升級：只有介面（ABI）版本不同時才會被拒絕，所以用舊原始碼建出、ABI 相同的
+函式庫仍會載入。要安裝哪些編譯器、怎麼確認結果，以及錯誤訊息與處理方式，見
+[user_guide.zh-TW.md](user_guide.zh-TW.md#安裝與建置編譯式核心)。
+
+**環境變數。** 全部都是選用的：
+
+| 變數 | 由誰讀取 | 作用 |
+|---|---|---|
+| `HHT_CORE` | 每次公開呼叫 | `auto`（預設）、`0` 或 `1`，如上；其他值丟出 `ValueError` |
+| `HHT_LIBRARY` | 載入器與建置，import 時 | 要載入、以及建置時要寫入的函式庫路徑，取代 `_lib/hhtcore.*`（供 sanitizer build 使用）；路徑錯誤時核心不可用 |
+| `HHT_NUMBA` | NumPy reference | `1` 用 numba 編譯它的 spline（[natural_cubic_spline](#natural_cubic_spline)）；對核心沒有作用 |
+| `HHT_WERROR` | `python -m hht._build_core` | `1` 把編譯器警告視為錯誤 |
+| `CC` | `python -m hht._build_core` | MSVC 之後第一個嘗試的編譯器 |
 
 ## 錯誤
 

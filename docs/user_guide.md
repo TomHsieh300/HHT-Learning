@@ -5,6 +5,7 @@ get the IMFs, read their frequencies, build a spectrum. It is a how-to, not a de
 theory is in the [tutorials](../README.md#tutorials), and every function is specified in
 [api.md](api.md). The numbers in the method comparison, the reproducibility table, the cost ratios and the pitfalls are printed by [demo_user_guide.py](demo_user_guide.py); the parallel and numba timings are printed by [bench_parallel.py](bench_parallel.py); the memory figures are computed from the formula given with them.
 
+* [Install and build the compiled core](#install-and-build-the-compiled-core)
 * [The pipeline in five lines](#the-pipeline-in-five-lines)
 * [One call, four methods](#one-call-four-methods)
 * [The same signal through all four](#the-same-signal-through-all-four)
@@ -12,6 +13,86 @@ theory is in the [tutorials](../README.md#tutorials), and every function is spec
 * [Reproducibility and cost](#reproducibility-and-cost)
 * [Pitfalls](#pitfalls)
 * [Reproduce the numbers](#reproduce-the-numbers)
+
+## Install and build the compiled core
+
+Python 3.10 or newer, with NumPy as the only runtime dependency. From a checkout:
+
+```powershell
+pip install .            # as a library
+pip install -e ".[dev]"  # for development: editable, with pytest and matplotlib
+```
+
+That is enough for every function: without the compiled core they run on the NumPy code. The
+compiled core makes `emd`, `eemd`, `ceemd` and `ceemdan` 6 to 20 times faster
+([compiled_core.md](compiled_core.md#speed)). `pip install` does not compile it; build it once
+after installing:
+
+```powershell
+python -m hht._build_core
+```
+
+On success the command prints the path of the library it wrote, for example
+`...\src\hht\_lib\hhtcore.dll` (`hhtcore.so` on Linux, `hhtcore.dylib` on macOS). It goes into the
+`_lib` folder of the installed package: inside the checkout for an editable install, inside
+`site-packages` otherwise, so that folder must be writable (a virtual environment is).
+
+### A C compiler
+
+| system | what to install | found as |
+|---|---|---|
+| Windows | Visual Studio Build Tools (or Visual Studio) with the workload "Desktop development with C++", which brings the component "MSVC x64/x86 build tools" | located through `vswhere`, so no Developer Command Prompt is needed; `cl` already on `PATH` is used directly |
+| Windows, no MSVC | gcc or clang on `PATH` (MinGW-w64, LLVM) | tried after MSVC |
+| macOS | the Command Line Tools: `xcode-select --install` | `clang` / `cc` |
+| Linux | gcc from the distribution, e.g. `sudo apt install build-essential` | `gcc` |
+
+The search order is MSVC (Windows only), then `$CC`, `gcc`, `clang`, `cc`. Set `CC` to pick a
+compiler: `$env:CC = "clang"` in PowerShell, `CC=clang python -m hht._build_core` in a POSIX shell.
+On Windows MSVC comes first because a library built by MinGW gcc may need MinGW's runtime DLLs on
+`PATH` to load.
+
+### Check that the core is used
+
+```powershell
+python -c "import hht; print(hht.backend())"
+```
+
+`core` means the compiled core serves the calls, `reference` means the NumPy code does. Start a new
+Python process after building: a running process checks for the library once, at its first call,
+and keeps that answer.
+
+To force a choice, set `HHT_CORE` before the call: `0` always uses NumPy, `1` requires the core
+and raises `RuntimeError` with the reason when it is missing, `auto` (the default) uses the core
+when it loads. `HHT_CORE=1` is also the quickest way to find out why `backend()` says
+`reference`:
+
+```powershell
+$env:HHT_CORE = "1"; python -c "import hht; hht.backend()"; Remove-Item Env:HHT_CORE
+```
+
+### When to rebuild
+
+* **After every change to `src/hht/_c`**, including a `git pull` or an upgrade of `hht` that brings
+  one. The loader refuses a library only when its interface version (ABI) differs; a library built
+  from older sources with the same ABI still loads and runs the old code. `pip` does not remove
+  the library on an upgrade, because it did not install it.
+* **On another operating system or processor architecture.** The library is native code for the
+  machine that built it.
+* **Not** for a new Python version as such: the library is loaded through `ctypes` and does not
+  depend on the Python ABI. An installation of `hht` into another Python's `site-packages` is a
+  new copy of the package, though, and needs its own build.
+
+### Troubleshooting
+
+| what you see | cause | what to do |
+|---|---|---|
+| `no C compiler found (set CC, or install gcc or clang)` | no MSVC and none of `$CC`, `gcc`, `clang`, `cc` on `PATH` | install a compiler from the table above, open a new terminal so that `PATH` is reloaded, build again |
+| `cl failed:` or `gcc failed:` followed by compiler output | the sources did not compile | the lines after it are the compiler's own messages; report them with the compiler version. Warnings alone do not fail the build unless `HHT_WERROR=1` is set |
+| `PermissionError` from the build | the package folder is not writable (a system Python) | use a virtual environment or an editable install |
+| `backend()` says `reference` right after a successful build | the same Python process checked before the build, or `HHT_CORE=0` is set | start a new process; unset `HHT_CORE` |
+| `HHT_CORE=1 but the compiled core is unavailable: not built (hhtcore.dll is missing)` | the library is not where the package looks | build it; if `HHT_LIBRARY` is set, it names the file loaded instead (meant for sanitizer builds), so unset it |
+| `... could not be loaded (...)` | the file exists but the system cannot load it: built for another architecture, or a MinGW build missing its runtime DLLs | build with MSVC on Windows, or with the compiler of this machine |
+| `... has ABI version N, expected M` | the library was built from other sources than the installed Python code | build again |
 
 ## The pipeline in five lines
 
@@ -116,7 +197,7 @@ being sensitive to the draw, so increase `n_ensemble` until the quantity you car
 changing.
 
 The costs below are those of the NumPy reference (`HHT_CORE=0`). With the compiled core built
-(`python -m hht._build_core`), `emd`, `eemd`, `ceemd` and `ceemdan` run 6 to 20 times faster and the
+([Install and build the compiled core](#install-and-build-the-compiled-core)), `emd`, `eemd`, `ceemd` and `ceemdan` run 6 to 20 times faster and the
 numba switch below no longer applies; see [compiled_core.md](compiled_core.md#speed).
 
 Cost: an ensemble run is `n_ensemble` decompositions (`ceemd`: twice the number of draws).

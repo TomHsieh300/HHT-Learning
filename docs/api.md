@@ -330,7 +330,31 @@ backend() -> str
 
 `"core"` when the compiled core serves calls, `"reference"` when the NumPy code does. The environment variable `HHT_CORE` decides: `auto` (default) uses the core when it is built, `0` never does, `1` requires it and
 raises `RuntimeError` (naming why: not built, cannot be loaded, or built for another version) instead of falling back.
-The choice is made at every call.
+The choice is made at every call; whether the library loads is checked once per process, at the first call, so a
+process that started before the build keeps answering `"reference"`.
+
+**Building the core.** `pip install` does not compile it. Build it once per installation:
+
+```powershell
+python -m hht._build_core
+```
+
+It needs a C compiler (MSVC through the Visual Studio Build Tools on Windows, else `$CC`, `gcc`, `clang` or
+`cc`), writes `_lib/hhtcore.dll` (`.so`, `.dylib`) into the installed package, prints that path, and exits with a
+nonzero status and the reason when it fails. Rebuild after any change to `src/hht/_c`, including an upgrade of
+`hht`: only a different interface (ABI) version is refused, so a library built from older sources with the same ABI
+still loads. Compilers to install, how to check the result, and the error messages with their fixes are in
+[user_guide.md](user_guide.md#install-and-build-the-compiled-core).
+
+**Environment variables.** All are optional:
+
+| variable | read by | effect |
+|---|---|---|
+| `HHT_CORE` | every public call | `auto` (default), `0` or `1`, as above; any other value raises `ValueError` |
+| `HHT_LIBRARY` | the loader and the build, at import | path of the library to load, and to write when building, instead of `_lib/hhtcore.*` (for sanitizer builds); a wrong path makes the core unavailable |
+| `HHT_NUMBA` | the NumPy reference | `1` compiles its spline with numba ([natural_cubic_spline](#natural_cubic_spline)); no effect on the core |
+| `HHT_WERROR` | `python -m hht._build_core` | `1` turns compiler warnings into errors |
+| `CC` | `python -m hht._build_core` | the compiler to try first after MSVC |
 
 ## Errors
 

@@ -38,7 +38,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-Optional speed-up, the compiled core: `python -m hht._build_core` compiles `src/hht/_c` with any C compiler (gcc, clang, or MSVC through the Visual Studio build tools) and the public functions then run their kernels on it, 6 to 20 times faster for `emd`, `eemd` and `ceemdan` ([docs/compiled_core.md](docs/compiled_core.md#speed) has the table). Without a compiler `pip install` works as before and everything runs on the NumPy code; `hht.backend()` says which one is in use and `HHT_CORE=0` or `1` forces it.
+Optional speed-up, the compiled core: `python -m hht._build_core` compiles `src/hht/_c` with any C compiler (gcc, clang, or MSVC through the Visual Studio build tools) and the public functions then run their kernels on it, 6 to 20 times faster for `emd`, `eemd` and `ceemdan` ([docs/compiled_core.md](docs/compiled_core.md#speed) has the table). Without a compiler `pip install` works as before and everything runs on the NumPy code; `hht.backend()` says which one is in use and `HHT_CORE=0` or `1` forces it. Which compiler to install, when to rebuild and what the error messages mean: [docs/user_guide.md](docs/user_guide.md#install-and-build-the-compiled-core).
 
 Optional speed-up of the reference: `pip install ".[fast]"` (from a checkout, as above; the name `hht` on PyPI is a different project) installs numba, and setting `HHT_NUMBA=1` compiles the spline's tridiagonal solve and its evaluation: 2.2 to 3.8 times faster end to end on the runs in [docs/bench_parallel.py](docs/bench_parallel.py), and that script compares the IMFs with `array_equal` (see [docs/api.md](docs/api.md#natural_cubic_spline)).
 

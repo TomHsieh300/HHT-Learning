@@ -2,6 +2,7 @@
 
 用單一入口 `decompose` 走完整條流程：選方法、取得 IMF、讀出頻率、建出頻譜。這是操作指南，不是推導；理論在[教材](../README.zh-TW.md#教材)，每個函式的規格在 [api.zh-TW.md](api.zh-TW.md)。方法比較、可重現性表、成本倍數與常見陷阱中的數字由 [demo_user_guide.py](demo_user_guide.py) 印出；平行與 numba 的計時由 [bench_parallel.py](bench_parallel.py) 印出；記憶體的數字則由隨附的公式算出。
 
+* [安裝與建置編譯式核心](#安裝與建置編譯式核心)
 * [五行完成整條流程](#五行完成整條流程)
 * [一個呼叫，四種方法](#一個呼叫四種方法)
 * [同一個訊號跑過四種方法](#同一個訊號跑過四種方法)
@@ -9,6 +10,77 @@
 * [可重現性與成本](#可重現性與成本)
 * [常見陷阱](#常見陷阱)
 * [重現這些數字](#重現這些數字)
+
+## 安裝與建置編譯式核心
+
+需要 Python 3.10 以上，執行時唯一的相依套件是 NumPy。在 checkout 中：
+
+```powershell
+pip install .            # 當成函式庫使用
+pip install -e ".[dev]"  # 開發用：editable 安裝，含 pytest 與 matplotlib
+```
+
+這樣每個函式都能用：沒有編譯式核心時，它們在 NumPy 程式碼上執行。編譯式核心讓 `emd`、`eemd`、`ceemd` 與
+`ceemdan` 快 6 到 20 倍（[compiled_core.zh-TW.md](compiled_core.zh-TW.md#速度)）。`pip install` 不會編譯它，
+安裝後要建置一次：
+
+```powershell
+python -m hht._build_core
+```
+
+成功時，指令會印出寫入的函式庫路徑，例如 `...\src\hht\_lib\hhtcore.dll`（Linux 是 `hhtcore.so`，macOS 是
+`hhtcore.dylib`）。它放在已安裝套件的 `_lib` 資料夾：editable 安裝時在 checkout 裡，否則在 `site-packages` 裡，
+所以那個資料夾必須可寫入（virtual environment 可以）。
+
+### C 編譯器
+
+| 系統 | 要安裝什麼 | 怎麼被找到 |
+|---|---|---|
+| Windows | Visual Studio Build Tools（或 Visual Studio），勾選工作負載「使用 C++ 的桌面開發」（Desktop development with C++），它會帶入元件「MSVC x64/x86 build tools」 | 透過 `vswhere` 找到，所以不需要 Developer Command Prompt；`PATH` 上已有 `cl` 時直接使用 |
+| Windows，沒有 MSVC | `PATH` 上的 gcc 或 clang（MinGW-w64、LLVM） | 在 MSVC 之後嘗試 |
+| macOS | Command Line Tools：`xcode-select --install` | `clang` / `cc` |
+| Linux | 發行版的 gcc，例如 `sudo apt install build-essential` | `gcc` |
+
+搜尋順序是 MSVC（僅 Windows），接著 `$CC`、`gcc`、`clang`、`cc`。要指定編譯器就設 `CC`：PowerShell 中
+`$env:CC = "clang"`，POSIX shell 中 `CC=clang python -m hht._build_core`。Windows 上先用 MSVC，是因為 MinGW gcc
+建出的函式庫可能要 `PATH` 上有 MinGW 的 runtime DLL 才能載入。
+
+### 確認有用到核心
+
+```powershell
+python -c "import hht; print(hht.backend())"
+```
+
+`core` 表示由編譯式核心服務呼叫，`reference` 表示由 NumPy 程式碼服務。建置後要開一個新的 Python process：
+執行中的 process 只在第一次呼叫時檢查一次函式庫，之後沿用那個答案。
+
+要強制指定，就在呼叫前設 `HHT_CORE`：`0` 一律用 NumPy；`1` 必須用核心，核心不在時丟出帶原因的
+`RuntimeError`；`auto`（預設）在核心能載入時使用它。`backend()` 回報 `reference` 時，`HHT_CORE=1` 也是查出原因最快的方法：
+
+```powershell
+$env:HHT_CORE = "1"; python -c "import hht; hht.backend()"; Remove-Item Env:HHT_CORE
+```
+
+### 什麼時候要重新建置
+
+* **每次 `src/hht/_c` 有變動之後**，包含帶來變動的 `git pull` 或 `hht` 升級。載入器只在介面版本（ABI）不同時
+  拒絕函式庫；用舊原始碼建出、ABI 相同的函式庫仍會載入，執行的是舊程式碼。升級時 `pip` 不會移除函式庫，
+  因為它不是 `pip` 安裝的。
+* **換到另一個作業系統或處理器架構時。** 函式庫是建置它的那台機器的原生程式碼。
+* **換新的 Python 版本本身不需要**：函式庫透過 `ctypes` 載入，不依賴 Python 的 ABI。不過把 `hht` 裝進另一個
+  Python 的 `site-packages` 是套件的新副本，需要另外建置。
+
+### 疑難排解
+
+| 看到什麼 | 原因 | 怎麼處理 |
+|---|---|---|
+| `no C compiler found (set CC, or install gcc or clang)` | 沒有 MSVC，`PATH` 上也沒有 `$CC`、`gcc`、`clang`、`cc` | 依上表安裝編譯器，開新的終端機讓 `PATH` 重新載入，再建置一次 |
+| `cl failed:` 或 `gcc failed:`，後面接著編譯器輸出 | 原始碼沒有編譯成功 | 後面幾行是編譯器自己的訊息，回報時附上編譯器版本。只有警告不會讓建置失敗，除非設了 `HHT_WERROR=1` |
+| 建置時出現 `PermissionError` | 套件資料夾不可寫入（系統的 Python） | 改用 virtual environment 或 editable 安裝 |
+| 建置成功後 `backend()` 仍回報 `reference` | 同一個 Python process 在建置前就檢查過，或設了 `HHT_CORE=0` | 開新的 process；取消 `HHT_CORE` |
+| `HHT_CORE=1 but the compiled core is unavailable: not built (hhtcore.dll is missing)` | 函式庫不在套件找的位置 | 建置它；若設了 `HHT_LIBRARY`，它指定的是改為載入的檔案（供 sanitizer build 使用），請取消 |
+| `... could not be loaded (...)` | 檔案存在但系統無法載入：為另一種架構所建，或 MinGW 的 build 缺 runtime DLL | Windows 上用 MSVC 建置，或用這台機器的編譯器建置 |
+| `... has ABI version N, expected M` | 函式庫與已安裝的 Python 程式碼來自不同的原始碼 | 重新建置 |
 
 ## 五行完成整條流程
 
@@ -89,7 +161,7 @@ h = marginal_spectrum(hs)                                         # 各頻率上
 
 結果要被引用時一定要給 `seed`，並同時報告 `n_ensemble` 與 `noise_std`。在只有幾秒的訊號上，不同 seed 之間出現這種大小的差異，表示雜訊輔助的方法對 draw 很敏感，所以要增加 `n_ensemble`，直到你在意的量不再變動為止。
 
-以下的成本是 NumPy reference（`HHT_CORE=0`）的成本。建好編譯式核心（`python -m hht._build_core`）後，`emd`、`eemd`、`ceemd` 與 `ceemdan` 快 6 到 20 倍，下面的 numba 開關也不再適用；見 [compiled_core.zh-TW.md](compiled_core.zh-TW.md#速度)。
+以下的成本是 NumPy reference（`HHT_CORE=0`）的成本。建好編譯式核心（見[安裝與建置編譯式核心](#安裝與建置編譯式核心)）後，`emd`、`eemd`、`ceemd` 與 `ceemdan` 快 6 到 20 倍，下面的 numba 開關也不再適用；見 [compiled_core.zh-TW.md](compiled_core.zh-TW.md#速度)。
 
 成本：ensemble 執行就是 `n_ensemble` 次分解（`ceemd` 是 draw 數的兩倍）。在這個 2000 個樣本、`n_ensemble=30` 的訊號上，`eemd` 與 `ceemd` 約為 `emd` 的 36 倍與 37 倍時間，`ceemdan` 約 63 倍（印出這些數字的那台機器上分別是 0.01 秒、0.37 秒、0.38 秒與 0.65 秒；倍數可作參考，秒數不能）。spline 求解器是 Python 迴圈，所以成本隨紀錄長度增加。
 
