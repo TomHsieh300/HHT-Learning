@@ -224,10 +224,83 @@ ensemble 有幫助（$`\sigma=0.2`$ 時 0.35 → 0.50–0.54），但頻譜仍�
 
 ---
 
-## 8. 實務注意事項與陷阱
+## 8. Post-processing：讓平均結果重新成為 IMF
+
+**為什麼平均不是 IMF。** 每次 trial 的第 $`k`$ 個 IMF 都是 IMF，但雜訊會讓同一個時間尺度在
+各次 trial 之間落到相鄰的不同列，而且不同 trial 的極值位置也不同。這種列的平均帶有小的
+riding wave：極大值在零以下、極小值在零以上，極值數多於零交越數。CEEMDAN 的 mode 是兩個
+平均後 residue 的差，也有同樣的問題。Hilbert transform 以 IMF 為前提，不是 IMF 的列給出的
+瞬時頻率品質較差。
+
+**Post-processing EMD。** Hsieh & Chou（2020，第 3 節）與 Su et al.（2015，第 3.3 節）在
+CEEMD 之後接一次 post-processing EMD。下面的做法是 [`postprocess`](_realtime.py) 對兩篇論文
+描述的解讀；它是教材的輔助函式，不屬於 `hht.eemd` 或 `hht.ceemdan`。給定由快到慢的列
+$`c_1,\dots,c_K`$ 與 $`s_0=0`$：
+
+```math
+y_k=c_k+s_{k-1},\qquad \hat c_k=y_k\text{ 的第一個 IMF},\qquad s_k=y_k-\hat c_k,
+\qquad k=1,\dots,K,
+```
+
+最後的 $`s_K`$ 另外回傳成一列 $`\hat c_{K+1}`$。每一列只保留「自己加上較快各列留下的部分」
+中最快的 IMF，其餘較慢的都往下帶。因此帶有較快 mode 洩漏的列會保留那個洩漏，它本來的
+mode 移到下一列，輸出共 $`K+1`$ 列。各列的總和仍與輸入完全相同（習題 6）：
+
+```math
+\sum_{k=1}^{K+1}\hat c_k=\sum_{k=1}^{K}c_k .
+```
+
+**在 E1 上量測**（E8；100 次分解、seed 1，即第 1 節的那幾次執行）。「gap」是
+$`\lvert\text{極值數}-\text{零交越數}\rvert`$，IMF 的 gap 至多為 1；「錯號」計算在零或零以下的
+極大值加上在零或零以上的極小值，IMF 的錯號為 0。兩者都是所有列的總和：
+
+| 方法 | 列數 | gap | 錯號 | rms(處理後總和 − 處理前總和) |
+|---|---|---|---|---|
+| EEMD | 9 → 10 | 314 → 34 | 158 → 16 | 1.5e-16 |
+| CEEMD | 9 → 10 | 367 → 60 | 183 → 29 | 1.6e-16 |
+| CEEMDAN | 8 → 9 | 528 → 81 | 263 → 39 | 1.3e-16 |
+
+EEMD 逐列的結果（第 8、9 列是第 3 節提到的補零）：
+
+| 列 | gap 前 → 後 | 與爆發的 corr 前 → 後 | 與慢速 tone 的 corr 前 → 後 |
+|---|---|---|---|
+| 1 | 161 → 16 | 0.942 → 0.938 | −0.004 → −0.005 |
+| 2 | 94 → 3 | 0.989 → 0.989 | 0.003 → 0.000 |
+| 3 | 55 → 11 | 0.008 → 0.022 | 0.190 → 0.020 |
+| 4 | 0 → 0 | −0.002 → −0.002 | 0.997 → 0.995 |
+| 5 | 0 → 1 | −0.002 → −0.002 | 0.866 → 0.840 |
+| 10 | （新增）→ 2 | （新增）→ −0.000 | （新增）→ 0.001 |
+
+四點觀察：
+
+* IMF 條件成立的程度大幅提高，但不是處處成立：gap 降為原來的 1/6 到 1/9，沒有降到零。
+  每個 $`\hat c_k`$ 都來自 `emd`，而它的 sifting 在達到 SD 門檻時停止，所以它回傳的 IMF
+  本身也只是接近 IMF（習題 7）。
+* 總和保持到 rounding 等級，所以第 3–5 節的重建性質在 post-processing 之後依然成立。
+* 大的列幾乎不變：爆發所在的列與主要的慢速 tone 列，相關係數的變化至多 0.004。
+  Post-processing **不能**修好 mode mixing，那是雜訊的工作。
+* 小的列會改變。EEMD 的第 3 列失去了慢速 tone 的洩漏（0.190 → 0.020）。CEEMDAN 第 3 列與
+  爆發的相關係數由 0.194 升到 0.305，第 6 列與慢速 tone 的由 0.615 降到 0.193。最後還多出
+  一列（EEMD 的 rms 為 0.009）。小的列是被重新分配，而不是被清乾淨，所以 post-processing
+  前後都要小心解讀它們。
+
+當每一列接下來都要做 Hilbert transform 時（例如 [realtime_hht.zh-TW.md](realtime_hht.zh-TW.md)
+第 8 節重複的 CEEMD），就使用 post-processing。只做一次，並回報有做（習題 7 說明為什麼做第二次會
+改變結果）。
+
+```python
+from _realtime import postprocess        # docs/_realtime.py
+res = eemd(x, t, n_ensemble=100, seed=1)
+rows = postprocess(res.imfs, t)           # (n_imfs + 1, N)；rows.sum(0) == res.imfs.sum(0)
+```
+
+---
+
+## 9. 實務注意事項與陷阱
 
 1. **平均後的 IMF 不保證仍是 IMF。** IMF 的平均不一定滿足極值／零交越條件，
-   CEEMDAN 的 mode 則是平均後 residue 的差。在信任瞬時頻率之前，先跑 `hilbert_spectrum` 並看 `dropped`
+   CEEMDAN 的 mode 則是平均後 residue 的差。第 8 節量測了這一點，以及減輕它的
+   post-processing EMD。在信任瞬時頻率之前，先跑 `hilbert_spectrum` 並看 `dropped`
    （[hilbert_spectrum.zh-TW.md](hilbert_spectrum.zh-TW.md) 的 8.1 節）。
 2. **回報設定。** `n_ensemble`、`noise_std`、`seed`、使用哪種方法與 `max_imfs`。
    與 EMD 不同，結果是隨機的。
@@ -251,7 +324,7 @@ ensemble 有幫助（$`\sigma=0.2`$ 時 0.35 → 0.50–0.54），但頻譜仍�
 
 ---
 
-## 9. 習題
+## 10. 習題
 
 1. 對您自己的訊號重現第 3 節的 $`1/\sqrt n`$ 定律，並確認 $`\epsilon`$ 是線性進入的。
 2. 在 E1 中，保持 $`\epsilon=0.2`$，把爆發振幅從 0.5 降到 0.1。
@@ -259,10 +332,14 @@ ensemble 有幫助（$`\sigma=0.2`$ 時 0.35 → 0.50–0.54），但頻譜仍�
 3. 解釋為什麼 $`(x+w)+(x-w)=2x`$ 能給出精確重建，卻**不會**讓 $`x-w`$ 的 IMF 等於 $`x+w`$ 的 IMF 的負值。
 4. 由 CEEMDAN 的遞迴式證明 $`\sum_{k\le K}d_k=x-r_K`$。
 5. 以 `n_ensemble=1` 執行 `ceemdan`。得到什麼？與加上同樣雜訊後直接用 `emd` 有何不同？
+6. 證明第 8 節的 post-processing 不論 EMD 對每個 $`y_k`$ 回傳什麼，都保持各列的總和。
+   並在完全不是 IMF 的列（例如白雜訊）上驗算。
+7. 對一個 1 Hz 的 tone 做 post-processing，再對 E8 已經 post-process 過的 EEMD 做第二次。
+   Post-processing 是 idempotent 的嗎？為什麼？
 
 ---
 
-## 10. 解答
+## 11. 解答
 
 本節所有數字皆來自以同一份 `hht` 程式碼與第 1 節 E1 訊號（$`\mathrm{std}(x)=1.072`$，100 Hz 取樣、20 s）執行的短腳本。
 
@@ -408,9 +485,45 @@ d_1=x-r_1=h_1-v .
 結構上的差別就是上面推導的：`ceemdan` 不會把注入的雜訊留在 mode 中，`emd(x + v)` 會，
 而且 mode 數量不同（8 對 5）。CEEMDAN 的統計效益只有在 $`n`$ 大到讓平均收斂時才出現（第 6.2 節）。
 
+### 習題 6
+
+**證明。** 依定義 $`s_k=y_k-\hat c_k`$，所以對每個 $`k`$ 都有 $`\hat c_k+s_k=y_k=c_k+s_{k-1}`$。
+對 $`k=1,\dots,K`$ 求和：
+
+```math
+\sum_{k=1}^{K}\hat c_k+\sum_{k=1}^{K}s_k=\sum_{k=1}^{K}c_k+\sum_{k=0}^{K-1}s_k
+\quad\Longrightarrow\quad
+\sum_{k=1}^{K}\hat c_k+s_K=\sum_{k=1}^{K}c_k+s_0 .
+```
+
+因為 $`s_0=0`$ 且 $`\hat c_{K+1}=s_K`$，這就是 $`\sum_{k=1}^{K+1}\hat c_k=\sum_kc_k`$。
+推導只用到 $`s_k`$ 的定義，沒用到 $`\hat c_k`$ 是什麼：即使 EMD 回傳的 IMF 品質很差，
+或根本沒有 IMF（$`\hat c_k=0`$，這是 `postprocess` 在 $`y_k`$ 沒有 IMF 時的做法），總和仍然保持。
+
+**驗算。** 對 E8 的 EEMD（9 列 → 10 列），兩個總和相差 $`1.5\times10^{-16}`$ rms。
+對 4 列白雜訊（seed 6），它們不是 IMF，輸出為 5 列，總和相差 $`2.6\times10^{-16}`$ rms。
+
+### 習題 7
+
+**一個 tone。** 1 Hz 的 cosine 是精確的 IMF，`emd` 把它原封不動地當成唯一的 IMF 回傳。
+Post-processing 給出兩列：tone 本身（差為 0.0）與一個空的最後一列（rms 0.0）。精確的 IMF 是不動點。
+
+**E8 的 EEMD 做兩次。** 第一次把 9 列變成 10 列，第二次變成 11 列。第二次改變了每一個非空的列：
+
+| 列 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 10 |
+|---|---|---|---|---|---|---|---|---|
+| 第一次後的 rms | 0.064 | 0.099 | 0.009 | 0.914 | 0.181 | 0.008 | 0.014 | 0.009 |
+| rms(第二次 − 第一次) | 0.0041 | 0.0035 | 0.0031 | 0.0116 | 0.0077 | 0.0059 | 0.0075 | 0.0089 |
+
+並多出 rms 為 $`4.2\times10^{-3}`$ 的第 11 列。所以 post-processing **不是** idempotent。
+原因在停止準則：$`\hat c_1`$ 是 `emd` 回傳的第一個 IMF，它的 sifting 在 SD 準則達成時就停止，
+而不是在 mean envelope 恰為零時。對第一次的第 1 列再跑 `emd` 會繼續 sifting，回傳 8 個 IMF，
+其中第一個與第 1 列相差 0.0041 rms，正是表中的變化。每做一次也會多一列。
+Post-processing 只做一次，並與其他設定一起回報（第 9 節第 2 點）。
+
 ---
 
-## 11. 參考文獻
+## 12. 參考文獻
 
 * Z. Wu, N. E. Huang, "Ensemble empirical mode decomposition: a noise-assisted data analysis method," *Adv. Adapt. Data Anal.* **1**(1), 1–41 (2009). doi:10.1142/S1793536909000047
 * J.-R. Yeh, J.-S. Shieh, N. E. Huang, "Complementary ensemble empirical mode decomposition: a novel noise enhanced data analysis method," *Adv. Adapt. Data Anal.* **2**(2), 135–156 (2010). doi:10.1142/S1793536910000422
@@ -419,3 +532,5 @@ d_1=x-r_1=h_1-v .
 * Z. Wu, N. E. Huang, "A study of the characteristics of white noise using the empirical mode decomposition method," *Proc. R. Soc. Lond. A* **460**, 1597–1611 (2004). doi:10.1098/rspa.2003.1221
 * P. Flandrin, G. Rilling, P. Gonçalves, "Empirical mode decomposition as a filter bank," *IEEE Signal Process. Lett.* **11**(2), 112–114 (2004). doi:10.1109/LSP.2003.821662
 * G. Rilling, P. Flandrin, "One or two frequencies? The empirical mode decomposition answers," *IEEE Trans. Signal Process.* **56**(1), 85–95 (2008). doi:10.1109/TSP.2007.906771
+* H.-E. Hsieh, Y. Chou, "Phase-resolved analyses of mHz quasi-periodic oscillations in 4U 1636-53 using Hilbert-Huang transform," *ApJ* (2020). [arXiv:2008.09321](https://arxiv.org/abs/2008.09321)
+* Y.-H. Su, Y. Chou, C.-P. Hu, T.-C. Yang, "Characterizing intermittency of 4-Hz quasi-periodic oscillation in XTE J1550-564 using Hilbert-Huang transform," *ApJ* **815**, 74 (2015). [arXiv:1510.09122](https://arxiv.org/abs/1510.09122)

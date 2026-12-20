@@ -19,7 +19,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from hht import ceemdan, eemd, emd, hilbert_spectrum, marginal_spectrum  # noqa: E402
+sys.path.insert(0, str(ROOT / "docs"))
+
+from _realtime import postprocess  # noqa: E402
+from hht import ceemdan, eemd, emd, find_extrema, hilbert_spectrum, marginal_spectrum  # noqa: E402
 
 OUT = ROOT / "docs" / "figures"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -158,6 +161,35 @@ def e7_noisy_tone_spectrum():
         print(f"   {sig:6.1f} " + " ".join(f"{c:>14s}" for c in cells))
 
 
+# ------------------------------------------------------------------ E8
+def imf_gap(h):
+    """|#extrema - #zero crossings| of one row (0 or 1 for an IMF)."""
+    mx, mn = find_extrema(h)
+    return abs(int(mx.size + mn.size) - int(np.sum(h[:-1] * h[1:] < 0)))
+
+
+def wrong_sign(h):
+    """Number of maxima at or below zero plus minima at or above zero (0 for an IMF)."""
+    mx, mn = find_extrema(h)
+    return int(np.sum(h[mx] <= 0) + np.sum(h[mn] >= 0))
+
+
+def e8_postprocess():
+    print("== E8: post-processing EMD of the E1 ensembles (n = 100 decompositions, seed 1)")
+    runs = {k: v() for k, v in methods(X, T, 100, 1).items() if k != "EMD"}
+    for name, r in runs.items():
+        p = postprocess(r.imfs, T)
+        print(f"   {name}: rows {r.imfs.shape[0]} -> {p.shape[0]}, "
+              f"rms(sum after - sum before) = {np.sqrt(np.mean((p.sum(0) - r.imfs.sum(0)) ** 2)):.1e}, "
+              f"total |#extrema - #zc| {sum(map(imf_gap, r.imfs))} -> {sum(map(imf_gap, p))}, "
+              f"wrong-sign extrema {sum(map(wrong_sign, r.imfs))} -> {sum(map(wrong_sign, p))}")
+        for k in range(p.shape[0]):
+            before = (f"{imf_gap(r.imfs[k]):4d} {wrong_sign(r.imfs[k]):4d} {corr(r.imfs[k], BURST):+7.3f} "
+                      f"{corr(r.imfs[k], LOW):+7.3f}") if k < r.imfs.shape[0] else " " * 28
+            print(f"     row {k + 1:2d}  before gap/wrong/burst/slow {before}   after {imf_gap(p[k]):4d} "
+                  f"{wrong_sign(p[k]):4d} {corr(p[k], BURST):+7.3f} {corr(p[k], LOW):+7.3f}")
+
+
 if __name__ == "__main__":
     e1_mode_mixing()
     e2_reconstruction()
@@ -166,4 +198,5 @@ if __name__ == "__main__":
     e5_close_tones()
     e6_noise_filter_bank()
     e7_noisy_tone_spectrum()
+    e8_postprocess()
     print("figures ->", OUT)

@@ -253,7 +253,7 @@ average of its 3σ lower limit (mean minus three standard deviations).
 [`repeat_ceemd`](_realtime.py) rebuilds this for a window from the descriptions in the papers, with [`postprocess`](_realtime.py) for the
 post-processing EMD (from the fastest component to the slowest, the first IMF of the component plus what the
 faster ones left over is kept, and the rest is carried on; what remains after the last component is one more
-row, so nothing is lost). Every repeat chooses its IMF by continuity with the same previous median, and the
+row, so nothing is lost; [ensemble_emd.md](ensemble_emd.md), section 8, explains and measures it). Every repeat chooses its IMF by continuity with the same previous median, and the
 noise of repeat $`r`$ is the $`r`$-th child of one `SeedSequence`, so a run is reproducible and no two
 repeats share a draw. [`realtime_ceemd.py`](solutions/realtime_ceemd.py) prints the numbers below.
 

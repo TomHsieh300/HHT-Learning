@@ -262,13 +262,96 @@ stands: always compare against noise-only surrogates.
 
 ---
 
-## 8. Practical notes and pitfalls
+## 8. Post-processing: making the averages IMFs again
+
+**Why an average is not an IMF.** Every trial's $`k`$-th IMF is an IMF, but the
+noise moves a given time scale between neighbouring rows from trial to trial,
+and the extrema of different trials sit at different times. The average of such
+rows carries small riding waves: maxima below zero, minima above zero, and more
+extrema than zero crossings. A CEEMDAN mode is a difference of two averaged
+residues and has the same problem. The Hilbert transform assumes IMFs, so a row
+that is not one gives a poor instantaneous frequency.
+
+**The post-processing EMD.** Hsieh & Chou (2020, section 3) and Su et al.
+(2015, section 3.3) follow CEEMD with a post-processing EMD. The scheme below is
+how [`postprocess`](_realtime.py) reads their description; it is a helper of the
+tutorials and is not part of `hht.eemd` or `hht.ceemdan`. Given the rows
+$`c_1,\dots,c_K`$, fastest first, and $`s_0=0`$:
+
+```math
+y_k=c_k+s_{k-1},\qquad \hat c_k=\text{first IMF of }y_k,\qquad s_k=y_k-\hat c_k,
+\qquad k=1,\dots,K,
+```
+
+and $`s_K`$ is returned as one more row, $`\hat c_{K+1}`$. Each row keeps only
+the fastest IMF of itself plus what the faster rows left over, and everything
+slower is carried down. A row that held a leak of a faster mode therefore keeps
+the leak, its own mode moves into the next row, and the output has $`K+1`$ rows.
+The rows still add up to the input exactly (exercise 6):
+
+```math
+\sum_{k=1}^{K+1}\hat c_k=\sum_{k=1}^{K}c_k .
+```
+
+**Measured on E1** (E8; 100 decompositions, seed 1, the runs of section 1).
+"Gap" is $`\lvert\#\text{extrema}-\#\text{zero crossings}\rvert`$, which is at
+most 1 for an IMF, and "wrong sign" counts maxima at or below zero plus minima
+at or above zero, which is 0 for an IMF. Both are summed over all rows:
+
+| method | rows | gap | wrong sign | rms(sum after − sum before) |
+|---|---|---|---|---|
+| EEMD | 9 → 10 | 314 → 34 | 158 → 16 | 1.5e-16 |
+| CEEMD | 9 → 10 | 367 → 60 | 183 → 29 | 1.6e-16 |
+| CEEMDAN | 8 → 9 | 528 → 81 | 263 → 39 | 1.3e-16 |
+
+Row by row for EEMD (rows 8 and 9 are the zero padding of section 3):
+
+| row | gap before → after | corr with burst before → after | corr with slow tone before → after |
+|---|---|---|---|
+| 1 | 161 → 16 | 0.942 → 0.938 | −0.004 → −0.005 |
+| 2 | 94 → 3 | 0.989 → 0.989 | 0.003 → 0.000 |
+| 3 | 55 → 11 | 0.008 → 0.022 | 0.190 → 0.020 |
+| 4 | 0 → 0 | −0.002 → −0.002 | 0.997 → 0.995 |
+| 5 | 0 → 1 | −0.002 → −0.002 | 0.866 → 0.840 |
+| 10 | (new) → 2 | (new) → −0.000 | (new) → 0.001 |
+
+Four observations:
+
+* The IMF condition is met far more often, but not everywhere: the gap falls by
+  a factor of 6 to 9 and does not reach zero. Each $`\hat c_k`$ comes from
+  `emd`, whose sifting stops at the SD threshold, so the IMF it returns is
+  itself only close to an IMF (exercise 7).
+* The sum is kept to rounding, so the reconstruction properties of
+  sections 3–5 survive post-processing.
+* The large rows hardly change: the burst rows and the main slow-tone row move
+  by at most 0.004 in correlation. Post-processing does **not** cure mode
+  mixing; that is the job of the noise.
+* The small rows do change. In EEMD row 3 loses its slow-tone leak
+  (0.190 → 0.020). In CEEMDAN row 3's correlation with the burst rises from
+  0.194 to 0.305 and row 6's with the slow tone falls from 0.615 to 0.193. A
+  last row appears (rms 0.009 for EEMD). Small rows are rearranged, not
+  cleaned, so read them with care after post-processing as well as before.
+
+Use post-processing when each row goes on to a Hilbert transform, as in the
+repeated CEEMD of [realtime_hht.md](realtime_hht.md), section 8. Run it once and
+report that it was run (exercise 7 shows why a second pass changes the result).
+
+```python
+from _realtime import postprocess        # docs/_realtime.py
+res = eemd(x, t, n_ensemble=100, seed=1)
+rows = postprocess(res.imfs, t)           # (n_imfs + 1, N); rows.sum(0) == res.imfs.sum(0)
+```
+
+---
+
+## 9. Practical notes and pitfalls
 
 1. **Averaged IMFs are not guaranteed to be IMFs.** An average of IMFs
    need not satisfy the extrema/zero-crossing condition, and a CEEMDAN mode is a
-   difference of averaged residues. Run `hilbert_spectrum` and watch `dropped`
-   (section 8.1 of [hilbert_spectrum.md](hilbert_spectrum.md)) before trusting
-   instantaneous frequencies.
+   difference of averaged residues. Section 8 measures this and the
+   post-processing EMD that reduces it. Run `hilbert_spectrum` and watch
+   `dropped` (section 8.1 of [hilbert_spectrum.md](hilbert_spectrum.md)) before
+   trusting instantaneous frequencies.
 2. **Report the settings.** `n_ensemble`, `noise_std`, `seed`, which method, and
    `max_imfs`. Unlike EMD, the result is random.
 3. **`noise_std` is relative.** For EEMD/CEEMD it is a fraction of
@@ -295,7 +378,7 @@ stands: always compare against noise-only surrogates.
 
 ---
 
-## 9. Exercises
+## 10. Exercises
 
 1. Reproduce the $`1/\sqrt n`$ law of section 3 for a signal of your own and check
    that $`\epsilon`$ enters linearly.
@@ -307,10 +390,15 @@ stands: always compare against noise-only surrogates.
 4. Show from the CEEMDAN recursion that $`\sum_{k\le K}d_k=x-r_K`$.
 5. Run `ceemdan` with `n_ensemble=1`. What do you get, and how does it differ
    from `emd` with the same noise added?
+6. Show that the post-processing of section 8 keeps the sum of the rows,
+   whatever EMD returns for each $`y_k`$. Check it on rows that are not IMFs at
+   all, such as white noise.
+7. Post-process a 1 Hz tone, and post-process the post-processed EEMD of E8 a
+   second time. Is post-processing idempotent? Why or why not?
 
 ---
 
-## 10. Solutions
+## 11. Solutions
 
 All numbers in this section come from short scripts run with the same `hht`
 code and the E1 signal of section 1 ($`\mathrm{std}(x)=1.072`$, 20 s at 100 Hz).
@@ -487,9 +575,51 @@ not leave the injected noise in the modes, `emd(x + v)` does, and the mode
 counts differ (8 against 5). The statistical benefit of CEEMDAN comes only when
 $`n`$ is large enough for the averages to converge (section 6.2).
 
+### Exercise 6
+
+**Proof.** By definition $`s_k=y_k-\hat c_k`$, so $`\hat c_k+s_k=y_k=c_k+s_{k-1}`$
+for every $`k`$. Summing over $`k=1,\dots,K`$,
+
+```math
+\sum_{k=1}^{K}\hat c_k+\sum_{k=1}^{K}s_k=\sum_{k=1}^{K}c_k+\sum_{k=0}^{K-1}s_k
+\quad\Longrightarrow\quad
+\sum_{k=1}^{K}\hat c_k+s_K=\sum_{k=1}^{K}c_k+s_0 .
+```
+
+With $`s_0=0`$ and $`\hat c_{K+1}=s_K`$ this is $`\sum_{k=1}^{K+1}\hat c_k=\sum_kc_k`$.
+The argument uses only the definition of $`s_k`$, not what $`\hat c_k`$ is: the
+sum is kept even if EMD returned a poor IMF, or none ($`\hat c_k=0`$, which
+`postprocess` uses when $`y_k`$ has no IMF).
+
+**Check.** On the EEMD of E8 (9 rows → 10) the sums differ by
+$`1.5\times10^{-16}`$ rms. On 4 rows of white noise (seed 6), which are not IMFs,
+the output has 5 rows and the sums differ by $`2.6\times10^{-16}`$ rms.
+
+### Exercise 7
+
+**A tone.** A 1 Hz cosine is an exact IMF, and `emd` returns it unchanged as
+its only IMF. Post-processing gives two rows: the tone itself (difference 0.0)
+and an empty last row (rms 0.0). An exact IMF is a fixed point.
+
+**The EEMD of E8, twice.** The first pass turns 9 rows into 10, the second into
+11. The second pass changes every non-empty row:
+
+| row | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 10 |
+|---|---|---|---|---|---|---|---|---|
+| rms after the first pass | 0.064 | 0.099 | 0.009 | 0.914 | 0.181 | 0.008 | 0.014 | 0.009 |
+| rms(second − first) | 0.0041 | 0.0035 | 0.0031 | 0.0116 | 0.0077 | 0.0059 | 0.0075 | 0.0089 |
+
+and adds an 11th row of rms $`4.2\times10^{-3}`$. So post-processing is **not**
+idempotent. The reason is the stopping rule: $`\hat c_1`$ is the first IMF that
+`emd` returned, and its sifting stopped once the SD criterion was met, not when
+the mean envelope was exactly zero. Running `emd` on row 1 of the first pass
+sifts further and returns 8 IMFs; the first differs from row 1 by 0.0041 rms,
+exactly the change in the table. Every pass also appends one row. Run the
+post-processing once, and state it with the other settings (section 9, note 2).
+
 ---
 
-## 11. References
+## 12. References
 
 * Z. Wu, N. E. Huang, "Ensemble empirical mode decomposition: a noise-assisted data analysis method," *Adv. Adapt. Data Anal.* **1**(1), 1–41 (2009). doi:10.1142/S1793536909000047
 * J.-R. Yeh, J.-S. Shieh, N. E. Huang, "Complementary ensemble empirical mode decomposition: a novel noise enhanced data analysis method," *Adv. Adapt. Data Anal.* **2**(2), 135–156 (2010). doi:10.1142/S1793536910000422
@@ -498,3 +628,5 @@ $`n`$ is large enough for the averages to converge (section 6.2).
 * Z. Wu, N. E. Huang, "A study of the characteristics of white noise using the empirical mode decomposition method," *Proc. R. Soc. Lond. A* **460**, 1597–1611 (2004). doi:10.1098/rspa.2003.1221
 * P. Flandrin, G. Rilling, P. Gonçalves, "Empirical mode decomposition as a filter bank," *IEEE Signal Process. Lett.* **11**(2), 112–114 (2004). doi:10.1109/LSP.2003.821662
 * G. Rilling, P. Flandrin, "One or two frequencies? The empirical mode decomposition answers," *IEEE Trans. Signal Process.* **56**(1), 85–95 (2008). doi:10.1109/TSP.2007.906771
+* H.-E. Hsieh, Y. Chou, "Phase-resolved analyses of mHz quasi-periodic oscillations in 4U 1636-53 using Hilbert-Huang transform," *ApJ* (2020). [arXiv:2008.09321](https://arxiv.org/abs/2008.09321)
+* Y.-H. Su, Y. Chou, C.-P. Hu, T.-C. Yang, "Characterizing intermittency of 4-Hz quasi-periodic oscillation in XTE J1550-564 using Hilbert-Huang transform," *ApJ* **815**, 74 (2015). [arXiv:1510.09122](https://arxiv.org/abs/1510.09122)

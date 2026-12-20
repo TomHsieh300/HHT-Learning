@@ -213,7 +213,7 @@ the field now regards HHT as one member of a family.
 3. **Expect settings to matter.** Stopping criteria, boundary handling and noise
    level change the output; always report them.
 4. **Noise assistance fixes one thing.** It reduces mode mixing; it does not fix
-   close tones or noise in the data ([ensemble_emd.md](ensemble_emd.md), sections 7–8).
+   close tones or noise in the data ([ensemble_emd.md](ensemble_emd.md), sections 7 and 9).
 5. **Know the alternatives.** If EMD's lack of guarantees matters for your
    conclusion, a method from section 6 with a theory behind it may be better.
 

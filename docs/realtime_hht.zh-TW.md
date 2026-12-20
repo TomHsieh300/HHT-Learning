@@ -206,7 +206,7 @@ mean amplitude 高於其 3σ 下限（mean 減三個 standard deviation）的時
 
 [`repeat_ceemd`](_realtime.py) 依論文的描述為一個 window 重建這件事，[`postprocess`](_realtime.py) 負責 post-processing EMD
 （從最快的 component 到最慢的，保留「該 component 加上較快者留下的部分」的第一個 IMF，其餘往下一個 component
-帶；最後剩下的多放成一列，所以沒有東西遺失）。每次 repeat 都用與同一個上一個 median 的連續性來選 IMF，第 $`r`$
+帶；最後剩下的多放成一列，所以沒有東西遺失；說明與量測見 [ensemble_emd.zh-TW.md](ensemble_emd.zh-TW.md) 第 8 節）。每次 repeat 都用與同一個上一個 median 的連續性來選 IMF，第 $`r`$
 次 repeat 的雜訊是同一個 `SeedSequence` 的第 $`r`$ 個子序列，所以一次執行可以重現，也沒有兩次 repeat 共用同一組抽樣。
 下面的數字由 [`realtime_ceemd.py`](solutions/realtime_ceemd.py) 印出。
 

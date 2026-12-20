@@ -11,6 +11,8 @@ Signal: the E1 signal of section 1 (1.5 cos(2 pi 0.5 t) + 0.5 cos(2 pi 12 t) on 
        does not give the seed; the seed matching the quoted counts is marked in the output).
   Ex4  n_ensemble=20, seed=5.
   Ex5  n_ensemble=1, seed=2; v rebuilt from the library's own noise-mode recipe.
+  Ex6  the EEMD of E8 (n_ensemble=100, seed 1), and 4 rows of white noise from seed 6.
+  Ex7  a 1 Hz tone, and the EEMD of E8 post-processed twice.
 """
 
 from __future__ import annotations
@@ -22,7 +24,9 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "docs"))
 
+from _realtime import postprocess  # noqa: E402
 from hht import ceemdan, eemd, emd  # noqa: E402
 
 FS = 100.0
@@ -148,7 +152,35 @@ def ex5():
               f"best corr slow {best(c100.imfs, LOW):.3f}")
 
 
+def ex6():
+    r = eemd(X, T, n_ensemble=100, seed=1)
+    p = postprocess(r.imfs, T)
+    print(f"[Ex6] EEMD seed 1: rows {r.imfs.shape[0]} -> {p.shape[0]}, "
+          f"rms(sum after - sum before) = {rms(p.sum(0) - r.imfs.sum(0)):.1e}")
+    rows = np.random.default_rng(6).standard_normal((4, N))
+    q = postprocess(rows, T)
+    print(f"[Ex6] 4 rows of white noise: rows {rows.shape[0]} -> {q.shape[0]}, "
+          f"rms(sum after - sum before) = {rms(q.sum(0) - rows.sum(0)):.1e}")
+
+
+def ex7():
+    tone = np.cos(2 * np.pi * 1.0 * T)
+    pt = postprocess(tone[None, :], T)
+    print(f"[Ex7] tone: rows {pt.shape[0]}, rms(row 1 - tone) = {rms(pt[0] - tone):.1e}, rms(row 2) = {rms(pt[1]):.1e}")
+    r = eemd(X, T, n_ensemble=100, seed=1)
+    p1 = postprocess(r.imfs, T)
+    p2 = postprocess(p1, T)
+    print(f"[Ex7] EEMD seed 1, post-processed twice: rows {r.imfs.shape[0]} -> {p1.shape[0]} -> {p2.shape[0]}")
+    print(f"[Ex7] rms(second - first) by row: {[round(rms(p2[k] - p1[k]), 4) for k in range(p1.shape[0])]}")
+    print(f"[Ex7] rms of first pass rows: {[round(rms(c), 3) for c in p1]}")
+    print(f"[Ex7] rms(row {p2.shape[0]} of second pass) = {rms(p2[-1]):.1e}")
+    c1 = emd(p1[0], t=T)
+    print(f"[Ex7] emd(first pass row 1): {c1.imfs.shape[0]} IMFs, rms(first IMF - row 1) = {rms(c1.imfs[0] - p1[0]):.4f}")
+
+
 if __name__ == "__main__":
+    ex6()
+    ex7()
     main_text_e2()
     ex1()
     ex3()
