@@ -34,11 +34,13 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from numpy.typing import ArrayLike
+
 import numpy as np
 
 from ._input import as_count, as_signal, as_times, in_units
 from ._kernels import SiftSettings, open_kernels
-from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
+from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, Boundary, EMDOptions, Interpolation, Stopping
 from .spline import reference_spline
 
 # Each of these has a twin of the same name in the C core (_c/); tests/test_constants.py keeps them equal.
@@ -185,17 +187,17 @@ def _sift(
 
 
 def emd(
-    x,
-    t=None,
+    x: ArrayLike,
+    t: ArrayLike | None = None,
     max_imfs: int | None = None,
     sd_threshold: float = DEFAULT_SD_THRESHOLD,
     max_sifts: int = DEFAULT_MAX_SIFTS,
-    stopping: str = EMDOptions.stopping,
+    stopping: Stopping = EMDOptions.stopping,
     theta1: float = EMDOptions.theta1,
     theta2: float = EMDOptions.theta2,
     alpha: float = EMDOptions.alpha,
-    boundary: str = EMDOptions.boundary,
-    interpolation: str = EMDOptions.interpolation,
+    boundary: Boundary = EMDOptions.boundary,
+    interpolation: Interpolation = EMDOptions.interpolation,
 ) -> EMDResult:
     """Decompose x into IMFs plus a residue.
 

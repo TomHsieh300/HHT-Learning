@@ -24,6 +24,7 @@ from __future__ import annotations
 from typing import NamedTuple
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from ._input import as_rate, as_signal
 
@@ -51,17 +52,17 @@ def analytic_rows(a: np.ndarray) -> np.ndarray:
     return np.fft.ifft(np.fft.fft(a, axis=-1) * analytic_weights(a.shape[-1]), axis=-1)
 
 
-def analytic_signal(x) -> np.ndarray:
+def analytic_signal(x: ArrayLike) -> np.ndarray:
     """Return the complex analytic signal z = x + i H[x] (FFT method)."""
     return analytic_rows(as_signal(x, min_samples=2))
 
 
-def hilbert(x) -> np.ndarray:
+def hilbert(x: ArrayLike) -> np.ndarray:
     """Return the Hilbert transform H[x] (e.g. H[cos] = sin)."""
     return analytic_signal(x).imag
 
 
-def instantaneous_frequency(x, fs: float = 1.0) -> InstantaneousFrequency:
+def instantaneous_frequency(x: ArrayLike, fs: float = 1.0) -> InstantaneousFrequency:
     """Instantaneous frequency, amplitude and phase of a real signal.
 
     Parameters

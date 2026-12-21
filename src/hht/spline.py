@@ -21,6 +21,7 @@ import math
 import os
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from ._input import as_signal
 from ._kernels import KNOTS_COUNT, KNOTS_ORDER, open_kernels
@@ -129,7 +130,7 @@ def _evaluate_compiled(xk, yk, m, h, xq):
     return _compiled_eval(xk, yk, m, h, xq)
 
 
-def natural_cubic_spline(xk, yk, xq) -> np.ndarray:
+def natural_cubic_spline(xk: ArrayLike, yk: ArrayLike, xq: ArrayLike) -> np.ndarray:
     """Evaluate the natural cubic spline through (xk, yk) at xq.
 
     "Natural" means the second derivative is zero at both end knots. Outside

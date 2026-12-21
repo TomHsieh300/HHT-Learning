@@ -38,3 +38,12 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-m 'not slow'"
 markers = ["slow: runs the tutorial demo scripts (python -m pytest -m slow)"]
+
+[tool.mypy]
+files = ["src/hht"]
+python_version = "3.10"
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["numba"]  # optional (the "fast" extra), and without type information
+ignore_missing_imports = true

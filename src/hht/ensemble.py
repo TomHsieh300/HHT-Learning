@@ -31,6 +31,7 @@ from collections.abc import Mapping
 from typing import NamedTuple
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from ._input import as_count, as_signal, as_times, in_units
 from ._kernels import SiftSettings, open_kernels
@@ -83,8 +84,8 @@ def _check_noisy(rows: np.ndarray) -> np.ndarray:
 
 
 def eemd(
-    x,
-    t=None,
+    x: ArrayLike,
+    t: ArrayLike | None = None,
     n_ensemble: int = 100,
     noise_std: float = 0.2,
     *,
@@ -171,8 +172,8 @@ def _ceemdan_stage(kernels, residue, modes, noise_std, t, settings) -> np.ndarra
 
 
 def ceemdan(
-    x,
-    t=None,
+    x: ArrayLike,
+    t: ArrayLike | None = None,
     n_ensemble: int = 100,
     noise_std: float = 0.2,
     *,

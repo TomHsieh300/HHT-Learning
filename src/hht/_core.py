@@ -295,7 +295,7 @@ class CoreKernels:
             scratch = np.empty(self._lib.hht_follow_scratch_doubles(n))
             block = rows[b]
             _check(self._lib.hht_follow_rows(
-                _f(block), block.shape[0], components, n, opts, _f(plan), _i(result.found[b]), _i(result.index[b]),
+                _f(block), block.shape[0], components, n, opts, _f(plan), _i(result.found[b]), _i(result.component[b]),
                 _f(result.freq[b]), _f(result.amp[b]), _f(result.medians[b]), _f(scratch)))
 
         self._run(self._blocks(repeats, components * n), work)

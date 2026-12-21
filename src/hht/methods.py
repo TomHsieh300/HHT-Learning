@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
+from numpy.typing import ArrayLike
+
 from .decomposition import EMDResult, emd
 from .ensemble import EnsembleResult, ceemdan, eemd
 
 
 
-def _ceemd(x, t=None, **options) -> EnsembleResult:
+def _ceemd(x: ArrayLike, t: ArrayLike | None = None, **options) -> EnsembleResult:
     """eemd with complementary noise: the method that "ceemd" names."""
     if "complementary" in options:
         raise ValueError("method 'ceemd' already means complementary=True; do not pass it")
@@ -15,10 +19,10 @@ def _ceemd(x, t=None, **options) -> EnsembleResult:
 
 
 # name -> function(x, t, **options). A new decomposition is one more entry; decompose() needs no change.
-METHODS = {"emd": emd, "eemd": eemd, "ceemd": _ceemd, "ceemdan": ceemdan}
+METHODS: dict[str, Callable[..., EMDResult | EnsembleResult]] = {"emd": emd, "eemd": eemd, "ceemd": _ceemd, "ceemdan": ceemdan}
 
 
-def decompose(x, t=None, *, method: str = "emd", **options) -> EMDResult | EnsembleResult:
+def decompose(x: ArrayLike, t: ArrayLike | None = None, *, method: str = "emd", **options) -> EMDResult | EnsembleResult:
     """Decompose x with the chosen method.
 
     A thin dispatcher: it calls the function of that name and returns its

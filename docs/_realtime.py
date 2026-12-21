@@ -343,7 +343,7 @@ def repeat_ceemd(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule=
     def of_found(field):
         return np.concatenate([getattr(p, field) for p in parts])[found]
 
-    return Repeats(of_found("freq"), of_found("amp"), of_found("medians"), of_found("index").astype(int), int(np.sum(~found)))
+    return Repeats(of_found("freq"), of_found("amp"), of_found("medians"), of_found("component").astype(int), int(np.sum(~found)))
 
 
 def repeat_ceemd_each(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule="continuity", post=True, seed=0):

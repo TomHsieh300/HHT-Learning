@@ -65,7 +65,7 @@ def assert_follows_oracle(kernels, rows, s):
         if w is None:
             continue
         k, freq, amp, median = w
-        assert got.index[r] == k
+        assert got.component[r] == k
         np.testing.assert_allclose(got.freq[r], freq, rtol=0, atol=TOLERANCE_HZ)
         np.testing.assert_allclose(got.amp[r], amp, rtol=0, atol=1e-10)
         assert abs(got.medians[r] - median) < TOLERANCE_HZ
@@ -84,12 +84,12 @@ def test_follow_rows_reference_frequency_decides_between_neighbouring_components
     rows = stack(frequencies=(0.012, 0.0085, 0.006, 0.002))
     low = assert_follows_oracle(kernels, rows, settings(reference=0.0058))
     high = assert_follows_oracle(kernels, rows, settings(reference=0.0125))
-    assert (low.index != high.index).all()
+    assert (low.component != high.component).all()
 
 
 def test_the_most_energetic_component_of_the_band_wins_under_the_energy_rule(kernels):
     rows = np.stack([tone(250, 0.012, amplitude=1.0), tone(250, 0.0085, amplitude=3.0), tone(250, 0.006, amplitude=2.0)])[None]
-    assert kernels.follow_rows(rows, settings(rule="energy")).index[0] == 1
+    assert kernels.follow_rows(rows, settings(rule="energy")).component[0] == 1
 
 
 @pytest.mark.parametrize("rule", ["whatever", "enrgy", "", "Continuity", None])
@@ -104,7 +104,7 @@ def test_two_identical_components_in_the_band_give_the_first(kernels):
     both = tone(250, 0.0085)
     rows = np.stack([tone(250, 0.04), both, both.copy(), tone(250, 0.002)])[None]
     for rule in ("continuity", "energy"):
-        assert kernels.follow_rows(rows, settings(rule=rule)).index[0] == 1
+        assert kernels.follow_rows(rows, settings(rule=rule)).component[0] == 1
 
 
 def band_edge(kernels, rows, side):
@@ -130,7 +130,7 @@ def test_repeats_without_a_component_in_the_band_are_not_found_and_are_zero(kern
     rows = stack(repeats=3, frequencies=(0.04, 0.002))
     got = kernels.follow_rows(rows, settings())
     assert not got.found.any()
-    assert not got.freq.any() and not got.amp.any() and not got.medians.any() and not got.index.any()
+    assert not got.freq.any() and not got.amp.any() and not got.medians.any() and not got.component.any()
     assert got.freq.shape == (3, 250)
 
 
@@ -140,7 +140,7 @@ def test_zero_components_are_not_in_the_band(kernels, n):
     rows = np.zeros((2, 4, n))
     rows[1, 2] = tone(n, 0.0085)
     got = kernels.follow_rows(rows, settings(lag=8))
-    assert got.found.tolist() == [False, True] and got.index[1] == 2
+    assert got.found.tolist() == [False, True] and got.component[1] == 2
 
 
 def test_found_and_missing_repeats_in_one_batch_keep_their_slots(kernels):
@@ -194,7 +194,7 @@ def test_the_frequency_of_a_tone_on_a_bin_of_the_fft_is_its_frequency_everywhere
     """11 whole cycles in 250 samples of 5 s: 0.0088 Hz, no end effect."""
     rows = np.stack([tone(250, 0.04), tone(250, 11 / (250 * DT), phase=1.3)])[None]
     got = kernels.follow_rows(rows, settings())
-    assert got.index[0] == 1
+    assert got.component[0] == 1
     np.testing.assert_allclose(got.freq[0], 0.0088, rtol=0, atol=1e-10)
     np.testing.assert_allclose(got.amp[0], 1.0, rtol=0, atol=1e-10)
 
@@ -204,7 +204,7 @@ def test_scaling_and_negating_the_signal_does_not_change_the_frequency(kernels):
     base = kernels.follow_rows(rows, settings(rule="continuity"))
     for scale in (3.7, -1.0):
         got = kernels.follow_rows(scale * rows, settings(rule="continuity"))
-        np.testing.assert_array_equal(got.index, base.index)
+        np.testing.assert_array_equal(got.component, base.component)
         np.testing.assert_allclose(got.freq, base.freq, rtol=0, atol=1e-12)
         np.testing.assert_allclose(got.amp, abs(scale) * base.amp, rtol=1e-12)
 

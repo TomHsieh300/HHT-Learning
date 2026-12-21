@@ -30,6 +30,7 @@ from __future__ import annotations
 from typing import NamedTuple
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from ._input import as_count, as_rate
 from .analytic import instantaneous_frequency
@@ -44,7 +45,7 @@ class HilbertSpectrum(NamedTuple):
     dropped: float  # fraction of the total weight that could not be placed
 
 
-def _as_imf_matrix(imfs) -> np.ndarray:
+def _as_imf_matrix(imfs: ArrayLike) -> np.ndarray:
     x = np.asarray(imfs, dtype=float)
     if x.ndim == 1:
         x = x[None, :]
@@ -101,7 +102,7 @@ def _time_blocks(n: int, n_time: int) -> tuple[int, int]:
 
 
 def hilbert_spectrum(
-    imfs,
+    imfs: ArrayLike,
     fs: float = 1.0,
     *,
     n_freq: int = 128,
@@ -155,10 +156,9 @@ def hilbert_spectrum(
         _add_to_grid(grid, flat, w[ok])
         placed += float(np.sum(w[ok]))
 
-    grid = grid.reshape(n_freq, n_time)
     dt = counts / fs
     # density: weight * (1/fs) summed in the bin, divided by df and by the bin width
-    spectrum = grid / (fs * df * dt[None, :])
+    spectrum = grid.reshape(n_freq, n_time) / (fs * df * dt[None, :])
 
     t = t0 + np.arange(n) / fs
     time = np.add.reduceat(t, starts) / counts

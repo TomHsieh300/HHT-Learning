@@ -67,7 +67,7 @@ class FollowResult(NamedTuple):
     """The IMF followed in every repeat of a batch. Where ``found`` is False the other entries of the repeat are zero."""
 
     found: np.ndarray  # (repeats,) bool: some component has its median frequency in the band
-    index: np.ndarray  # (repeats,) int64: the chosen component
+    component: np.ndarray  # (repeats,) int64: the chosen component (not `index`, which would hide tuple.index)
     freq: np.ndarray  # (repeats, n) frequency of the chosen component
     amp: np.ndarray  # (repeats, n) its amplitude
     medians: np.ndarray  # (repeats,) median of freq
