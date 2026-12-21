@@ -352,7 +352,7 @@ other sources than the ones it finds. Compilers to install, how to check the res
 | variable | read by | effect |
 |---|---|---|
 | `HHT_CORE` | every public call | `auto` (default), `0` or `1`, as above; any other value raises `ValueError` |
-| `HHT_LIBRARY` | the loader and the build, at import | path of the library to load, and to write when building, instead of `_lib/hhtcore.*` (for sanitizer builds); a wrong path makes the core unavailable |
+| `HHT_LIBRARY` | the loader and the build, at import | path of the library to load, and to write when building, instead of `_lib/hhtcore.*` (for sanitizer builds, or an installation whose `site-packages` is not writable); a wrong path makes the core unavailable |
 | `HHT_NUMBA` | the NumPy reference | `1` compiles its spline with numba ([natural_cubic_spline](#natural_cubic_spline)); no effect on the core |
 | `HHT_WERROR` | `python -m hht._build_core` | `1` turns compiler warnings into errors |
 | `CC` | `python -m hht._build_core` | the compiler to try first after MSVC |

@@ -289,7 +289,7 @@ python -m hht._build_core
 | 變數 | 由誰讀取 | 作用 |
 |---|---|---|
 | `HHT_CORE` | 每次公開呼叫 | `auto`（預設）、`0` 或 `1`，如上；其他值丟出 `ValueError` |
-| `HHT_LIBRARY` | 載入器與建置，import 時 | 要載入、以及建置時要寫入的函式庫路徑，取代 `_lib/hhtcore.*`（供 sanitizer build 使用）；路徑錯誤時核心不可用 |
+| `HHT_LIBRARY` | 載入器與建置，import 時 | 要載入、以及建置時要寫入的函式庫路徑，取代 `_lib/hhtcore.*`（供 sanitizer build，或 `site-packages` 不可寫入的安裝使用）；路徑錯誤時核心不可用 |
 | `HHT_NUMBA` | NumPy reference | `1` 用 numba 編譯它的 spline（[natural_cubic_spline](#natural_cubic_spline)）；對核心沒有作用 |
 | `HHT_WERROR` | `python -m hht._build_core` | `1` 把編譯器警告視為錯誤 |
 | `CC` | `python -m hht._build_core` | MSVC 之後第一個嘗試的編譯器 |

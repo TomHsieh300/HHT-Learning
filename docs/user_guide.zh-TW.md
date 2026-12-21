@@ -30,7 +30,9 @@ python -m hht._build_core
 
 成功時，指令會印出寫入的函式庫路徑，例如 `...\src\hht\_lib\hhtcore.dll`（Linux 是 `hhtcore.so`，macOS 是
 `hhtcore.dylib`）。它放在已安裝套件的 `_lib` 資料夾：editable 安裝時在 checkout 裡，否則在 `site-packages` 裡，
-所以那個資料夾必須可寫入（virtual environment 可以）。
+所以那個資料夾必須可寫入（virtual environment 可以）。若不可寫入，建置與執行時都把 `HHT_LIBRARY`
+設成一個可寫入的路徑：建置會把函式庫寫到那裡，套件也從那裡載入。wheel 永遠不含這個函式庫，
+因為那會把 wheel 綁在單一平台上；每個安裝各自建置。
 
 ### C 編譯器
 
@@ -80,7 +82,7 @@ $env:HHT_CORE = "1"; python -c "import hht; hht.backend()"; Remove-Item Env:HHT_
 | `cl failed:` 或 `gcc failed:`，後面接著編譯器輸出 | 原始碼沒有編譯成功 | 後面幾行是編譯器自己的訊息，回報時附上編譯器版本。只有警告不會讓建置失敗，除非設了 `HHT_WERROR=1` |
 | 建置時出現 `PermissionError` | 套件資料夾不可寫入（系統的 Python） | 改用 virtual environment 或 editable 安裝 |
 | 建置成功後 `backend()` 仍回報 `reference` | 同一個 Python process 在建置前就檢查過，或設了 `HHT_CORE=0` | 開新的 process；取消 `HHT_CORE` |
-| `HHT_CORE=1 but the compiled core is unavailable: not built (hhtcore.dll is missing)` | 函式庫不在套件找的位置 | 建置它；若設了 `HHT_LIBRARY`，它指定的是改為載入的檔案（供 sanitizer build 使用），請取消 |
+| `HHT_CORE=1 but the compiled core is unavailable: not built (hhtcore.dll is missing)` | 函式庫不在套件找的位置 | 建置它；若設了 `HHT_LIBRARY`，它指定的是改為載入的檔案，請建置到那個路徑或取消設定 |
 | `... could not be loaded (...)` | 檔案存在但系統無法載入：為另一種架構所建，或 MinGW 的 build 缺 runtime DLL | Windows 上用 MSVC 建置，或用這台機器的編譯器建置 |
 | `... has ABI version N, expected M` | 函式庫與已安裝的 Python 程式碼來自不同的原始碼 | 重新建置 |
 | `... was built from other sources than these` | 建置之後 C 原始碼有變動（`git pull`、升級） | 重新建置 |

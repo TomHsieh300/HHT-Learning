@@ -35,7 +35,10 @@ python -m hht._build_core
 On success the command prints the path of the library it wrote, for example
 `...\src\hht\_lib\hhtcore.dll` (`hhtcore.so` on Linux, `hhtcore.dylib` on macOS). It goes into the
 `_lib` folder of the installed package: inside the checkout for an editable install, inside
-`site-packages` otherwise, so that folder must be writable (a virtual environment is).
+`site-packages` otherwise, so that folder must be writable (a virtual environment is). Where it is
+not, set `HHT_LIBRARY` to a writable path, both when building and when running: the build writes
+the library there and the package loads it from there. A wheel never contains the library, since
+it would tie the wheel to one platform; every installation builds its own.
 
 ### A C compiler
 
@@ -94,7 +97,7 @@ $env:HHT_CORE = "1"; python -c "import hht; hht.backend()"; Remove-Item Env:HHT_
 | `cl failed:` or `gcc failed:` followed by compiler output | the sources did not compile | the lines after it are the compiler's own messages; report them with the compiler version. Warnings alone do not fail the build unless `HHT_WERROR=1` is set |
 | `PermissionError` from the build | the package folder is not writable (a system Python) | use a virtual environment or an editable install |
 | `backend()` says `reference` right after a successful build | the same Python process checked before the build, or `HHT_CORE=0` is set | start a new process; unset `HHT_CORE` |
-| `HHT_CORE=1 but the compiled core is unavailable: not built (hhtcore.dll is missing)` | the library is not where the package looks | build it; if `HHT_LIBRARY` is set, it names the file loaded instead (meant for sanitizer builds), so unset it |
+| `HHT_CORE=1 but the compiled core is unavailable: not built (hhtcore.dll is missing)` | the library is not where the package looks | build it; if `HHT_LIBRARY` is set, it names the file loaded instead, so build to that path or unset it |
 | `... could not be loaded (...)` | the file exists but the system cannot load it: built for another architecture, or a MinGW build missing its runtime DLLs | build with MSVC on Windows, or with the compiler of this machine |
 | `... has ABI version N, expected M` | the library was built from other sources than the installed Python code | build again |
 | `... was built from other sources than these` | the C sources changed since the build (a `git pull`, an upgrade) | build again |

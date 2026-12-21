@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hht"
 version = "0.1.0"
-description = "Hilbert-Huang Transform implemented from scratch (NumPy only)"
+description = "Hilbert-Huang Transform implemented from scratch: NumPy, with an optional compiled C core"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -24,7 +24,7 @@ classifiers = [
 Source = "https://github.com/TomHsieh300/HHT-Learning"
 
 [project.optional-dependencies]
-dev = ["pytest", "matplotlib", "psutil"]
+dev = ["pytest", "matplotlib", "psutil", "mypy", "coverage", "radon"]
 fast = ["numba"]
 
 [tool.setuptools.packages.find]
