@@ -36,7 +36,7 @@ from hht import _core, emd  # noqa: E402
 from hht._follow import follow_rows  # noqa: E402
 from hht._kernels import FollowSettings, checked_follow_input, open_kernels  # noqa: E402
 from hht._reference import ReferenceKernels  # noqa: E402
-from hht.ensemble import _default_max_imfs  # noqa: E402
+from hht._noise import default_max_imfs as _default_max_imfs  # noqa: E402
 from hht.tracking import _ceemd_rows, _postprocess_rows  # noqa: E402
 
 STRETCH = 500.0

@@ -6,6 +6,8 @@ helpers once; everything behind them trusts what it gets.
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 
 
@@ -71,6 +73,17 @@ def as_noise_std(noise_std) -> float:
     return noise_std
 
 
+def as_jobs(n_jobs) -> int:
+    """Number of workers: a positive integer, or -1 for all cores."""
+    if isinstance(n_jobs, bool) or not isinstance(n_jobs, (int, np.integer)):
+        raise ValueError("n_jobs must be a positive integer or -1")
+    if n_jobs == -1:
+        return max(1, os.cpu_count() or 1)
+    if n_jobs < 1:
+        raise ValueError("n_jobs must be a positive integer or -1")
+    return int(n_jobs)
+
+
 def as_times(t, x: np.ndarray) -> np.ndarray:
     """Return the sample times of x: 0, 1, 2, ... when t is None, else t as finite, strictly increasing floats."""
     t = np.arange(x.size, dtype=float) if t is None else np.asarray(t, dtype=float)
@@ -98,6 +111,12 @@ def unit_exponent(size: float) -> int:
 def in_units(x: np.ndarray, t: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
     """x scaled to a peak in [1, 2) and t to a median spacing in [1, 2), both by powers of two; and the exponent
     that scales the IMFs of the scaled x back. EMD does not depend on these units, its arithmetic does."""
+    ex, et = unit_exponents(x, t)
+    return np.ldexp(x, -ex), np.ldexp(t, -et), ex
+
+
+def unit_exponents(x: np.ndarray, t: np.ndarray) -> tuple[int, int]:
+    """The exponents of in_units: of the peak of x (any shape) and of the median spacing of t."""
     ex = unit_exponent(float(np.max(np.abs(x)))) if x.size else 0
     et = unit_exponent(float(np.median(np.diff(t)))) if t.size > 1 else 0
-    return np.ldexp(x, -ex), np.ldexp(t, -et), ex
+    return ex, et

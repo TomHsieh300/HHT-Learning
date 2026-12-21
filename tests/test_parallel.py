@@ -55,7 +55,7 @@ def test_n_jobs_must_be_a_positive_integer_or_minus_one(fn, bad):
 # ---------- how n_jobs is resolved ----------
 
 def test_resolve_jobs_maps_minus_one_to_the_core_count(monkeypatch):
-    from hht.ensemble import _resolve_jobs
+    from hht._input import as_jobs as _resolve_jobs
 
     for cores, want in ((4, 4), (1, 1), (None, 1)):
         monkeypatch.setattr("os.cpu_count", lambda c=cores: c)
@@ -65,7 +65,7 @@ def test_resolve_jobs_maps_minus_one_to_the_core_count(monkeypatch):
 
 
 def test_resolve_jobs_error_says_what_is_accepted():
-    from hht.ensemble import _resolve_jobs
+    from hht._input import as_jobs as _resolve_jobs
 
     for bad in (0, -2, 1.5, "2", None, True):
         with pytest.raises(ValueError, match="^n_jobs must be a positive integer or -1$"):

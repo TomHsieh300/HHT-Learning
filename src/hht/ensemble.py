@@ -26,15 +26,15 @@ value suggested by Wu & Huang.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping
 from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ._input import as_count, as_noise_std, as_signal, as_times, in_units
+from ._input import as_count, as_jobs, as_noise_std, as_signal, as_times, in_units
 from ._kernels import SiftSettings, open_kernels
+from ._noise import check_noisy, default_max_imfs, noise_draws, noisy_trials
 from .decomposition import _is_exhausted, _made_no_progress
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 
@@ -48,46 +48,16 @@ class EnsembleResult(NamedTuple):
     n_trials: int  # number of decompositions that were averaged
 
 
-def _default_max_imfs(n: int) -> int:
-    return max(1, int(np.floor(np.log2(n))) - 1)
-
-
-def _resolve_jobs(n_jobs) -> int:
-    """Number of workers: a positive integer, or -1 for all cores."""
-    if isinstance(n_jobs, bool) or not isinstance(n_jobs, (int, np.integer)):
-        raise ValueError("n_jobs must be a positive integer or -1")
-    if n_jobs == -1:
-        return max(1, os.cpu_count() or 1)
-    if n_jobs < 1:
-        raise ValueError("n_jobs must be a positive integer or -1")
-    return int(n_jobs)
-
-
 def _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options):
     """Check the arguments shared by eemd and ceemdan; return x and t in units (see in_units), the exponent that
-    scales the modes back, the options and the mode count."""
+    scales the modes back, the checked n_ensemble and noise_std, the options and the mode count."""
     x = as_signal(x, min_samples=8)
     x, t, ex = in_units(x, as_times(t, x))
-    as_count(n_ensemble, "n_ensemble", 1)
-    as_noise_std(noise_std)
+    n_ensemble = as_count(n_ensemble, "n_ensemble", 1)
+    noise_std = as_noise_std(noise_std)
     opts = EMDOptions.coerce(emd_options)
-    k_max = _default_max_imfs(x.size) if max_imfs is None else as_count(max_imfs, "max_imfs", 1)
-    return x, t, ex, opts, k_max
-
-
-def noise_draws(rng: np.random.Generator, count: int, x: np.ndarray, noise_std: float) -> np.ndarray:
-    """count draws of white noise of standard deviation noise_std * std(x), one per row, in the order of rng."""
-    with np.errstate(over="ignore", invalid="ignore"):  # a noise far too strong is refused by _check_noisy
-        return (noise_std * float(np.std(x))) * rng.standard_normal((count, x.size))
-
-
-def _check_noisy(rows: np.ndarray) -> np.ndarray:
-    """rows (signal plus noise), or ValueError when their energy overflows: the noise is then far too strong."""
-    with np.errstate(over="ignore", invalid="ignore"):
-        energy = np.einsum("ij,ij->i", rows, rows)
-    if not np.all(np.isfinite(energy)):
-        raise ValueError("noise_std is too large: the signal plus the noise overflows")
-    return rows
+    k_max = default_max_imfs(x.size) if max_imfs is None else as_count(max_imfs, "max_imfs", 1)
+    return x, t, ex, n_ensemble, noise_std, opts, k_max
 
 
 def eemd(
@@ -130,8 +100,8 @@ def eemd(
     rounding (CEEMD). `imfs_std` is the standard deviation of each IMF over the
     trials, a (noisy) indication of how stable each mode is.
     """
-    x, t, ex, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
-    jobs = _resolve_jobs(n_jobs)
+    x, t, ex, n_ensemble, noise_std, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
+    jobs = as_jobs(n_jobs)
     rng = np.random.default_rng(seed)
     signs = (1.0, -1.0) if complementary else (1.0,)
     settings = SiftSettings(opts, sd_threshold, max_sifts)
@@ -145,7 +115,7 @@ def eemd(
     with open_kernels(jobs) as kernels:
         for start in range(0, n_ensemble, per_batch):  # a bounded number of draws at a time bounds the memory
             draws = noise_draws(rng, min(per_batch, n_ensemble - start), x, noise_std)
-            done = kernels.emd_rows(_check_noisy(np.array([x + s * w for w in draws for s in signs])), t, k_max, settings)
+            done = kernels.emd_rows(noisy_trials(x, draws, signs), t, k_max, settings)
             found = max(found, int(done.counts.max()))
             for imfs, residue in zip(done.imfs, done.residue):  # in trial order, so the sums do not depend on n_jobs
                 total += imfs
@@ -165,7 +135,7 @@ def _stage_inputs(residue: np.ndarray, modes: np.ndarray, noise_std: float) -> n
     scaled = np.zeros_like(modes)
     nonzero = stds != 0.0
     scaled[nonzero] = (sigma / stds[nonzero])[:, None] * modes[nonzero]
-    return _check_noisy(residue[None, :] + scaled)
+    return check_noisy(residue[None, :] + scaled)
 
 
 def _ceemdan_stage(kernels, residue, modes, noise_std, t, settings) -> np.ndarray:
@@ -210,8 +180,8 @@ def ceemdan(
     `emd_options` and `n_jobs` are as in eemd; with n_jobs > 1 both the noise
     decompositions and the per-mode sifts run in worker processes.
     """
-    x, t, ex, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
-    jobs = _resolve_jobs(n_jobs)
+    x, t, ex, n_ensemble, noise_std, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
+    jobs = as_jobs(n_jobs)
     rng = np.random.default_rng(seed)
     draws = np.array([rng.standard_normal(x.size) for _ in range(n_ensemble)])
     settings = SiftSettings(opts, sd_threshold, max_sifts)

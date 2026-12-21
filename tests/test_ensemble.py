@@ -131,9 +131,9 @@ def test_emd_options_reject_unknown_or_invalid():
 # ---------- found by mutation testing: what no test pinned ----------
 
 def test_the_default_number_of_modes_is_floor_log2_n_minus_1():
-    from hht.ensemble import _default_max_imfs
+    from hht._noise import default_max_imfs
 
-    assert _default_max_imfs(256) == 7 and _default_max_imfs(255) == 6 and _default_max_imfs(2) == 1
+    assert default_max_imfs(256) == 7 and default_max_imfs(255) == 6 and default_max_imfs(2) == 1
 
 
 def test_batches_draw_exactly_n_ensemble_trials_and_do_not_change_the_result(monkeypatch):

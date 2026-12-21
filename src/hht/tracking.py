@@ -16,9 +16,9 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from ._follow import phase_rate as _phase_rate
-from ._input import as_count, as_finite, as_noise_std, as_positive, as_signal, as_times, unit_exponent
+from ._input import as_count, as_finite, as_jobs, as_noise_std, as_positive, as_signal, as_times, unit_exponent, unit_exponents
 from ._kernels import FOLLOW_RULES, FollowSettings, SiftSettings, open_kernels
-from .ensemble import _check_noisy, _default_max_imfs, _resolve_jobs, noise_draws
+from ._noise import default_max_imfs, noise_draws, noisy_trials
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 
 __all__ = ["FOLLOW_RULES", "RepeatResult", "phase_rate", "postprocess", "repeat_ceemd"]
@@ -89,8 +89,7 @@ def postprocess(imfs: ArrayLike, t: ArrayLike | None = None) -> np.ndarray:
         raise ValueError("imfs contains NaN or inf")
     batch = a if a.ndim == 3 else a[None]
     t = as_times(t, batch[0, 0])
-    ex = unit_exponent(float(np.max(np.abs(batch))))  # in units, as emd works (exact: a power of two)
-    et = unit_exponent(float(np.median(np.diff(t)))) if t.size > 1 else 0
+    ex, et = unit_exponents(batch, t)  # in units, as emd works (exact: powers of two)
     with open_kernels() as kernels:
         out = np.ldexp(_postprocess_rows(kernels, np.ldexp(batch, -ex), np.ldexp(t, -et)), ex)
     return out if a.ndim == 3 else out[0]
@@ -132,9 +131,9 @@ def _ceemd_rows(kernels, x: np.ndarray, t: np.ndarray, children, n_ensemble: int
     Repeat r is eemd(x, t, n_ensemble, noise_std, complementary=True, seed=children[r]) before eemd drops the rows
     no trial produced: the same draws in the same order, and the average taken in trial order.
     """
-    n, k_max = x.size, _default_max_imfs(x.size)
+    n, k_max = x.size, default_max_imfs(x.size)
     noise = np.array([noise_draws(np.random.default_rng(c), n_ensemble, x, noise_std) for c in children])
-    trials = _check_noisy(np.stack([x + noise, x - noise], axis=2).reshape(-1, n))  # +w, -w of draw 0, then draw 1, ...
+    trials = noisy_trials(x, noise, (1.0, -1.0))  # per repeat: +w, -w of draw 0, then of draw 1, ...
     done = kernels.emd_rows(trials, t, k_max, _SIFT).imfs.reshape(len(children), 2 * n_ensemble, k_max, n)
     average = np.zeros((len(children), k_max, n))
     for trial in range(2 * n_ensemble):
@@ -186,7 +185,7 @@ def repeat_ceemd(
     if not isinstance(post, (bool, np.bool_)):
         raise ValueError(f"post must be True or False, not {post!r}")
     settings = FollowSettings(dt, as_finite(reference, "reference"), _band(band), rule, lag)
-    jobs = _resolve_jobs(n_jobs)
+    jobs = as_jobs(n_jobs)
 
     ex = unit_exponent(float(np.max(np.abs(x))))  # the decomposition in units, as emd works (exact: a power of two)
     et = unit_exponent(dt)
