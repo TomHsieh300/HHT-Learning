@@ -103,3 +103,21 @@ def test_a_lag_that_cannot_give_a_frequency_is_refused_by_both_versions(repeat, 
     t, x = qpo_window()
     with pytest.raises(ValueError, match="lag"):
         repeat(x, t, 2, 3, lag=lag, seed=1)
+
+
+@pytest.mark.parametrize("repeat", [repeat_ceemd, repeat_ceemd_each])
+@pytest.mark.parametrize(
+    ("change", "text"),
+    [
+        ({"repeats": 0}, "repeats must be at least 1"),
+        ({"n_ensemble": 0}, "n_ensemble must be at least 1"),
+        ({"rule": "loudest"}, "rule must be one of"),
+        ({"t": np.arange(250) ** 1.01}, "t must be evenly spaced"),
+    ],
+)
+def test_arguments_either_version_cannot_use_are_refused_by_both(repeat, change, text):
+    """The loop over repeats is the oracle of the batched version, so both accept and refuse the same calls."""
+    t, x = qpo_window()
+    args = {"x": x, "t": t, "repeats": 2, "n_ensemble": 3, "seed": 1} | change
+    with pytest.raises(ValueError, match=text):
+        repeat(**args)

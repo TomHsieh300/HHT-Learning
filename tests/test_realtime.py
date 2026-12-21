@@ -10,6 +10,7 @@ import pathlib
 import sys
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "docs"))
 
@@ -72,6 +73,11 @@ def test_select_imf_picks_the_band_component_nearest_the_previous_median_and_non
     assert select_imf(imfs, DT, previous=0.0065)[0] == 1
     assert select_imf(imfs, DT, previous=0.0105)[0] == 2
     assert select_imf(imfs[[0, 3]], DT)[0] is None
+
+
+def test_select_imf_refuses_a_rule_it_does_not_know():
+    with pytest.raises(ValueError, match="rule must be one of"):
+        select_imf(np.zeros((2, 64)), 1.0, rule="loudest")
 
 
 def test_energy_rule_follows_the_more_energetic_band_component_whatever_the_previous_one():
@@ -208,6 +214,18 @@ def test_run_parallel_returns_results_in_job_order_like_a_serial_run():
     parallel = run_parallel(jobs, processes=2)
     for s, p in zip(serial, parallel):
         assert np.array_equal(s.freq, p.freq)
+
+
+def _square(i):
+    return i * i
+
+
+def test_run_parallel_runs_more_jobs_than_a_pool_may_have_workers_and_no_jobs_at_all():
+    # Windows allows at most 61 worker processes; the jobs of a record easily outnumber them.
+    from _realtime import run_parallel
+
+    assert run_parallel([(_square, (i,), {}) for i in range(70)]) == [i * i for i in range(70)]
+    assert run_parallel([]) == []
 
 
 def _worker_backend_settings():

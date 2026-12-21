@@ -7,6 +7,7 @@ at the newest sample costs, not to offer a streaming API.
 from __future__ import annotations
 
 import os
+import sys
 import time
 from typing import NamedTuple
 
@@ -15,7 +16,7 @@ import numpy as np
 from hht import backend, ceemdan, eemd, emd, instantaneous_frequency
 from hht._input import as_signal, as_times
 from hht._follow import phase_rate
-from hht._kernels import FollowSettings, SiftSettings, open_kernels
+from hht._kernels import FOLLOW_RULES, FollowSettings, SiftSettings, open_kernels
 from hht.ensemble import _default_max_imfs
 from hht.options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 
@@ -95,6 +96,7 @@ def select_imf(imfs, dt, previous=None, band=BAND, rule="continuity"):
     hopping between the neighbouring IMFs among which a QPO is often split. The most energetic IMF of the band,
     the first rule one thinks of (rule="energy"), does hop (see docs/realtime_hht.md).
     """
+    _require_rule(rule)
     reference = START if previous is None else previous
     best, best_score, best_median = None, np.inf, None
     for k, imf in enumerate(imfs):
@@ -298,6 +300,28 @@ def _require_lag(lag):
         raise ValueError("lag must be at least 2 samples")
 
 
+def _require_rule(rule):
+    """The rules follow_rows knows; select_imf refuses the others too, so the oracle and the batches agree."""
+    if rule not in FOLLOW_RULES:
+        raise ValueError(f"rule must be one of {FOLLOW_RULES}, not {rule!r}")
+
+
+def _repeat_window(x, t, repeats, n_ensemble, lag, rule):
+    """x, t and the sample spacing of a call of repeat_ceemd or repeat_ceemd_each, or ValueError: both refuse the same calls."""
+    _require_lag(lag)
+    _require_rule(rule)
+    if repeats < 1:
+        raise ValueError("repeats must be at least 1")
+    if n_ensemble < 1:
+        raise ValueError("n_ensemble must be at least 1")
+    x = as_signal(x, min_samples=8)  # the checks eemd() makes: a bad window raises here too
+    t = as_times(t, x)
+    dt = t[1] - t[0]
+    if not np.allclose(np.diff(t), dt, rtol=1e-6, atol=0.0):  # the frequency is read with one dt
+        raise ValueError("t must be evenly spaced")
+    return x, t, dt
+
+
 def repeat_ceemd(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule="continuity", post=True, seed=0):
     """Repeat the CEEMD of the window `repeats` times with different white noise, and follow the QPO IMF in each (Hsieh & Chou 2020, sec. 3).
 
@@ -306,10 +330,7 @@ def repeat_ceemd(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule=
     selection and the Hilbert transform (``follow_rows``) run on all repeats of a batch at once, on the same kernels.
     The batches are put together in the order of the repeats, so the answer does not depend on the number of threads.
     """
-    _require_lag(lag)
-    x = as_signal(x, min_samples=8)  # the checks eemd() makes: a bad window raises here too
-    t = as_times(t, x)
-    n, dt = len(x), t[1] - t[0]
+    x, t, dt = _repeat_window(x, t, repeats, n_ensemble, lag, rule)
     children = np.random.SeedSequence(seed).spawn(repeats)
     follow_settings = FollowSettings(dt, START if previous is None else previous, BAND, rule, lag)
     parts = []
@@ -335,8 +356,7 @@ def repeat_ceemd_each(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, 
     and its instantaneous amplitude and frequency are read. The noise of repeat r comes from the r-th child of
     SeedSequence(seed), so a run is reproducible and no two repeats share a draw.
     """
-    _require_lag(lag)
-    dt = t[1] - t[0]
+    x, t, dt = _repeat_window(x, t, repeats, n_ensemble, lag, rule)
     freqs, amps, medians, indices, failed = [], [], [], [], 0
     for child in np.random.SeedSequence(seed).spawn(repeats):
         imfs = decompose(x, t, "CEEMD", n_ensemble=n_ensemble, seed=child)
@@ -411,6 +431,12 @@ def _adopt_settings(settings):
     os.environ.update(settings)
 
 
+def _default_processes(n_jobs):
+    """One worker per job, but no more than the cores, nor than the 61 that Windows allows a pool."""
+    cap = min(os.cpu_count() or 1, 61) if sys.platform == "win32" else (os.cpu_count() or 1)
+    return min(n_jobs, cap)
+
+
 def run_parallel(jobs, processes=None):
     """Run independent jobs [(function, args, kwargs)] in worker processes and return the results in the order of the jobs.
 
@@ -420,7 +446,9 @@ def run_parallel(jobs, processes=None):
     """
     from concurrent.futures import ProcessPoolExecutor
 
+    if not jobs:
+        return []
     settings = {k: v for k, v in os.environ.items() if k.startswith("HHT_")}
-    with ProcessPoolExecutor(max_workers=processes or len(jobs), initializer=_adopt_settings, initargs=(settings,)) as pool_:
+    with ProcessPoolExecutor(max_workers=processes or _default_processes(len(jobs)), initializer=_adopt_settings, initargs=(settings,)) as pool_:
         futures = [pool_.submit(fn, *args, **kwargs) for fn, args, kwargs in jobs]
         return [f.result() for f in futures]
