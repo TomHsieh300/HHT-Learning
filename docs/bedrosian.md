@@ -150,8 +150,10 @@ and reading off the imaginary part of the left side, $`\mathcal H\{x\}-a\sin\var
 This is **exact**. It says:
 
 * the "Bedrosian identity" $`\mathcal H\{a\cos\varphi\}=a\sin\varphi`$ holds **if and only
-  if** $`\mathrm{Im}\,u_-\equiv0`$, i.e. $`u=a\,e^{i\varphi}`$ has **no negative-frequency
-  content** (it is itself an analytic signal);
+  if** $`\mathrm{Im}\,u_-\equiv0`$. That is the same as $`u_-\equiv0`$: a real $`u_-`$ would have a
+  spectrum symmetric about $`\omega=0`$, and one that lies on $`\omega<0`$ only is then zero. So the
+  identity holds exactly when $`u=a\,e^{i\varphi}`$ has **no negative-frequency content** (it is
+  itself an analytic signal);
 * otherwise the error is **twice the imaginary part of the negative-frequency
   tail of $`a\,e^{i\varphi}`$**, nothing more and nothing less.
 

@@ -66,10 +66,10 @@ Fourier transform 把訊號描述成振幅與頻率都是**常數**的正弦波�
 **Non-linear：harmonics 不是各自獨立的振盪。** C 是一個振盪，它的頻率在**每個週期內部**就在變（波峰附近快、波谷附近慢）。Fourier 只能把它表示成基頻加上 harmonics。harmonics 是這個波形精確的 Fourier 內容，不是誤差，但它們看起來像是不存在的其他振盪。產生 C 的相位 $`\varphi=\theta+\varepsilon\sin\theta`$ 的頻率是
 
 ```math
-\omega(t)=\frac{d\varphi}{dt}=\dot\theta\,(1+\varepsilon\cos\theta),
+f(t)=\frac{1}{2\pi}\frac{d\varphi}{dt}=\frac{\dot\theta}{2\pi}\,(1+\varepsilon\cos\theta),
 ```
 
-這個頻率在 $`(1-\varepsilon)`$ 與 $`(1+\varepsilon)`$ Hz 之間移動，此處是 0.5 到 1.5 Hz，而且是**在每個週期之內**。Huang 稱它為 **intrawave frequency modulation**。Hilbert instantaneous frequency 並不會精確回傳這個公式：$`e^{i\varphi}`$ 在負頻率（$`n\le-2`$）有譜線 $`J_n(\varepsilon)`$，所以 quadrature 有約 $`2J_2(\varepsilon)\approx\varepsilon^2/4`$ 的誤差，在 $`\varepsilon=0.5`$ 時約為振幅的 6 %（[Bedrosian 範例 4](bedrosian.zh-TW.md)；由此產生的頻率誤差在第 5 節量測）。一個每一瞬間都在改變的頻率，不可能是固定頻率的基底函數；它需要的是 instantaneous frequency。
+在 $`\dot\theta=2\pi`$ rad/s 時，這個頻率在 $`(1-\varepsilon)`$ 與 $`(1+\varepsilon)`$ Hz 之間移動，此處是 0.5 到 1.5 Hz，而且是**在每個週期之內**。Huang 稱它為 **intrawave frequency modulation**。Hilbert instantaneous frequency 並不會精確回傳這個公式：$`e^{i\varphi}`$ 在負頻率（$`n\le-2`$）有譜線 $`J_n(\varepsilon)`$，所以 quadrature 有約 $`2J_2(\varepsilon)\approx\varepsilon^2/4`$ 的誤差，在 $`\varepsilon=0.5`$ 時約為振幅的 6 %（[Bedrosian 範例 4](bedrosian.zh-TW.md)；由此產生的頻率誤差在第 5 節量測）。一個每一瞬間都在改變的頻率，不可能是固定頻率的基底函數；它需要的是 instantaneous frequency。
 
 ## 5. Hilbert transform 在 non-linear、non-stationary 的訊號上會失效嗎？
 
@@ -98,8 +98,10 @@ Fourier transform 把訊號描述成振幅與頻率都是**常數**的正弦波�
 這才是這兩個詞出現的真正原因（再加上第 5 節，就是為什麼不直接對原始紀錄做 Hilbert transform）。在 HHT 裡，頻率是從 analytic signal $`z=x+i\mathcal H[x]`$（[analytic signal](analytic_signal.zh-TW.md)）*定義*成它的相位的導數（[instantaneous frequency](instantaneous_frequency.zh-TW.md)）：
 
 ```math
-\omega(t)=\frac{d}{dt}\arg z(t).
+\omega(t)=\frac{d}{dt}\arg z(t),\qquad f(t)=\frac{\omega(t)}{2\pi}.
 ```
+
+（$`\omega`$ 的單位是每單位時間的弧度，$`f`$ 是每單位時間的週期數，時間以秒計時就是 Hz。）
 
 這個定義不要求 $`\omega`$ 是常數。它可以一瞬間一瞬間地變（non-stationary），也可以在一個週期內變（non-linear）。代價是它只對**一次只有一個**振盪的訊號有意義；Bedrosian 與 Nuttall 定理（[Bedrosian](bedrosian.zh-TW.md)、[Nuttall](nuttall.zh-TW.md)）以及 IMF 條件（[IMF](imf.zh-TW.md)）就是這個條件的精確陳述。像 A 這種由兩個振盪相加的訊號不滿足它們。對 A 的原始紀錄直接做 Hilbert transform，得到的 instantaneous frequency 從 −2.6 到 1.94 Hz，內部樣本有 17.5 % 是負的（習題 4）。這就是 **EMD 的用途**：把紀錄分成各自只有一個振盪的成分，再對每一個做 Hilbert transform。
 

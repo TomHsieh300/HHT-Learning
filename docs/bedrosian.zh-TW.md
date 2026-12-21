@@ -133,7 +133,8 @@ z-u=\overline{u_-}-u_-=-2i\,\mathrm{Im}\,u_- ,
 這是**精確**的。它說：
 
 * Bedrosian 恆等式 $`\mathcal H\{a\cos\varphi\}=a\sin\varphi`$ **若且唯若**
-  $`\mathrm{Im}\,u_-\equiv0`$ 時成立，即 $`u=a\,e^{i\varphi}`$ **沒有負頻率成分**（它本身就是 analytic signal）；
+  $`\mathrm{Im}\,u_-\equiv0`$ 時成立。這等同於 $`u_-\equiv0`$：實數的 $`u_-`$ 頻譜對 $`\omega=0`$ 對稱，
+  而只落在 $`\omega<0`$ 的對稱頻譜只能是零。所以恆等式精確成立，恰好當 $`u=a\,e^{i\varphi}`$ **沒有負頻率成分**（它本身就是 analytic signal）；
 * 否則誤差就是 **$`a\,e^{i\varphi}`$ 負頻率尾巴虛部的兩倍**，不多也不少。
 
 對 $`\varphi=\omega_0t`$（純載波），$`u=a\,e^{i\omega_0 t}`$ 的頻譜是 $`\hat a(\omega-\omega_0)`$，

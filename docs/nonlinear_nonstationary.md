@@ -97,10 +97,10 @@ errors, but they look like other oscillations that are not there. The frequency 
 generating phase $`\varphi=\theta+\varepsilon\sin\theta`$ is
 
 ```math
-\omega(t)=\frac{d\varphi}{dt}=\dot\theta\,(1+\varepsilon\cos\theta),
+f(t)=\frac{1}{2\pi}\frac{d\varphi}{dt}=\frac{\dot\theta}{2\pi}\,(1+\varepsilon\cos\theta),
 ```
 
-a frequency that moves between $`(1-\varepsilon)`$ and $`(1+\varepsilon)`$ Hz, here 0.5 and 1.5 Hz,
+and with $`\dot\theta=2\pi`$ rad/s it moves between $`(1-\varepsilon)`$ and $`(1+\varepsilon)`$ Hz, here 0.5 and 1.5 Hz,
 **within every cycle**. Huang called this **intrawave frequency modulation**. The Hilbert
 instantaneous frequency does not return this formula exactly: $`e^{i\varphi}`$ has spectral lines
 $`J_n(\varepsilon)`$ at negative frequencies ($`n\le-2`$), so the quadrature has an error of about
@@ -151,8 +151,10 @@ This is the real reason the two words appear (and, with section 5, why the Hilbe
 signal $`z=x+i\mathcal H[x]`$ ([analytic signal](analytic_signal.md)) as the derivative of its phase ([instantaneous frequency](instantaneous_frequency.md)):
 
 ```math
-\omega(t)=\frac{d}{dt}\arg z(t).
+\omega(t)=\frac{d}{dt}\arg z(t),\qquad f(t)=\frac{\omega(t)}{2\pi}.
 ```
+
+($`\omega`$ is in radians per unit time, $`f`$ in cycles per unit time, i.e. Hz for seconds.)
 
 That definition has no requirement that $`\omega`$ be constant. It can change from one instant to the
 next (non-stationary) and within one cycle (non-linear). The cost is that it only makes sense for
