@@ -2,6 +2,7 @@
 
 import ctypes
 import shutil
+import subprocess
 import sys
 
 import pytest
@@ -57,6 +58,55 @@ def test_compiler_output_is_part_of_the_error(monkeypatch, scratch_library, tmp_
 def test_without_visual_studio_there_is_no_msvc_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("ProgramFiles(x86)", str(tmp_path))
     assert _build_core._msvc_environment() is None
+
+
+class FakeRun:
+    """subprocess.run as MSVC would answer it: records the command, and makes the library unless told to fail."""
+
+    def __init__(self, out, returncode=0):
+        self.out, self.returncode, self.calls = out, returncode, []
+
+    def __call__(self, cmd, **kw):
+        self.calls.append((cmd, kw))
+        if self.returncode == 0:
+            self.out.write_bytes(b"")
+        return subprocess.CompletedProcess(cmd, self.returncode, "cl says", "and more")
+
+
+def test_without_cl_or_the_build_tools_there_is_no_msvc_build(monkeypatch, tmp_path):
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    monkeypatch.setattr(_build_core, "_msvc_environment", lambda: None)
+    assert _build_core._build_msvc(tmp_path) is None
+
+
+def test_cl_on_the_path_is_called_directly(monkeypatch, tmp_path):
+    out = tmp_path / _build_core.LIBRARY.name
+    run = FakeRun(out)
+    monkeypatch.setattr(shutil, "which", lambda name: "cl" if name == "cl" else None)
+    monkeypatch.setattr(subprocess, "run", run)
+    assert _build_core._build_msvc(tmp_path) == out
+    (cmd, kw), = run.calls
+    assert cmd[0] == "cl" and "/fp:precise" in cmd and cmd[-1] == f"/Fe:{out}" and kw["cwd"] == tmp_path
+
+
+def test_without_cl_the_build_tools_environment_is_called_first(monkeypatch, tmp_path):
+    out = tmp_path / _build_core.LIBRARY.name
+    run = FakeRun(out)
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    monkeypatch.setattr(_build_core, "_msvc_environment", lambda: r"C:\VS\vcvars64.bat")
+    monkeypatch.setattr(subprocess, "run", run)
+    assert _build_core._build_msvc(tmp_path) == out
+    (cmd, _), = run.calls
+    assert cmd == ["cmd", "/c", str(tmp_path / "build.bat")]
+    script = (tmp_path / "build.bat").read_text().splitlines()
+    assert script[1] == r'call "C:\VS\vcvars64.bat" >nul' and script[2].startswith("cl ")
+
+
+def test_a_failed_msvc_build_reports_what_cl_said(monkeypatch, tmp_path):
+    monkeypatch.setattr(shutil, "which", lambda name: "cl" if name == "cl" else None)
+    monkeypatch.setattr(subprocess, "run", FakeRun(tmp_path / _build_core.LIBRARY.name, returncode=2))
+    with pytest.raises(RuntimeError, match="cl failed:\ncl says\nand more"):
+        _build_core._build_msvc(tmp_path)
 
 
 def test_warnings_are_errors_only_when_asked(monkeypatch):
