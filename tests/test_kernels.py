@@ -95,6 +95,27 @@ def test_spline_of_two_knots_is_the_straight_line(both):
         np.testing.assert_allclose(kernels.spline(np.array([0.0, 2.0]), np.array([1.0, 5.0]), np.array([0.0, 1.0, 2.0, 3.0])), [1, 3, 5, 7])
 
 
+def test_linear_envelope_rounds_each_operation_as_the_core_does():
+    """One rounding per operation, as Python floats do and the core (no contraction) does; np.interp on arm64 macOS
+    fuses the multiply-add, and the last-bit difference changed the sift counts there."""
+    from hht.decomposition import _linear
+
+    rng = np.random.default_rng(4)
+    kx = np.cumsum(rng.uniform(0.1, 1.0, 40))
+    ky = rng.normal(size=40)
+    t = np.concatenate([[kx[0] - 1.0], kx, rng.uniform(kx[0], kx[-1], 500), [kx[-1] + 1.0]])
+
+    def one(q: float) -> float:
+        if q <= kx[0]:
+            return float(ky[0])
+        if q >= kx[-1]:
+            return float(ky[-1])
+        i = int(np.searchsorted(kx, q, side="right")) - 1
+        return float(ky[i]) + (float(ky[i + 1]) - float(ky[i])) / (float(kx[i + 1]) - float(kx[i])) * (q - float(kx[i]))
+
+    np.testing.assert_array_equal(_linear(kx, ky, t), [one(float(q)) for q in t])
+
+
 # ---------- sift and emd ----------
 
 @pytest.mark.parametrize("options", OPTION_GRID, ids=lambda o: f"{o.stopping}-{o.boundary}-{o.interpolation}")

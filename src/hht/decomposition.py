@@ -113,8 +113,20 @@ def _envelope(
         if kx.size < 2:  # nothing to interpolate: hold the single value
             return np.full(t.shape, ky[0] if ky.size else 0.0)
     if opts.interpolation == "linear":
-        return np.interp(t, kx, ky)
+        return _linear(kx, ky, t)
     return reference_spline(kx, ky, t)
+
+
+def _linear(kx: np.ndarray, ky: np.ndarray, t: np.ndarray) -> np.ndarray:
+    """The piecewise-linear interpolant through (kx, ky) at t, held constant beyond the end knots.
+
+    Written out rather than np.interp, which is compiled with fused multiply-add on some platforms (arm64 macOS):
+    each operation here rounds on its own, as in the C core (built with -ffp-contract=off), so the two agree to the
+    last bit on every platform, and the sift counts, which a last-bit difference can change, agree with them.
+    """
+    i = np.clip(np.searchsorted(kx, t, side="right") - 1, 0, kx.size - 2)
+    inside = ky[i] + (ky[i + 1] - ky[i]) / (kx[i + 1] - kx[i]) * (t - kx[i])
+    return np.where(t <= kx[0], ky[0], np.where(t >= kx[-1], ky[-1], inside))
 
 
 def _is_exhausted(residue: np.ndarray, total_energy: float) -> bool:
