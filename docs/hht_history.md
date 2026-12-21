@@ -131,8 +131,8 @@ IMF contain pieces of two components ([ensemble_emd.md](ensemble_emd.md), sectio
 |---|---|---|
 | 2009 | EEMD (Wu & Huang) | decompose many noise-perturbed copies and average the IMFs |
 | 2010 | CEEMD (Yeh, Shieh & Huang) | use each noise draw as $`+w`$ and $`-w`$, so the noise cancels in the reconstruction |
-| 2011 | CEEMDAN (Torres et al.) | average at every stage, so the modes sum to the signal exactly |
-| 2014 | improved CEEMDAN (Colominas et al.) | inject modes of the noise, scaled to the current residue, to reduce spurious modes |
+| 2011 | CEEMDAN (Torres et al.) | average at every stage, adding EMD modes of the noise from the second stage on, so the modes sum to the signal exactly |
+| 2014 | improved CEEMDAN (Colominas et al.) | average local means instead of first IMFs and inject a noise mode at the first stage too, to remove residual noise and spurious modes |
 
 Each row answers a defect of the row above it; none removes the need to check the
 result against noise-only surrogates.

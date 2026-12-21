@@ -172,10 +172,14 @@ def exp4_resolution_map():
             res = emd(fast + slow, t=t)
             e = np.sqrt(np.mean((res.imfs[0][core] - fast[core]) ** 2))
             err[i, j] = e
-    ok = err < 0.2
+    # IMF1 - fast = slow - (rest of the decomposition), so one error measures both
+    # components; scale it by the RMS of the smaller tone, otherwise an IMF1 equal to
+    # the whole signal (error a/sqrt 2) would "pass" for every small slow tone.
+    rel = err / (np.minimum(1.0, a_ratio)[:, None] / np.sqrt(2))
+    ok = rel < 0.2
 
     fig, ax = plt.subplots(figsize=(8, 5.5), constrained_layout=True)
-    im = ax.pcolormesh(fs_ratio, a_ratio, np.log10(err), shading="nearest", cmap="viridis_r")
+    im = ax.pcolormesh(fs_ratio, a_ratio, np.log10(rel), shading="nearest", cmap="viridis_r")
     ax.set_yscale("log")
     ax.contour(fs_ratio, a_ratio, ok.astype(float), levels=[0.5], colors="w", linewidths=1.5)
     ff = np.linspace(fs_ratio[0], fs_ratio[-1], 100)
@@ -184,13 +188,13 @@ def exp4_resolution_map():
     ax.set_ylim(a_ratio[0], a_ratio[-1])
     ax.set_xlabel("f = f_slow / f_fast")
     ax.set_ylabel("a = amp_slow / amp_fast")
-    ax.set_title("log10 RMS error of IMF1 vs true fast tone (white line: err = 0.2)")
+    ax.set_title("log10 RMS error of IMF1 / RMS of smaller tone (white line: 0.2)")
     ax.legend(loc="lower left")
-    fig.colorbar(im, ax=ax, label="log10 RMS error")
+    fig.colorbar(im, ax=ax, label="log10 relative RMS error")
     fig.savefig(OUT / "fig4_resolution_map.png", dpi=130)
     plt.close(fig)
 
-    print("== Exp4: separation success (RMS err < 0.2) by frequency ratio")
+    print("== Exp4: separation success (RMS err < 0.2 x RMS of smaller tone) by frequency ratio")
     print("   f      :", " ".join(f"{f:5.2f}" for f in fs_ratio))
     for i, a in enumerate(a_ratio):
         print(f"   a={a:5.2f}:", " ".join("  ok " if ok[i, j] else "  -- " for j in range(fs_ratio.size)))

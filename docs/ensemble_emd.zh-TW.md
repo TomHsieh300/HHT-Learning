@@ -143,13 +143,18 @@ r_k&=\bigl\langle M\bigl(r_{k-1}+\beta_{k-1}\,E_k(w_i)\bigr)\bigr\rangle, & d_k&
 * **每次抽樣的 mode 數相同：** 每個 mode 都由 $`n`$ 次 sift 的平均產生，
   所以 mode 數是資料的性質，不是某一次雜訊實現的性質。EEMD 則必須補齊不同數量的試驗。
   （E1：CEEMDAN 為 8 個 mode；EEMD/CEEMD 回報的 9 只是上限。）
-* **第 $`k`$ 階段注入的雜訊是雜訊的一個 mode**（$`E_k(w_i)`$，與該階段尺度匹配），而不是原始白雜訊；
-  這正是「improved」版相對於 2011 原版增加的地方，也避免早期的假 mode 充滿雜訊。
-* **雜訊量隨 residue 調整：** 程式對每次抽樣設
+* **第 $`k`$ 階段注入的雜訊是雜訊的一個 mode**（$`E_k(w_i)`$），而不是原始白雜訊。
+  從第二階段起，這在 Torres 等人 2011 的原版中就已如此。2014「improved」版改變的是：
+  (a) 平均的是**局部平均** $`M(\cdot)`$，而不是第一個 IMF，這消除了 mode 中殘留的雜訊並避免假 mode；
+  (b) 第一階段也改用 $`\beta_0E_1(w_i)`$，而不是原始白雜訊。
+* **雜訊量隨 residue 調整：** 程式對每次抽樣、每個階段設
   $`\beta_{k-1}=\epsilon\,\mathrm{std}(r_{k-1})/\mathrm{std}(E_k(w_i))`$，
   使注入的雜訊標準差永遠是 $`\epsilon\,\mathrm{std}(r_{k-1})`$。
   因此小的高頻階段不會被針對整個訊號縮放的雜訊淹沒。
-  這個正規化是對 Colominas 等人的一種解讀；尚未逐行與他們的參考程式碼比對。
+  這與 Colominas 等人不同：他們只在第一階段除以雜訊 mode 的離散程度，
+  $`\beta_0=\epsilon_0\,\mathrm{std}(x)/\mathrm{std}(E_1(w))`$，而 $`k\ge 1`$ 時用
+  $`\beta_k=\epsilon_0\,\mathrm{std}(r_k)`$；因此在他們的版本中，後面階段注入的雜訊還會隨
+  $`\mathrm{std}(E_{k+1}(w))`$ 縮小，而後者隨 $`k`$ 增加而遞減。
 
 成本：先做 $`n`$ 次雜訊的完整 EMD，再每個 mode 做 $`n`$ 次 sift。
 E1 中同樣的 $`n`$ 下約為 EEMD 時間的兩倍（2.4 秒對 1.2 秒）。

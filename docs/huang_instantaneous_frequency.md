@@ -146,12 +146,15 @@ supply.
 | $`a`$ | 0 | 0.3 | 0.5 | 0.9 | 1.5 |
 |---|---|---|---|---|---|
 | min IF (rad/s), measured | 6.2832 | 4.8333 | 4.1889 | 3.3070 | -12.5355 |
-| $`\alpha/(1+a)`$ | 6.2832 | 4.8332 | 4.1888 | 3.3069 | 2.5133 |
+| closed-form min: $`\alpha/(1+a)`$, or $`\alpha/(1-a)`$ if $`a>1`$ | 6.2832 | 4.8332 | 4.1888 | 3.3069 | -12.5664 |
 | max IF (rad/s), measured | 6.2832 | 8.9748 | 12.5602 | 61.1532 | 2.5132 |
-| $`\alpha/(1-a)`$ | - | 8.9760 | 12.5664 | 62.8319 | -12.5664 |
+| closed-form max: $`\alpha/(1-a)`$, or $`\alpha/(1+a)`$ if $`a>1`$ | - | 8.9760 | 12.5664 | 62.8319 | 2.5133 |
 | mean IF (rad/s) | 6.2832 | 6.2832 | 6.2832 | 6.2832 | 0.0000 |
 | negative samples | 0% | 0% | 0% | 0% | 26.50% |
 
+For $`a<1`$ the minimum $`\alpha/(1+a)`$ is reached at $`\cos\alpha t=1`$ and the
+maximum $`\alpha/(1-a)`$ at $`\cos\alpha t=-1`$; for $`a>1`$ the value at
+$`\cos\alpha t=-1`$, $`\alpha/(1-a)`$, is negative and the roles swap.
 The closed form with $`\cos`$ matches the measurement to $`3\times10^{-12}`$ at
 $`a=0`$, $`1.2\times10^{-3}`$ at $`a=0.3`$ and $`6.2\times10^{-3}`$ at $`a=0.5`$
 (the larger values at $`a=0.9`$ and $`1.5`$ are finite-difference error at the
@@ -169,7 +172,10 @@ a misunderstanding); it is the phase loop failing to circle the origin. See
 *Paper.* Two theorems state when the Hilbert-transform route is exact.
 
 * **Bedrosian** (Eq. 24): $`\mathcal H\{a(t)\cos\theta(t)\}=a(t)\,\mathcal H\{\cos\theta(t)\}`$
-  provided the Fourier spectra of the envelope and of the carrier do not overlap.
+  provided the envelope is the low-pass factor and the carrier the high-pass one:
+  $`\hat a(\omega)=0`$ for $`|\omega|>\omega_0`$ and the spectrum of $`\cos\theta`$
+  vanishes for $`|\omega|<\omega_0`$. Non-overlapping spectra alone are not enough;
+  the order of the two bands matters ([bedrosian.md](bedrosian.md), Section 2).
   The paper's reading: the data must be not merely monocomponent but also
   **narrow band**, otherwise AM contaminates the FM part. An IMF does not satisfy
   this automatically, and, strictly speaking, any local AM variation violates it
@@ -671,7 +677,9 @@ x\,y'-y\,x'=\alpha\bigl(a\cos\alpha t+\cos^2\alpha t+\sin^2\alpha t\bigr)=\alpha
 Write $`c=\cos\alpha t`$ and $`g(c)=\alpha(1+ac)/(1+2ac+a^2)`$. Its derivative with
 respect to $`c`$ is $`\alpha a(a^2-1)/(1+2ac+a^2)^2`$, so for $`|a|<1`$ the function is
 monotone decreasing in $`c`$ (for $`a>0`$): the extremes are at $`c=\pm1`$, giving
-$`g(1)=\alpha/(1+a)`$ and $`g(-1)=\alpha/(1-a)`$.
+the minimum $`g(1)=\alpha/(1+a)`$ and the maximum $`g(-1)=\alpha/(1-a)`$. For $`a>1`$ the
+function is increasing (away from the pole at $`c=-(1+a^2)/2a`$, which lies outside
+$`[-1,1]`$), so $`g(-1)=\alpha/(1-a)<0`$ is the minimum and $`g(1)`$ the maximum.
 
 The IF is negative where $`1+ac<0`$, that is $`c<-1/a`$, possible only if $`a>1`$. Then
 the fraction of time is the share of the cycle with $`\cos\alpha t<-1/a`$, namely

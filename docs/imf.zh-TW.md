@@ -16,8 +16,8 @@ python docs/demo_imf.py
 
 1. **IMF 是什麼？**（第 1–2 節：先給定義，再用四個可以目測檢查的訊號說明。）
 2. **為什麼訊號可以拆成多個 IMF？它們代表什麼意義？**（第 3–5 節。）
-3. **為什麼 IMF（而且只有 IMF）做 Hilbert transform 之後，能得到可信的 instantaneous frequency？**
-   （第 2 與第 6 節。）
+3. **為什麼 IMF 做 Hilbert transform 之後通常能得到可信的 instantaneous frequency？IMF 條件保證了什麼？**
+   （第 2、6 與 7 節。）
 
 ---
 
@@ -65,8 +65,8 @@ python docs/demo_imf.py
 * **C 不是 IMF。** 相鄰過零點之間有很多極值（143 對 16）：小的快波騎在慢波上。
   local mean 是那個慢波，而不是零。IF 有 32 % 的時間是負的。
 
-IF 那一欄是關鍵。**兩個條件不成立時，instantaneous frequency 是垃圾；成立時，它很乾淨。**
-第 6 節會從幾何上解釋原因。
+IF 那一欄是關鍵。**對這四個訊號而言，兩個條件不成立處 instantaneous frequency 是垃圾；成立處它很乾淨。**
+第 6 節會從幾何上解釋原因；第 7 節說明這些條件是實務上的指引，而不是精確的判準。
 
 ---
 
@@ -157,7 +157,7 @@ sifting 每次都可能回傳接近 0 的結果；沒有防護的實作會無限
 
 ---
 
-## 6. 為什麼 IMF（而且只有 IMF）能經 Hilbert transform 變成頻率
+## 6. 為什麼 IMF 能經 Hilbert transform 變成頻率
 
 [Instantaneous frequency 教材](instantaneous_frequency.zh-TW.md)把頻率定義為 analytic signal
 $`z=x+i\mathcal H[x]`$ 的旋轉速率： $`f=\dot\theta/2\pi`$ 。這個定義要產生合理的數字，
@@ -178,8 +178,8 @@ $`z=x+i\mathcal H[x]`$ 的旋轉速率： $`f=\dot\theta/2\pi`$ 。這個定義�
   它在遠端會朝*錯誤的方向*轉。那裡的角度倒退，IF 為負。這就是 IMF 條件 1
   （兩個過零點之間只有一個極值）：**它禁止出現小迴圈。**
 
-所以，這兩個 IMF 條件不是記帳用的規則；它們是**幾何上的要求： $`z(t)`$ 每個振盪週期繞原點一圈，且不回頭**。
-當這成立時，相位是單調的，它的導數就是合法的 instantaneous frequency。
+所以，這兩個 IMF 條件不是記帳用的規則；它們是落實**幾何上的要求： $`z(t)`$ 每個振盪週期繞原點一圈，且不回頭**
+的實務方法，但並不等於這個要求本身（第 7 節）。當這個要求成立時，相位是單調的，它的導數就是合法的 instantaneous frequency。
 這也給出一個乾淨的一致性檢查：相位前進的週期數等於過零點數的一半
 （A：48 個過零點 = 24 個週期 = 3 Hz × 8 s）。
 
@@ -200,15 +200,22 @@ f1 = instantaneous_frequency(res.imfs[0], fs=100.0)   # .frequency, .amplitude
 | IMF2 | 追蹤真實 chirp $`1+0.04t`$ ，RMS 誤差 **0.015 Hz**（最大 0.070），corr 0.9992 |
 
 同樣的資料、同樣的轉換。唯一的差別是 IMF 滿足這兩個條件。
-**這就是 HHT 是「先 EMD，再 Hilbert」的全部理由。**
+**這就是 HHT 是「先 EMD，再 Hilbert」的實務理由。**
 
 ---
 
 ## 7. 這個推理在哪裡不再成立
 
-* **這些條件是必要條件，不是充分條件。** 如果頻率調變強到頻譜有一部分落在負頻率
+* **對單調相位而言，這些條件既不必要也不充分。** *不充分*：如果頻率調變強到頻譜有一部分落在負頻率
   （誤差底限已在 instantaneous frequency 教材中量測），或振幅接近零（spike），
-  IMF 的 IF 仍然可能很差。
+  IMF 的 IF 仍然可能很差。*不必要*： $`x=\cos t+0.3\cos 2t`$ 的 analytic signal 為
+  $`e^{it}+0.3\,e^{2it}=e^{it}(1+0.3\,e^{it})`$ ，其相位變化率
+  $`1+r(r+\cos t)/(1+r^2+2r\cos t)`$ （ $`r=0.3`$ ）至少為 $`1-r/(1-r)>0`$
+  （二次諧波振幅 $`r<1/2`$ 時皆為正），但它每個週期有四個極值、兩個過零點，所以不是 IMF。
+  精確的敘述是：當且僅當 $`a\,e^{i\varphi}`$ 不含負頻率成分時，$`x=a\cos\varphi`$ 的 Hilbert transform
+  恰好回傳這組振幅 $`a`$ 與相位 $`\varphi`$（因此 IF 為 $`\dot\varphi/2\pi`$）
+  （[Bedrosian 第 3.2 節](bedrosian.zh-TW.md)；[Nuttall](nuttall.zh-TW.md)），而 IF 為正則需要該 $`\varphi`$ 遞增。
+  IMF 條件是一個通常能讓訊號同時接近這兩點的經驗法則。
 * **Mode mixing、end effect、雜訊**都會產生看起來像 IMF、卻不對應單一振盪的 IMF。
   在第 2 節圖中的 D 圖，IF 的最後一個樣本已經明顯偏離（約 −6 Hz），這是 end effect。
 * **IMF 條件對整段紀錄檢查**（計數）、**逐點近似**（local mean）。實際的實作會使用容許誤差。

@@ -110,8 +110,8 @@ Fourier 分析把一個會變形、頻率會改變的波表示成許多穩態諧
 |---|---|---|
 | 2009 | EEMD（Wu 與 Huang） | 分解許多加了雜訊的副本，並對 IMF 取平均 |
 | 2010 | CEEMD（Yeh、Shieh 與 Huang） | 每個雜訊抽樣用作 $`+w`$ 與 $`-w`$，使雜訊在重建中抵消 |
-| 2011 | CEEMDAN（Torres 等人） | 在每個階段取平均，使各 mode 精確加總為訊號 |
-| 2014 | improved CEEMDAN（Colominas 等人） | 注入以當前 residue 縮放的雜訊 mode，減少假 mode |
+| 2011 | CEEMDAN（Torres 等人） | 在每個階段取平均，從第二階段起加入雜訊的 EMD mode，使各 mode 精確加總為訊號 |
+| 2014 | improved CEEMDAN（Colominas 等人） | 平均局部平均而非第一個 IMF，第一階段也注入雜訊 mode，以消除殘留雜訊與假 mode |
 
 每一列都是在回應上一列的缺陷；沒有一個能免除「把結果與只有雜訊的替代資料比較」的必要。
 

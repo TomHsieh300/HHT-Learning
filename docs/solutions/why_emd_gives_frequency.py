@@ -118,7 +118,8 @@ def exp4(spc, cycles=40):
         for i, a in enumerate(np.logspace(-1, 1, 11)):
             fst = np.cos(2 * np.pi * tt)
             r = emd(fst + a * np.cos(2 * np.pi * f * tt + 0.7), t=tt)
-            ok[i, j] = np.sqrt(np.mean((r.imfs[0][core_] - fst[core_]) ** 2)) < 0.2
+            err = np.sqrt(np.mean((r.imfs[0][core_] - fst[core_]) ** 2))
+            ok[i, j] = err < 0.2 * min(1.0, a) / np.sqrt(2)
     return ok
 
 
@@ -128,9 +129,11 @@ maps = {spc: exp4(spc) for spc in (8, 20, 50)}
 for spc, m in maps.items():
     print(f"Ex3 {spc} samples/cycle: successful cells {int(m.sum())} of {m.size}")
 print("Ex3 map 50 == map 20:", bool(np.array_equal(maps[50], maps[20])))
-diff = np.argwhere(maps[8] != maps[20])
-print("Ex3 cells where 8 differs from 20:", [(round(float(ar[i]), 2), float(fr[j]), bool(maps[8][i, j]),
-                                              bool(maps[20][i, j])) for i, j in diff])
+for other in (8, 50):
+    diff = np.argwhere(maps[other] != maps[20])
+    print(f"Ex3 cells where {other} differs from 20:", [(round(float(ar[i]), 2), float(fr[j]),
+                                                         bool(maps[other][i, j]), bool(maps[20][i, j]))
+                                                        for i, j in diff])
 for i, a in ((5, 1.0), (3, 0.4), (7, 2.51)):
     for spc, m in maps.items():
         row = m[i]

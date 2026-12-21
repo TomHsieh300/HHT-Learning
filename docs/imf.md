@@ -16,8 +16,8 @@ This tutorial answers three questions, in this order:
 
 1. **What is an IMF?** (Sections 1–2: the definition, then four signals you can check by eye.)
 2. **Why can a signal be split into several IMFs, and what do they mean?** (Sections 3–5.)
-3. **Why does an IMF, and only an IMF, give a trustworthy instantaneous frequency
-   after a Hilbert transform?** (Sections 2 and 6.)
+3. **Why does an IMF usually give a trustworthy instantaneous frequency after a
+   Hilbert transform, and what do the IMF conditions guarantee?** (Sections 2, 6 and 7.)
 
 ---
 
@@ -72,9 +72,10 @@ itself.
   (143 vs 16): the small fast wave rides on the slow one. The local mean
   is the slow wave, not zero. The IF is negative 32 % of the time.
 
-The IF column is the punchline. **When the two conditions fail, the instantaneous
-frequency is garbage; when they hold, it is clean.** Section 6 explains why,
-geometrically.
+The IF column is the punchline. **For these four signals, the instantaneous
+frequency is garbage where the two conditions fail and clean where they hold.**
+Section 6 explains why, geometrically; Section 7 shows that the conditions are a
+practical guide rather than an exact test.
 
 ---
 
@@ -186,7 +187,7 @@ noise is present, which is when you must report the setting.
 
 ---
 
-## 6. Why an IMF, and only an IMF, can be Hilbert-transformed into a frequency
+## 6. Why an IMF can be Hilbert-transformed into a frequency
 
 [The instantaneous-frequency tutorial](instantaneous_frequency.md) defines
 frequency as the rotation rate of the analytic signal $`z=x+i\mathcal H[x]`$:
@@ -212,9 +213,10 @@ signals of Section 2 (Exp E3), with the red plus marking the origin:
   angle goes backwards there and the IF is negative. This is IMF condition 1
   (one extremum between zero crossings): **it forbids the small loops.**
 
-So the two IMF conditions are not bookkeeping; they are the **geometric
-requirement that $`z(t)`$ circles the origin once per oscillation without back-tracking**.
-When that holds, the phase is monotone, and its derivative is a legitimate
+So the two IMF conditions are not bookkeeping; they are a practical way to
+enforce the **geometric requirement that $`z(t)`$ circles the origin once per
+oscillation without back-tracking**. They are not that requirement itself
+(Section 7). When the requirement holds, the phase is monotone, and its derivative is a legitimate
 instantaneous frequency. It also gives a clean consistency check: the number of
 cycles the phase advances equals the number of zero crossings divided by two
 (A: 48 crossings = 24 cycles = 3 Hz × 8 s).
@@ -236,16 +238,27 @@ f1 = instantaneous_frequency(res.imfs[0], fs=100.0)   # .frequency, .amplitude
 | IMF2 | tracks the true chirp $`1+0.04t`$ with RMS error **0.015 Hz** (max 0.070), corr 0.9992 |
 
 Same data, same transform. The only difference is that the IMFs satisfy the two
-conditions. **That is the entire reason HHT is "EMD, then Hilbert".**
+conditions. **That is the practical reason HHT is "EMD, then Hilbert".**
 
 ---
 
 ## 7. Where this reasoning stops holding
 
-* **The conditions are necessary, not sufficient.** An IMF can still have a bad
-  IF if its frequency modulation is so strong that part of its spectrum lies at
-  negative frequency (error floor measured in the instantaneous-frequency
-  tutorial), or if the amplitude gets close to zero (spikes).
+* **The conditions are neither necessary nor sufficient** for a monotone phase.
+  *Not sufficient:* an IMF can still have a bad IF if its frequency modulation is
+  so strong that part of its spectrum lies at negative frequency (error floor
+  measured in the instantaneous-frequency tutorial), or if the amplitude gets
+  close to zero (spikes). *Not necessary:* $`x=\cos t+0.3\cos 2t`$ has analytic
+  signal $`e^{it}+0.3\,e^{2it}=e^{it}(1+0.3\,e^{it})`$, whose phase rate
+  $`1+r(r+\cos t)/(1+r^2+2r\cos t)`$ with $`r=0.3`$ is at least
+  $`1-r/(1-r)>0`$ (positive for any second-harmonic amplitude $`r<1/2`$), yet it
+  has four extrema and two zero crossings per period, so it is not an IMF. The
+  exact statement is that the Hilbert transform of $`x=a\cos\varphi`$ returns
+  that amplitude $`a`$ and phase $`\varphi`$ (so the IF is $`\dot\varphi/2\pi`$)
+  exactly when $`a\,e^{i\varphi}`$ has no negative-frequency content
+  ([Bedrosian, Section 3.2](bedrosian.md); [Nuttall](nuttall.md)), and the IF is
+  positive when that $`\varphi`$ increases. The IMF conditions are a heuristic
+  that usually brings a signal close to both.
 * **Mode mixing, end effects, noise** each produce IMFs that look like IMFs
   but do not correspond to one oscillation. In panel D of the figure in Section 2 the last
   sample of the IF is already visibly off (about −6 Hz) from the end effect.

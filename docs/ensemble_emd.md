@@ -169,17 +169,23 @@ Properties that follow directly from the construction:
   average of $`n`$ sifts, so the mode count is a property of the data, not of one
   noise realisation. EEMD has to pad trials with different counts. (E1: 8 modes
   for CEEMDAN; the 9 reported for EEMD/CEEMD is just the cap.)
-* **The noise injected at stage $`k`$ is a mode of the noise** ($`E_k(w_i)`$,
-  scale-matched to the stage), not raw white noise; this is what the "improved"
-  version adds over the 2011 original, and what keeps spurious early modes from
-  being full of noise.
+* **The noise injected at stage $`k`$ is a mode of the noise** ($`E_k(w_i)`$),
+  not raw white noise. From the second stage on this is already in the 2011
+  original of Torres et al. What the "improved" 2014 version changes is
+  (a) averaging the **local means** $`M(\cdot)`$ instead of averaging first IMFs,
+  which removes the residual noise left in the modes and avoids spurious modes,
+  and (b) using $`\beta_0E_1(w_i)`$ instead of raw white noise at the first
+  stage as well.
 * **The noise level adapts to the residue:** the code sets
-  $`\beta_{k-1}=\epsilon\,\mathrm{std}(r_{k-1})/\mathrm{std}(E_k(w_i))`$ per draw,
-  so the injected noise always has standard deviation
+  $`\beta_{k-1}=\epsilon\,\mathrm{std}(r_{k-1})/\mathrm{std}(E_k(w_i))`$ per draw
+  and per stage, so the injected noise always has standard deviation
   $`\epsilon\,\mathrm{std}(r_{k-1})`$. The small high-frequency stages are therefore not
-  swamped by noise scaled to the whole signal. This normalisation is one
-  reading of Colominas et al.; it has not been compared line by line with their
-  reference code.
+  swamped by noise scaled to the whole signal. This differs from Colominas et
+  al., who divide only the first stage by the noise-mode spread,
+  $`\beta_0=\epsilon_0\,\mathrm{std}(x)/\mathrm{std}(E_1(w))`$, and use
+  $`\beta_k=\epsilon_0\,\mathrm{std}(r_k)`$ for $`k\ge 1`$; there the injected
+  noise at later stages also shrinks with $`\mathrm{std}(E_{k+1}(w))`$, which
+  decreases as $`k`$ grows.
 
 Cost: $`n`$ full EMDs of noise up front, then $`n`$ sifts per mode. About twice
 EEMD's time in E1 (2.4 s against 1.2 s) for the same $`n`$.

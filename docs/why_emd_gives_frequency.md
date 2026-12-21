@@ -159,8 +159,11 @@ frequency to change in time (a drifting QPO is fine) while forbidding two
 oscillations at the same moment.
 
 > **Caveat.** These conditions make a good phase *plausible*, not guaranteed.
-> The rigorous requirement is that amplitude and phase vary slowly relative to
-> the carrier (Bedrosian). EMD is an empirical procedure with no theorem that
+> "Amplitude and phase vary slowly relative to the carrier" is the usual
+> heuristic. The exact condition is that $`u=a\,e^{i\varphi}`$ has no
+> negative-frequency content; then the Hilbert transform returns
+> $`a\sin\varphi`$ exactly ([Bedrosian, Section 3.2](bedrosian.md); see also
+> [Nuttall](nuttall.md)). EMD is an empirical procedure with no theorem that
 > every IMF meets it. This is why we test on data.
 
 ---
@@ -211,8 +214,9 @@ Measured on the Exp 2 signal, the ratio $`\sum m^2/\sum h^2`$ per sift is:
 
 After sift 1 the extrema have moved to where they should be, the new envelopes
 are nearly symmetric, and sift 2 removes almost nothing. Sifting is a
-fixed-point iteration $`h\leftarrow h-m(h)`$ that converges to a signal whose local
-mean is zero, which is exactly IMF condition 2.
+fixed-point iteration $`h\leftarrow h-m(h)`$ aimed at a signal whose local mean is
+zero, which is exactly IMF condition 2. No convergence theorem exists for it; it
+is observed to converge in practice, as in this table.
 
 ### 5.4 Why we must stop
 
@@ -254,17 +258,22 @@ that bands are *wide* and *overlapping*, not sharp.
 
 Not always. Exp 4 mixes a fast tone (frequency 1, amplitude 1) with a slow tone
 (frequency $`f`$, amplitude $`a`$), runs EMD, and checks whether IMF1 equals the fast
-tone (RMS error < 0.2 over the middle 60 % of the record, 20 samples per fast
-cycle):
+tone, over the middle 60 % of the record at 20 samples per fast cycle. Because
+the IMFs and residue sum to the signal, IMF1 minus the fast tone equals the slow
+tone minus the rest of the decomposition, so one RMS error measures both. The
+test requires that error to be below 0.2 times the RMS of the *smaller* tone,
+$`0.2\min(1,a)/\sqrt2`$. An absolute threshold would not do: an IMF1 that is the
+whole, unseparated signal has error $`a/\sqrt2`$, which is below 0.2 for every
+$`a\le0.25`$.
 
 ![Resolution map](figures/fig4_resolution_map.png)
 
 ```
  f      : 0.30 0.35 0.40 0.45 0.50 0.55 0.60 0.65 0.70 0.75 0.80 0.85 0.90 0.95
- a= 0.10:  ok   ok   ok   ok   ok   ok   ok   ok   ok   ok   ok   ok   ok   ok
- a= 0.25:  ok   ok   ok   ok   ok   ok   ok   ok   ok   ok   ok   ok   ok   ok
- a= 0.40:  ok   ok   ok   ok   ok   ok   --   --   --   --   --   --   --   --
- a= 1.00:  ok   ok   ok   ok   ok   --   --   --   --   --   --   --   --   --
+ a= 0.10:  ok   ok   ok   --   --   --   --   --   --   --   --   --   --   --
+ a= 0.25:  ok   ok   ok   --   --   --   --   --   --   --   --   --   --   --
+ a= 0.40:  ok   ok   ok   ok   --   --   --   --   --   --   --   --   --   --
+ a= 1.00:  ok   ok   ok   ok   --   --   --   --   --   --   --   --   --   --
  a= 2.51:  ok   ok   ok   ok   --   --   --   --   --   --   --   --   --   --
  a= 6.31:  ok   --   --   --   --   --   --   --   --   --   --   --   --   --
  a=10.00:  --   --   --   --   --   --   --   --   --   --   --   --   --   --
@@ -273,7 +282,7 @@ cycle):
 (Subset of rows; full table is printed by the script.) Reading it:
 
 * **Frequencies must be well apart.** For comparable amplitudes ($`a\approx1`$)
-  separation works for $`f\lesssim0.5`$ and fails from 0.55 up. Two tones closer
+  separation works for $`f\le0.45`$ and fails from 0.50 up. Two tones closer
   than about an octave **cannot be separated by EMD**; they come out as one
   amplitude-modulated IMF. Rilling & Flandrin (2008, Fig. 3) report a critical
   frequency ratio $`f_c\approx0.67`$ (with $`n=10`$ sifting iterations) above
@@ -286,9 +295,11 @@ cycle):
   from the fast tone at every slow phase, so the fast tone is not "visible" to
   the extrema-based envelopes and the sum is itself one IMF. This is exactly why
   the infinite-loop bug fixed alongside this tutorial appeared at $`f=0.5,a\ge2.5`$.
-* **Small slow tones are fine only if they are very small** when the tones are
-  close ($`f>0.55`$ needs $`a\lesssim0.3`$): the leftover slow leakage must stay under
-  the error criterion.
+* **A small slow tone does not move the limit up.** For $`a\le0.25`$ the tones
+  separate up to $`f=0.40`$ and fail from 0.45, about where they fail for
+  $`a\approx1`$; below $`a\approx2.5`$ the boundary is set by the frequency ratio,
+  in line with Rilling & Flandrin. (With the absolute criterion these rows would
+  look "ok" at every $`f`$, only because the unseparated slow tone is small.)
 
 **Practical consequence for your data:** EMD resolves components whose
 characteristic frequencies differ by roughly a factor of two or more. Two
@@ -528,17 +539,20 @@ def exp4(spc, cycles=40):
         for i, a in enumerate(np.logspace(-1, 1, 11)):
             fast = np.cos(2 * np.pi * t)
             r = emd(fast + a * np.cos(2 * np.pi * f * t + 0.7), t=t)
-            ok[i, j] = np.sqrt(np.mean((r.imfs[0][core] - fast[core]) ** 2)) < 0.2
+            err = np.sqrt(np.mean((r.imfs[0][core] - fast[core]) ** 2))
+            ok[i, j] = err < 0.2 * min(1.0, a) / np.sqrt(2)
     return ok
 ```
 
-Result: **the boundary does not move.** The number of successful cells out of
-154 is 68 at 8 samples per cycle, 69 at 20 and 69 at 50. The 50 and 20 maps are
-identical; the 8 map differs in one cell only ($`a=6.31`$, $`f=0.30`$, which fails at
-8 samples per cycle). In every row the cut-off frequency is the same: for
-$`a=1`$ the tones separate up to $`f=0.50`$ and fail from $`f=0.55`$ at all three
-sampling rates; for $`a=0.4`$ the limit is $`f=0.55`$ (succeeds) / 0.60 (fails);
-for $`a=2.51`$ it is 0.45 / 0.50.
+Result: **the boundary moves by at most one grid step.** The number of
+successful cells out of 154 is 30 at 8 samples per cycle, 31 at 20 and 30 at 50.
+The 50 map differs from the 20 map in one cell ($`a=2.51`$, $`f=0.45`$, which fails
+at 50); the 8 map differs in three ($`a=1`$, $`f=0.50`$ succeeds at 8;
+$`a=2.51`$, $`f=0.45`$ and $`a=6.31`$, $`f=0.30`$ fail at 8). All of them are cells
+next to the boundary. For $`a=0.4`$ the tones separate up to $`f=0.45`$ and fail
+from 0.50 at all three sampling rates; for $`a=1`$ the limit is 0.45 / 0.50 at 20
+and 50 samples per cycle; for $`a=2.51`$ it is 0.45 / 0.50 at 20 and 0.40 / 0.45
+at 8 and 50.
 
 So the hint in the original exercise was misleading: the separation limit is a
 property of the continuous waveform (where the extrema of the sum lie), not of
