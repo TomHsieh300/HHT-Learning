@@ -463,8 +463,9 @@ the shifted analytic signal to $`6.2\times10^{-13}`$, as the formula predicts.
 
 * Demodulating at $`10`$ Hz with $`f_c=2`$ Hz keeps only the $`10`$ Hz tone: $`|b|=1.0000`$, IF
   $`=10.0000`$ Hz.
-* The analytic signal keeps both: $`|z|`$ ranges $`0.508`$ to $`1.500`$ and the instantaneous frequency $`6.38`$ to
-  $`11.33`$ Hz (the two-tone picture of section 5 again).
+* The analytic signal keeps both: sampled at 100 Hz, $`|z|`$ ranges $`0.508`$ to $`1.500`$ and the instantaneous
+  frequency $`6.38`$ to $`11.33`$ Hz; the sampled minima miss the exact values, $`|z|=0.500`$ and
+  $`f_1-\Delta f\,b/(1-b)=6.00`$ Hz, which last only an instant (the two-tone picture of section 5 again).
 
 Demodulation therefore *asks you* which band and which carrier; the analytic signal asks nothing and
 accepts whatever spectral content is there, including content for which "amplitude and

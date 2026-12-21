@@ -176,9 +176,9 @@ $`x=\cos(2\pi t+0.4\sin2\pi t)`$, a single IMF (S7):
 
 | | Fourier | Hilbert marginal |
 |---|---|---|
-| weight at 1 Hz (±0.2) | 85.2% | (no single line: the weight is spread over a band) |
-| weight at 2 Hz (±0.2) | 3.4% | 0.0% above 1.8 Hz |
-| weight at 3 Hz (±0.2) | 0.03% | none |
+| weight at 1 Hz (±0.2) | 89.3% | (no single line: the weight is spread over a band) |
+| weight at 2 Hz (±0.2) | 3.5% | 0.0% above 1.8 Hz |
+| weight at 3 Hz (±0.2) | 0.04% | none |
 | where 98% of the weight lies | three harmonic lines | **[0.62, 1.43] Hz** (exact IF range 0.60–1.40) |
 
 Fourier explains the wave as a fundamental plus harmonics. The Hilbert spectrum
@@ -257,8 +257,9 @@ frequency accuracy you can justify, not the smallest one that fits in memory.
    Even at a signal-to-noise power ratio of about 12 ($`\sigma=0.2`$), the noise IMFs
    and the wandering frequency of the tone's IMF leave only 40% of the weight within
    ±0.5 Hz of the tone, and 35% of the weight is unplaceable at $`\sigma=1`$.
-   Ensemble methods (EEMD, CEEMDAN: see the references) are designed to improve this
-   and are not implemented in this package yet.
+   Ensemble methods (EEMD, CEEMDAN: see the references) are designed to improve this;
+   the package provides them as `hht.eemd` (CEEMD with `complementary=True`) and
+   `hht.ceemdan`, see [ensemble_emd.md](ensemble_emd.md).
 2. **No error bars.** A Hilbert spectrum is a deterministic map of one realisation.
    There is no p-value for a ridge. Compare with a Monte-Carlo null
    (decompose surrogate noise realisations with the same settings) before claiming a feature.
@@ -441,9 +442,9 @@ are the power share within $`\pm0.2`$ Hz of 0, 1, 2 and 3 Hz.
 
 | $`\varepsilon`$ | IMFs | Fourier 0 / 1 / 2 / 3 Hz | Hilbert: 98% of weight in | exact IF range | share above 1.8 Hz | amplitude range of analytic signal |
 |---|---|---|---|---|---|---|
-| 0.1 | 1 | 0.8% / 98.9% / 0.25% / 0.00% | [0.93, 1.12] | [0.90, 1.10] | 0 | 1.000 to 1.002 |
-| 0.4 | 1 | 11.4% / 85.2% / 3.4% / 0.03% | [0.62, 1.43] | [0.60, 1.40] | 0 | 1.000 to 1.037 |
-| 0.8 | 1 | 31.5% / 59.1% / 8.9% / 0.41% | [0.43, 1.93] | [0.20, 1.80] | 10.0% | 1.000 to 1.120 |
+| 0.1 | 1 | 0.5% / 99.3% / 0.25% / 0.00% | [0.93, 1.12] | [0.90, 1.10] | 0 | 1.000 to 1.002 |
+| 0.4 | 1 | 7.1% / 89.3% / 3.5% / 0.04% | [0.62, 1.43] | [0.60, 1.40] | 0 | 1.000 to 1.037 |
+| 0.8 | 1 | 21.7% / 67.7% / 10.2% / 0.47% | [0.43, 1.93] | [0.20, 1.80] | 10.0% | 1.000 to 1.120 |
 
 * $`\varepsilon=0.1`$: Fourier is already almost a single line (99% at 1 Hz) and the Hilbert marginal is a
   narrow band of width 0.2 Hz around 1 Hz. Both descriptions are equally good; the "wobble" is tiny.
@@ -455,8 +456,8 @@ are the power share within $`\pm0.2`$ Hz of 0, 1, 2 and 3 Hz.
   that $`\cos\theta`$ is the real part of $`e^{i\theta}`$, and the Hilbert transform recovers $`e^{i\theta}`$,
   only when the spectrum of $`\cos\theta`$ lies at positive frequency (Bedrosian condition,
   [bedrosian.md](bedrosian.md)). Phase modulation of depth $`\varepsilon`$ produces sidebands at $`1+n`$ Hz;
-  for $`\varepsilon=0.8`$ the lower sidebands reach 0 Hz and below (the table shows 31.5% of the power within
-  0.2 Hz of 0 Hz, against 0.8% for $`\varepsilon=0.1`$), and the Hilbert transform treats what lies below 0 Hz as its mirror image, so the analytic signal is no longer $`e^{i\theta}`$.
+  for $`\varepsilon=0.8`$ the lower sidebands reach 0 Hz and below (the table shows 21.7% of the power within
+  0.2 Hz of 0 Hz, against 0.5% for $`\varepsilon=0.1`$), and the Hilbert transform treats what lies below 0 Hz as its mirror image, so the analytic signal is no longer $`e^{i\theta}`$.
   A further check at $`\varepsilon=1.5`$, where the exact phase derivative becomes negative, gives 22 IMFs and an
   amplitude between 0.43 and 0.68: the wave has no single-oscillation description at all.
 

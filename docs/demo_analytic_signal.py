@@ -197,7 +197,10 @@ def s5_demod():
     fa = instantaneous_frequency(x2, fs).frequency
     print("   two tones 10 Hz (a=1) + 14 Hz (a=0.5):")
     print(f"      demodulate at 10 Hz, fc = 2 Hz:  |b| = {np.abs(b2).min():.4f}..{np.abs(b2).max():.4f}, IF = {f_dem.min():.4f}..{f_dem.max():.4f} Hz  (the 14 Hz tone lies outside the low-pass band)")
-    print(f"      analytic signal:                 |z| = {np.abs(analytic_signal(x2)).min():.3f}..{np.abs(analytic_signal(x2)).max():.3f}, IF = {fa[200:-200].min():.2f}..{fa[200:-200].max():.2f} Hz")
+    print(f"      analytic signal:                 |z| = {np.abs(analytic_signal(x2)).min():.3f}..{np.abs(analytic_signal(x2)).max():.3f}, IF = {fa[200:-200].min():.2f}..{fa[200:-200].max():.2f} Hz  (sampled at {fs:g} Hz)")
+    a1, f1, a2, f2 = 1.0, 10.0, 0.5, 14.0
+    print(f"      exact (continuous time):         |z| = {abs(a1 - a2):.3f}..{a1 + a2:.3f}, "
+          f"IF = {(a1 * f1 - a2 * f2) / (a1 - a2):.2f}..{(a1 * f1 + a2 * f2) / (a1 + a2):.2f} Hz")
     # detuned demodulation frequency
     fd = 9.5
     z_det = analytic_signal(x) * np.exp(-2j * np.pi * fd * t)

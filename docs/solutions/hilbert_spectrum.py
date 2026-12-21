@@ -27,7 +27,9 @@ FS = 100.0
 
 def periodogram(x, fs):
     X = np.fft.rfft(x * np.hanning(x.size))
-    return np.fft.rfftfreq(x.size, 1 / fs), np.abs(X) ** 2
+    p = np.abs(X) ** 2
+    p[1:(x.size + 1) // 2] *= 2  # one-sided: fold in the negative frequencies (not DC, not Nyquist)
+    return np.fft.rfftfreq(x.size, 1 / fs), p
 
 
 def ex1():

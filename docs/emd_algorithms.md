@@ -473,8 +473,8 @@ on a slower oscillation.
 
 The paper's statement is brief: by construction the number of extrema falls from
 one residual to the next, so the decomposition ends after finitely many modes. The
-rule of this repository is its own: stop when the residue has fewer than 3 extrema
-(essentially monotonic) or when `max_imfs` is reached. Two further guards
+rule of this repository is its own: stop when the residue has at most two extrema
+(too few to build an upper and a lower envelope) or when `max_imfs` is reached. Two further guards
 protect against numerical noise: stop if the residue's energy is below $`10^{-24}`$ of the signal's,
 and stop if an extracted IMF has energy below $`10^{-20}`$ of the residue's ("no
 progress").
@@ -676,23 +676,25 @@ accuracy on $`X_3`$ clearly degrades (8 Hz error 0.0274 against 0.0055).
 ### Exercise 5
 
 One sift costs: finding the extrema ($`O(n)`$), two spline fits (a tridiagonal solve
-of length equal to the number of knots, $`O(K)`$, written as a Python loop) and two
-spline evaluations ($`O(n\log K)`$ with the binary search in `searchsorted`). With
+of length equal to the number of knots, $`O(K)`$) and two spline evaluations
+($`O(n+K)`$: the compiled core of [compiled_core.md](compiled_core.md) walks the knots along
+the sorted sample times). With
 $`K\propto n`$ the cost is expected to be close to linear in $`n`$.
 
 Measured (E6, minimum of 15 runs; `max_imfs=1`, `max_sifts=1`, white noise):
 
 | $`n`$ | 1000 | 2000 | 4000 | 8000 | 16000 | 32000 |
 |---|---|---|---|---|---|---|
-| time of one sift (ms) | 2.20 | 3.93 | 5.38 | 8.02 | 17.38 | 41.73 |
+| time of one sift (ms) | 0.13 | 0.16 | 0.24 | 0.40 | 0.90 | 1.97 |
 | full decomposition: #IMF | 7 | 7 | 9 | 9 | 11 | 11 |
 | full decomposition: total sifts | 15 | 14 | 19 | 20 | 25 | 23 |
 
-The fitted slope of $`\log(\text{time})`$ against $`\log n`$ is 0.81, with consecutive
-ratios of 1.78, 1.37, 1.49, 2.17 and 2.40 when $`n`$ doubles: no sign of super-linear
-growth, but also not a clean line, because timings on a shared machine fluctuate by
-tens of percent (the default configuration on $`H`$ took 11.6 ms in this run and
-10.7, 9.1, 7.7 and 6.0 ms in earlier runs of the same script). The number of IMFs
+The fitted slope of $`\log(\text{time})`$ against $`\log n`$ is 0.80, with consecutive
+ratios of 1.24, 1.55, 1.64, 2.27 and 2.20 when $`n`$ doubles: a fixed cost per call
+dominates the smallest sizes, and at the largest sizes the time roughly doubles with
+$`n`$ (ratios a little above 2), so the measurement is consistent with near-linear
+growth but is not a clean line. Timings depend on the machine and vary between runs
+(the default configuration on $`H`$ took 0.3 ms in this run). The number of IMFs
 grows slowly (7 to 11 over a 32-fold increase in $`n`$) and the total number of sifts
 from 15 to 23, so the total cost of the full decomposition grows only a little faster
 than the cost of one sift.

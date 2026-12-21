@@ -260,20 +260,28 @@ def i4_noise_and_lag():
     f0 = 1 / 125.0  # QPO-like: 125 samples per cycle (8 mHz at 1 sample/s)
     t = np.arange(n) / fs
     lags = [1, 5, 10, 20, 40]
-    sigmas = [0.05, 0.1, 0.3]
-    print("== I4: std of IF (mHz) for a 8 mHz tone, 125 samples/cycle, white noise sigma; amp=1")
+    sigmas = [0.05, 0.1, 0.2, 0.3]
+    seeds = range(20)
+    print("== I4: std of IF (mHz) for a 8 mHz tone, 125 samples/cycle, white noise sigma; amp=1;"
+          f" mean over {len(seeds)} noise realisations (seeds 0-{len(seeds) - 1})")
     print("   sigma | lag: " + " ".join(f"{L:7d}" for L in lags))
-    store = {}
+    store, means = {}, {}
     for s in sigmas:
-        x = np.cos(2 * np.pi * f0 * t) + s * rng.standard_normal(n)
-        row = []
-        for L in lags:
-            f = lag_if(x, fs, L)
-            row.append(1e3 * np.nanstd(f[200:-200]))
-        store[s] = row
-        print(f"   {s:5.2f} |      " + " ".join(f"{v:7.2f}" for v in row))
-    print("   (true f = 8.00 mHz, all runs bias-free to <0.1 mHz? mean shown for sigma=0.1:",
-          f"{1e3 * np.nanmean(lag_if(np.cos(2*np.pi*f0*t)+0.1*rng.standard_normal(n), fs, 1)[200:-200]):.2f} mHz)")
+        sd, mu = [], []
+        for k in seeds:
+            x = np.cos(2 * np.pi * f0 * t) + s * np.random.default_rng(k).standard_normal(n)
+            fl = [lag_if(x, fs, L)[200:-200] for L in lags]
+            sd.append([1e3 * np.nanstd(f) for f in fl])
+            mu.append([1e3 * np.nanmean(f) for f in fl])
+        store[s] = np.mean(sd, axis=0)
+        means[s] = np.mean(mu, axis=0)
+        print(f"   {s:5.2f} |      " + " ".join(f"{v:7.2f}" for v in store[s]))
+    print("   formula fs sigma sqrt2 / (4 pi a L), mHz:")
+    for s in sigmas:
+        print(f"   {s:5.2f} |      " + " ".join(f"{1e3 * fs * s * np.sqrt(2) / (4 * np.pi * L):7.2f}" for L in lags))
+    print("   mean IF (mHz, true 8.00):")
+    for s in sigmas:
+        print(f"   {s:5.2f} |      " + " ".join(f"{v:7.2f}" for v in means[s]))
 
     x = np.cos(2 * np.pi * f0 * t) + 0.1 * rng.standard_normal(n)
     fig, ax = plt.subplots(1, 2, figsize=(11, 4.2), constrained_layout=True)

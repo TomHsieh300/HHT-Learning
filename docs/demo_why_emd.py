@@ -154,6 +154,7 @@ def exp3_dyadic_filter_bank():
     print("== Exp3: spectral centroid per IMF (cycles/sample), white noise, mean of 6 runs")
     print("   ", np.round(centres, 4))
     print("    successive ratios:", np.round(centres[1:] / centres[:-1], 2))
+    print("    frequency drop per IMF:", np.round(centres[:-1] / centres[1:], 2))
 
 
 # =============================================================== Exp 4

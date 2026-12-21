@@ -42,7 +42,8 @@ newest = np.array([fr[w_ex - 1] * 1e3 - f_true_ex[e - 1] * 1e3 for e, fr, *_ in 
 print(f"  over the {n_late} windows: rms error at the newest sample {np.sqrt(np.mean(newest ** 2)):.2f} mHz")
 
 print(f"== Section 4: rms error (mHz) of the frequency at the lags {LAGS} s behind the newest sample (window {WINDOW:g} s, sigma/a = 1)")
-for m, r in method_table().items():
+table = method_table()
+for m, r in table.items():
     print(f"  {m:8s} real time", np.round(r["rms"], 2), f"  whole record", np.round(r["offline"], 2),
           f"  windows without an IMF in the band: {r['failed']:.0%}   {1e3 * r['seconds']:.0f} ms per update")
 
@@ -104,3 +105,11 @@ for dt in (4 / 3, 0.1, 0.01, 0.001):
 print("== Exercise 1: rms error (mHz) of guessing the mean frequency of the record for every window")
 f = simulate()[2]
 print(f"  {1e3 * np.std(f):.2f}   (a straight drift from {f[0] * 1e3:.2f} to {f[-1] * 1e3:.2f} mHz: width / sqrt(12) = {(f[0] - f[-1]) * 1e3 / np.sqrt(12):.2f})")
+# the same guess scored where the tables score: window ends every STRIDE from the first full window, at each lag
+w, st = int(round(WINDOW / DT)), int(round(STRIDE / DT))
+ends = range(w, len(f) + 1, st)
+base = np.array([1e3 * np.sqrt(np.mean([(f[e - 1 - int(round(s / DT))] - f.mean()) ** 2 for e in ends])) for s in LAGS])
+print(f"  at the scored times (window ends every {STRIDE:g} s, lags {LAGS} s):", np.round(base, 3))
+lag0 = [table[m]["rms"][0] / base[0] for m in table]
+print("  lag-0 rms error over this baseline: " + ", ".join(f"{m} {x:.2f}" for m, x in zip(table, lag0))
+      + f"  (from {min(lag0):.2f} to {max(lag0):.2f})")

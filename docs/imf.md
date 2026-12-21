@@ -106,7 +106,7 @@ the data.
 
 **Why it can't go on forever.** Each round removes the fastest oscillation, so the
 remainder has a longer typical oscillation period and fewer extrema. Eventually
-it has fewer than 3 extrema (it is monotone): that is the **residue**, the trend.
+it has at most two extrema, too few to build an upper and a lower envelope: that is the **residue**, the trend.
 
 *A caution about "can't go on forever":* this is a property you observe, not
 a theorem. A smooth remainder whose envelopes coincide with itself can make the
@@ -433,19 +433,21 @@ taken exactly once if it lies inside $`(\theta(0),\theta(T))`$. At such a time $
 changes sign (it has a simple zero there and $`\theta`$ passes through it), so every one
 is a genuine crossing. Hence $`N`$ equals the number of lattice points of
 $`\pi/2+\pi\mathbb Z`$ in the interval $`(\theta(0),\theta(T))`$ of length $`\Delta\theta`$.
-Consecutive lattice points are $`\pi`$ apart, so an interval of length $`\Delta\theta`$
-contains either $`\lfloor\Delta\theta/\pi\rfloor`$ or $`\lfloor\Delta\theta/\pi\rfloor+1`$ of them, so
+Consecutive lattice points are $`\pi`$ apart, so an open interval of length $`\Delta\theta`$
+contains at least $`\lceil\Delta\theta/\pi\rceil-1`$ and at most $`\lfloor\Delta\theta/\pi\rfloor+1`$ of them, so
 
 ```math
-\left|N-\frac{\Delta\theta}{\pi}\right|<1
+\left|N-\frac{\Delta\theta}{\pi}\right|\le1
 \quad\Longrightarrow\quad
-\left|\frac{\Delta\theta}{2\pi}-\frac{N}{2}\right|<\frac12 .
+\left|\frac{\Delta\theta}{2\pi}-\frac{N}{2}\right|\le\frac12 .
 ```
 
-The number of cycles therefore equals $`N/2`$ up to less than half a cycle. Equality
-holds exactly when $`\Delta\theta`$ is a multiple of $`\pi`$ and both endpoints are
-extrema ($`\theta(0)=k\pi`$, $`\theta(T)=k'\pi`$): the open interval then contains
-exactly $`k'-k=\Delta\theta/\pi`$ lattice points, so $`N=\Delta\theta/\pi`$. $`\blacksquare`$
+The number of cycles therefore equals $`N/2`$ up to at most half a cycle. The bound is
+attained when $`\Delta\theta=k\pi`$ and both endpoints are zero crossings: the open
+interval then contains $`k-1`$ lattice points. $`N/2`$ equals the number of cycles exactly
+when $`\Delta\theta`$ is a multiple of $`\pi`$ and neither endpoint is a zero crossing
+(for example both endpoints are extrema, $`\theta(0)=k\pi`$, $`\theta(T)=k'\pi`$): the open
+interval then contains exactly $`\Delta\theta/\pi`$ lattice points, so $`N=\Delta\theta/\pi`$. $`\blacksquare`$
 
 Without monotone phase the argument fails: a backward loop makes $`\theta`$ revisit
 lattice values, so zero crossings are counted more than once per net cycle (signal C).

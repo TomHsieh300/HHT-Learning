@@ -185,17 +185,22 @@ bad) and **inversely proportional to $`L`$** (averaging over a longer baseline
 helps, at the cost of time resolution $`\sim2L`$ samples).
 
 Exp I4: an 8 mHz tone sampled at 1 sample/s (125 samples per cycle, like an mHz
-QPO), amplitude 1. Standard deviation of $`\hat f_L`$ in mHz:
+QPO), amplitude 1. Standard deviation of $`\hat f_L`$ in mHz, averaged over 20 noise
+realisations:
 
 | noise $`\sigma`$ \ lag $`L`$ | 1 | 5 | 10 | 20 | 40 |
 |---|---|---|---|---|---|
-| 0.05 | 5.64 | 1.13 | 0.56 | 0.28 | 0.14 |
-| 0.10 | 11.45 | 2.23 | 1.12 | 0.56 | 0.28 |
-| 0.30 | 34.69 | 7.07 | 3.46 | 1.78 | 0.87 |
+| 0.05 | 5.63 | 1.13 | 0.56 | 0.28 | 0.14 |
+| 0.10 | 11.30 | 2.26 | 1.13 | 0.56 | 0.28 |
+| 0.20 | 22.98 | 4.59 | 2.30 | 1.15 | 0.58 |
+| 0.30 | 36.19 | 7.74 | 4.15 | 2.32 | 1.35 |
 
 The formula predicts 11.25 mHz for $`(\sigma,L)=(0.1,1)`$ and 0.84 mHz for
-$`(0.3,40)`$; the table has 11.45 and 0.87. The $`1/L`$ law holds to within a few
-percent. The mean stays at 8.00 mHz (no bias).
+$`(0.3,40)`$; the table has 11.30 and 1.35. Up to $`\sigma/a=0.2`$ the $`1/L`$ law holds
+to within a few percent and the mean IF stays at 8.00 mHz (no bias). At $`\sigma=0.3`$
+it breaks down: the noise occasionally makes the phase slip by an extra turn, the
+standard deviation exceeds the formula by more at longer lags (1.35 instead of 0.84
+at $`L=40`$), and the mean IF is 8.11 mHz (see also Exercise 3).
 
 ![Noise vs lag](figures/if_noise_lag.png)
 
@@ -243,7 +248,9 @@ How to read the tables:
 
 * **Phase gradient** error shrinks with sampling until it hits the floor of
   Section 5 (0.046 / 0.0027). Central differences cost accuracy at few
-  samples per cycle (about $`(\omega\Delta t)^2/6`$).
+  samples per cycle: a central difference is exact on a pure tone, and its error is
+  about $`\theta'''\Delta t^2/6`$ rad/s, which for this signal is at most
+  $`\varepsilon(\omega\Delta t)^2/6`$ Hz ($`\omega=2\pi`$ rad/s, the 1 Hz carrier).
 * **Spectral derivative** is the most accurate once sampling is adequate
   (≥ 8 samples/cycle) and reaches the floor sooner. At **4 samples/cycle it is
   the worst** (0.79): a modulated tone has harmonics beyond Nyquist, they alias,
@@ -329,7 +336,7 @@ IF value from the first or last few cycles.**
 
 For a ~8 mHz QPO sampled at 1 s, 125 samples per cycle is plenty to oversample.
 Expect: single-sample IF extremely noisy (Section 6, 11 mHz std at $`\sigma/a=0.1`$);
-$`L\approx`$ 20–40 gives sub-mHz noise while still resolving drifts on timescales of
+$`L\approx`$ 20–40 gives sub-mHz noise for $`\sigma/a\lesssim0.2`$ while still resolving drifts on timescales of
 a fraction of a cycle (tens of seconds); noise in the original light curve is
 Poisson, so $`\sigma/a`$ varies with the count rate. All of that has to be
 **validated by simulation** with the same pipeline, and cross-checked against an
@@ -383,7 +390,7 @@ the brackets:
 
 So **the answer to "does the IF still leave $`[f_2,f_1]`$?" is yes, and the condition
 on $`a_1/a_2`$ is only $`a_1\neq a_2`$**: the IF escapes the interval on the side of the
-*weaker* tone for every amplitude ratio. (For $`a_1=a_2`$ it does not escape by a finite
+*stronger* tone for every amplitude ratio (below $`f_2`$ if $`a_2>a_1`$, above $`f_1`$ if $`a_1>a_2`$). (For $`a_1=a_2`$ it does not escape by a finite
 amount but has the spikes of Section 4.) The ratio only controls how far it escapes.
 $`\dot\theta`$ is a ratio of two functions linear in $`u`$, hence monotone in $`u`$, so
 the extremes are at $`u=\pm1`$:

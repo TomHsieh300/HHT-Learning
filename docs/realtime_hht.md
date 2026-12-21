@@ -118,8 +118,9 @@ whole 12 000 s record at once, read at the same times):
 (rms error in mHz, four records.) Four things follow.
 
 * **The newest sample is nearly useless.** Guessing the mean frequency of the record for every window gives
-  an rms error of 1.01 mHz, the width of the drift divided by $`\sqrt{12}`$. At lag 0 every method is 4.7 to
-  4.9 times worse than that.
+  an rms error of 1.01 mHz over the whole record, the width of the drift divided by $`\sqrt{12}`$, and of
+  0.96 mHz at the times the table scores (window ends every 450 s, lag 0). At lag 0 every method is 4.9 to
+  5.2 times worse than that.
 * **The error falls with the lag and levels off at about one cycle.** For CEEMDAN it drops from 4.7 mHz to
   0.85 mHz between lag 0 and lag 125 s and then stays near 0.6 mHz. That is the cost of real time: the
   answer is available at the newest sample, but it is reliable one cycle later.
@@ -332,7 +333,7 @@ post-processing and noise, and 0.141 ms (NumPy) against 0.077 ms (C) for the Hil
 What follows from the numbers:
 
 * At 4 Hz with a window of ten cycles, 1000 repeats take 0.39 s (250 samples) to 0.67 s (500 samples) on 22 threads, 150 times
-  less than Python on one core at 250 samples. That is two to three cycles of 0.25 s, so an update per cycle with 1000 repeats
+  less than Python on one core at 250 samples. That is 1.6 to 2.7 cycles of 0.25 s, so an update per cycle with 1000 repeats
   does not fit; 300 repeats take 0.13 to 0.21 s and fit in a cycle, and 100 repeats take 0.05 to 0.07 s.
 * An update at every bin of 0.01 s does not fit: 10 repeats take 0.011 s at 250 samples and 0.013 s at 500. At 0.001 s bins
   one update of 100 repeats takes 0.91 s and one of 1000 takes 8.2 s.
@@ -383,8 +384,8 @@ rms error (mHz) of the mean frequency at the lags behind the newest sample, wind
 | CEEMDAN, one run (Section 4) | 4.71 | 3.52 | 2.45 | 0.85 | 0.60 | 0.61 |
 
 * Repeating helps in the first minute (4.26 to 3.24 mHz at lag 0) and most of it is there at 10 to 30
-  repeats. It does not remove the delay: the error is still 3.24 mHz at the newest sample, 3.2 times the
-  1.01 mHz of the constant guess.
+  repeats. It does not remove the delay: the error is still 3.24 mHz at the newest sample, more than three times the
+  0.96 mHz of the constant guess at the scored times.
 * A single run of CEEMDAN is better from one cycle on (0.85 against 1.16 mHz at 125 s, 0.61 against 1.47 mHz
   at 500 s) and worse at the newest sample (4.71 against 3.24 mHz). With the harmonic, the repeated CEEMD
   is not more accurate than the CEEMDAN of the tables once a cycle has passed; the next table shows what
@@ -461,7 +462,7 @@ its last IMFs), and four records per entry.
 
 ## 10. Exercises
 
-1. Guessing the mean frequency of the record gives an rms error of 1.01 mHz. Compare it with each method at
+1. Guessing the mean frequency of the record gives an rms error of 1.01 mHz over the whole record. Compare it with each method at
    lag 0 and at lag 125 s, and say at which lag each method starts to beat it.
 2. How many QPO cycles of delay does each of the three methods need to reach an rms error below 1 mHz at
    $`\sigma/a=1`$?
@@ -484,8 +485,9 @@ its last IMFs), and four records per entry.
 
 ## 11. Solutions
 
-**Exercise 1.** At lag 0 the errors are 4.96 (EMD), 4.98 (EEMD) and 4.71 mHz (CEEMDAN), 4.7 to 4.9 times the
-1.01 mHz of the constant guess. Only CEEMDAN gets below it, from a lag of 125 s on (0.85, 0.60 and 0.61 mHz at
+**Exercise 1.** At lag 0 the errors are 4.96 (EMD), 4.98 (EEMD) and 4.71 mHz (CEEMDAN), 4.9 to 5.2 times the
+0.96 mHz of the constant guess at the times the table scores (0.95 to 0.96 mHz at every lag; 1.01 mHz is
+its value over the whole record). Only CEEMDAN gets below it, from a lag of 125 s on (0.85, 0.60 and 0.61 mHz at
 125, 250 and 500 s). EEMD (1.76, 1.19 and 1.50 mHz) and EMD (3.18, 2.83 and 3.11 mHz) stay above it for all
 lags up to 500 s. The constant guess uses knowledge of the whole record that a stream does not have, so it is
 a bar that a reading has to clear to be worth anything, not a method.

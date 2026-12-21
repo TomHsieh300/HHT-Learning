@@ -231,7 +231,7 @@ publish an analysis.
 
 After extracting IMF1, subtract it and repeat on the remainder. Each successive
 IMF has a longer typical extrema spacing, so IMFs come out **fast to slow**. The
-final remainder is the **residue**: a trend with fewer than 3 extrema.
+final remainder is the **residue**: a trend with at most two extrema, too few to build an upper and a lower envelope.
 
 ---
 
@@ -249,7 +249,7 @@ Wu & Huang). Exp 3 decomposes white noise (6 runs, 4096 samples):
 |---|---|---|---|---|---|---|---|
 | spectral centroid (cycles/sample) | 0.317 | 0.114 | 0.049 | 0.020 | 0.0091 | 0.0038 | 0.0016 |
 
-Successive ratios are 0.36–0.45, i.e. each IMF sits at roughly **2–2.5× lower
+Successive ratios are 0.36–0.45, i.e. each IMF sits at roughly **2.2–2.8× lower
 frequency**. The literature quotes about one octave; the centroid is a biased
 summary of a broad band, so treat the exact ratio as approximate. The point is
 that bands are *wide* and *overlapping*, not sharp.
@@ -327,9 +327,12 @@ For an asymmetric pulse profile, a non-sinusoidal limit cycle, or a QPO whose
 waveform is not a pure sinusoid, the IF curve exposes the *shape* of the
 oscillation as frequency variation inside the cycle.
 
-**What it does not do: beat the uncertainty principle.** The phase is only
-resolved to roughly one oscillation, so you still cannot claim frequency
-information finer than about a cycle. HHT does not escape the principle; it
+**What it does not do: beat the uncertainty principle.** The principle bounds
+the time-frequency spread of an energy distribution and how well a frequency can be
+estimated from a finite or noisy record. It does not bound the IF of a clean
+monocomponent signal, which is why the within-cycle modulation above is recovered.
+With noise, a short record, or several components, the limits come back: the IF
+estimate has to average over samples, and close components cannot be separated. HHT does not escape the principle; it
 changes what you pay: no fixed window length and no fixed basis.
 
 ---

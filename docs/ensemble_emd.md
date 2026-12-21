@@ -60,7 +60,7 @@ cycles per sample:
 | EEMD rate (20 draws) | 0.3280 | 0.1317 | 0.0562 | 0.0219 | 0.0106 | 0.0044 | 0.0015 | 0.0006 |
 | ratio to previous | | 2.49 | 2.35 | 2.57 | 2.06 | 2.42 | 3.00 | 2.40 |
 
-The ratios are between about 2 and 2.5 (zero-crossing rate is only a rough
+The ratios are between about 2 and 3 (2.32-2.53 for EMD, 2.06-3.00 for EEMD; zero-crossing rate is only a rough
 frequency measure, and the last values are based on few cycles), not exactly 2,
 but the geometric "one octave-ish per IMF" structure is clear and the same for
 EMD and EEMD. Added noise therefore places a predictable ladder of scales under

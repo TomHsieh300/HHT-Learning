@@ -91,7 +91,7 @@ $`x=\sum_k \mathrm{IMF}_k+r`$ 必然成立，實測也達到 $`9\times10^{-16}`$
 分解會適應資料。
 
 **為什麼不會無止境地做下去。** 每一輪都移除最快的振盪，所以剩下的部分典型週期更長、極值更少。
-最後它的極值少於 3 個（單調）：那就是 **residue**，也就是趨勢。
+最後它的極值至多兩個，不足以建出上、下包絡：那就是 **residue**，也就是趨勢。
 
 *關於「不會無止境」的提醒：* 這是觀察到的性質，並不是定理。若剩下的平滑部分的 envelope 與它自己重合，
 sifting 每次都可能回傳接近 0 的結果；沒有防護的實作會無限迴圈。
@@ -371,18 +371,19 @@ $`\theta(t)\in\{\pi/2+k\pi:k\in\mathbb Z\}`$。由於 $`\theta`$ 連續且嚴格
 這個格點集合中的每個值最多被取到一次；若落在 $`(\theta(0),\theta(T))`$ 內，則恰好被取到一次。
 在那個時刻 $`\cos\theta`$ 會變號（那裡是單根，而 $`\theta`$ 穿過它），所以每一個都是真正的過零。
 因此 $`N`$ 等於格點集合 $`\pi/2+\pi\mathbb Z`$ 落在長度為 $`\Delta\theta`$ 的區間
-$`(\theta(0),\theta(T))`$ 內的點數。相鄰格點相距 $`\pi`$，所以長度 $`\Delta\theta`$ 的區間
-包含 $`\lfloor\Delta\theta/\pi\rfloor`$ 或 $`\lfloor\Delta\theta/\pi\rfloor+1`$ 個格點，於是
+$`(\theta(0),\theta(T))`$ 內的點數。相鄰格點相距 $`\pi`$，所以長度 $`\Delta\theta`$ 的開區間
+至少包含 $`\lceil\Delta\theta/\pi\rceil-1`$ 個、至多包含 $`\lfloor\Delta\theta/\pi\rfloor+1`$ 個格點，於是
 
 ```math
-\left|N-\frac{\Delta\theta}{\pi}\right|<1
+\left|N-\frac{\Delta\theta}{\pi}\right|\le1
 \quad\Longrightarrow\quad
-\left|\frac{\Delta\theta}{2\pi}-\frac{N}{2}\right|<\frac12 .
+\left|\frac{\Delta\theta}{2\pi}-\frac{N}{2}\right|\le\frac12 .
 ```
 
-所以週期數等於 $`N/2`$，誤差小於半個週期。當 $`\Delta\theta`$ 是 $`\pi`$ 的整數倍、
-且兩端點都是極值（$`\theta(0)=k\pi`$、$`\theta(T)=k'\pi`$）時，開區間恰好包含
-$`k'-k=\Delta\theta/\pi`$ 個格點，故 $`N=\Delta\theta/\pi`$，等號成立。$`\blacksquare`$
+所以週期數等於 $`N/2`$，誤差至多半個週期。當 $`\Delta\theta=k\pi`$ 且兩端點都是過零點時，
+開區間只包含 $`k-1`$ 個格點，誤差恰為半個週期。當 $`\Delta\theta`$ 是 $`\pi`$ 的整數倍、
+且兩端點都不是過零點時（例如兩端點都是極值，$`\theta(0)=k\pi`$、$`\theta(T)=k'\pi`$），開區間恰好包含
+$`\Delta\theta/\pi`$ 個格點，故 $`N=\Delta\theta/\pi`$，週期數恰等於 $`N/2`$。$`\blacksquare`$
 
 若相位不單調，論證就失效：反向迴圈會讓 $`\theta`$ 重複經過格點值，
 於是每個淨週期的過零點被重複計算（訊號 C）。
