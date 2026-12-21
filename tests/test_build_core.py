@@ -51,7 +51,7 @@ def test_compiler_output_is_part_of_the_error(monkeypatch, scratch_library, tmp_
     if cc is None:
         pytest.skip("no C compiler on this machine")
     with pytest.raises(RuntimeError, match=f"{cc} failed"):
-        _build_core._build_unix(cc)
+        _build_core._build_unix(cc, tmp_path)
 
 
 def test_without_visual_studio_there_is_no_msvc_environment(monkeypatch, tmp_path):
@@ -64,3 +64,50 @@ def test_warnings_are_errors_only_when_asked(monkeypatch):
     assert not _build_core._warnings_are_errors()
     monkeypatch.setenv("HHT_WERROR", "1")
     assert _build_core._warnings_are_errors()
+
+
+def _built(scratch_library):
+    try:
+        return _build_core.build()
+    except RuntimeError as exc:
+        if "no C compiler" in str(exc):
+            pytest.skip("no C compiler on this machine")
+        raise
+
+
+def _open_from(monkeypatch, library):
+    """What the loader says of `library` (the cached loader is bypassed, so nothing leaks into other tests)."""
+    from hht import _core
+
+    monkeypatch.setattr(_core, "LIBRARY", library)
+    return _core._open.__wrapped__()
+
+
+def test_the_build_records_the_sources_it_was_built_from(scratch_library):
+    from hht._library import source_digest, stamp_of
+
+    built = _built(scratch_library)
+    assert stamp_of(built).read_text() == source_digest()
+
+
+def test_a_library_built_from_other_sources_is_refused_and_a_hand_built_one_is_not(monkeypatch, scratch_library):
+    from hht._library import stamp_of
+
+    built = _built(scratch_library)
+    assert _open_from(monkeypatch, built)[0] is not None
+    stamp_of(built).write_text("0" * 64)  # the sources changed since this build (a git pull, an upgrade)
+    lib, why = _open_from(monkeypatch, built)
+    assert lib is None and "built from other sources" in why and "python -m hht._build_core" in why
+    stamp_of(built).unlink()  # built by hand (a sanitizer build, a mutant): nothing to compare, so it loads
+    assert _open_from(monkeypatch, built)[0] is not None
+
+
+def test_a_rebuild_replaces_a_library_that_is_in_use_and_leaves_no_build_files(scratch_library):
+    from hht._library import stamp_of
+
+    in_use = ctypes.CDLL(str(_built(scratch_library)))  # a running process holds it (Windows then locks the file)
+    rebuilt = _built(scratch_library)
+    assert ctypes.CDLL(str(rebuilt)).hht_abi_version() == in_use.hht_abi_version()
+    left = {p.name for p in scratch_library.parent.iterdir()}
+    leftovers = {n for n in left if ".old-" in n}  # the replaced library, while it is still loaded
+    assert left - leftovers == {scratch_library.name, stamp_of(scratch_library).name}

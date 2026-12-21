@@ -73,9 +73,13 @@ $env:HHT_CORE = "1"; python -c "import hht; hht.backend()"; Remove-Item Env:HHT_
 ### When to rebuild
 
 * **After every change to `src/hht/_c`**, including a `git pull` or an upgrade of `hht` that brings
-  one. The loader refuses a library only when its interface version (ABI) differs; a library built
-  from older sources with the same ABI still loads and runs the old code. `pip` does not remove
-  the library on an upgrade, because it did not install it.
+  one. The build writes the digest of the sources next to the library (`hhtcore.dll.sha256`), and
+  the loader refuses a library whose digest differs from the sources it finds, so a stale library
+  is reported instead of running old code. `pip` does not remove the library on an upgrade,
+  because it did not install it. A library built by hand, without that file, is not checked.
+  Rebuilding works while another process (a notebook, a test run) has the library loaded: the new
+  one is compiled in a temporary folder and put in place, the old one is moved aside and deleted
+  by a later build once no process holds it, and a failed build leaves the old one as it was.
 * **On another operating system or processor architecture.** The library is native code for the
   machine that built it.
 * **Not** for a new Python version as such: the library is loaded through `ctypes` and does not
@@ -93,6 +97,7 @@ $env:HHT_CORE = "1"; python -c "import hht; hht.backend()"; Remove-Item Env:HHT_
 | `HHT_CORE=1 but the compiled core is unavailable: not built (hhtcore.dll is missing)` | the library is not where the package looks | build it; if `HHT_LIBRARY` is set, it names the file loaded instead (meant for sanitizer builds), so unset it |
 | `... could not be loaded (...)` | the file exists but the system cannot load it: built for another architecture, or a MinGW build missing its runtime DLLs | build with MSVC on Windows, or with the compiler of this machine |
 | `... has ABI version N, expected M` | the library was built from other sources than the installed Python code | build again |
+| `... was built from other sources than these` | the C sources changed since the build (a `git pull`, an upgrade) | build again |
 
 ## The pipeline in five lines
 

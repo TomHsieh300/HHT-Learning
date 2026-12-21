@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from ._kernels import FollowResult, FollowSettings, RowsResult, SiftSettings, checked_analytic_input, checked_follow_input
-from ._library import LIBRARY
+from ._library import LIBRARY, source_digest, stamp_of
 
 ABI_VERSION = 2  # of the header this module was written for (hht_core.h)
 _STOPPING = {"sd": 0, "rilling": 1}
@@ -94,6 +94,9 @@ def _open() -> tuple[ctypes.CDLL | None, str]:
     found = lib.hht_abi_version()
     if found != ABI_VERSION:
         return None, f"{LIBRARY.name} has ABI version {found}, expected {ABI_VERSION}: rebuild it with python -m hht._build_core"
+    stamp = stamp_of(LIBRARY)  # only the build script writes one; a library built by hand has nothing to compare
+    if stamp.exists() and stamp.read_text().strip() != source_digest():
+        return None, f"{LIBRARY.name} was built from other sources than these: rebuild it with python -m hht._build_core"
     return lib, ""
 
 

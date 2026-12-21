@@ -342,8 +342,8 @@ python -m hht._build_core
 It needs a C compiler (MSVC through the Visual Studio Build Tools on Windows, else `$CC`, `gcc`, `clang` or
 `cc`), writes `_lib/hhtcore.dll` (`.so`, `.dylib`) into the installed package, prints that path, and exits with a
 nonzero status and the reason when it fails. Rebuild after any change to `src/hht/_c`, including an upgrade of
-`hht`: only a different interface (ABI) version is refused, so a library built from older sources with the same ABI
-still loads. Compilers to install, how to check the result, and the error messages with their fixes are in
+`hht`: the build records the digest of the sources next to the library, and the loader refuses a library built from
+other sources than the ones it finds. Compilers to install, how to check the result, and the error messages with their fixes are in
 [user_guide.md](user_guide.md#install-and-build-the-compiled-core).
 
 **Environment variables.** All are optional:

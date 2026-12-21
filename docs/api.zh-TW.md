@@ -280,8 +280,8 @@ python -m hht._build_core
 
 它需要 C 編譯器（Windows 上是透過 Visual Studio Build Tools 的 MSVC，否則是 `$CC`、`gcc`、`clang` 或 `cc`），把
 `_lib/hhtcore.dll`（`.so`、`.dylib`）寫進已安裝的套件並印出路徑；失敗時以非零狀態結束並印出原因。`src/hht/_c`
-有任何變動後都要重新建置，包含 `hht` 的升級：只有介面（ABI）版本不同時才會被拒絕，所以用舊原始碼建出、ABI 相同的
-函式庫仍會載入。要安裝哪些編譯器、怎麼確認結果，以及錯誤訊息與處理方式，見
+有任何變動後都要重新建置，包含 `hht` 的升級：建置時會在函式庫旁記下原始碼的 digest，載入器會拒絕用其他原始碼建出的
+函式庫。要安裝哪些編譯器、怎麼確認結果，以及錯誤訊息與處理方式，見
 [user_guide.zh-TW.md](user_guide.zh-TW.md#安裝與建置編譯式核心)。
 
 **環境變數。** 全部都是選用的：

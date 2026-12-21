@@ -63,9 +63,11 @@ $env:HHT_CORE = "1"; python -c "import hht; hht.backend()"; Remove-Item Env:HHT_
 
 ### 什麼時候要重新建置
 
-* **每次 `src/hht/_c` 有變動之後**，包含帶來變動的 `git pull` 或 `hht` 升級。載入器只在介面版本（ABI）不同時
-  拒絕函式庫；用舊原始碼建出、ABI 相同的函式庫仍會載入，執行的是舊程式碼。升級時 `pip` 不會移除函式庫，
-  因為它不是 `pip` 安裝的。
+* **每次 `src/hht/_c` 有變動之後**，包含帶來變動的 `git pull` 或 `hht` 升級。建置時會在函式庫旁寫下原始碼的
+  digest（`hhtcore.dll.sha256`），載入器發現它與現有原始碼不符就拒絕載入，所以過時的函式庫會被回報，而不是
+  執行舊程式碼。升級時 `pip` 不會移除函式庫，因為它不是 `pip` 安裝的。手動建置、沒有這個檔案的函式庫不做比對。
+  另一個 process（notebook、測試）正在使用函式庫時也能重新建置：新的函式庫先在暫存資料夾編譯好再放到原位，舊的
+  被移到一旁，等沒有 process 使用時由之後的建置刪除；建置失敗時舊的函式庫保持原樣。
 * **換到另一個作業系統或處理器架構時。** 函式庫是建置它的那台機器的原生程式碼。
 * **換新的 Python 版本本身不需要**：函式庫透過 `ctypes` 載入，不依賴 Python 的 ABI。不過把 `hht` 裝進另一個
   Python 的 `site-packages` 是套件的新副本，需要另外建置。
@@ -81,6 +83,7 @@ $env:HHT_CORE = "1"; python -c "import hht; hht.backend()"; Remove-Item Env:HHT_
 | `HHT_CORE=1 but the compiled core is unavailable: not built (hhtcore.dll is missing)` | 函式庫不在套件找的位置 | 建置它；若設了 `HHT_LIBRARY`，它指定的是改為載入的檔案（供 sanitizer build 使用），請取消 |
 | `... could not be loaded (...)` | 檔案存在但系統無法載入：為另一種架構所建，或 MinGW 的 build 缺 runtime DLL | Windows 上用 MSVC 建置，或用這台機器的編譯器建置 |
 | `... has ABI version N, expected M` | 函式庫與已安裝的 Python 程式碼來自不同的原始碼 | 重新建置 |
+| `... was built from other sources than these` | 建置之後 C 原始碼有變動（`git pull`、升級） | 重新建置 |
 
 ## 五行完成整條流程
 
