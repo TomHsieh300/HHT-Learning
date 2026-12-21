@@ -9,6 +9,8 @@
 /* Slack for the knots added by the boundary extension (at most 2 on each side). */
 #define HHT_KNOT_SLACK 8
 
+#define MIN_EXTREMA 3 /* fewer extrema than this and a signal is monotonic for EMD's purpose */
+
 /*
  * The scratch buffer is one allocation cut into arrays, so an overrun from one array into the next stays inside
  * the allocation and a memory checker cannot see it. Built with AddressSanitizer, every array is followed by a

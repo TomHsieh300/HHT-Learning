@@ -4,8 +4,6 @@
 
 #include "internal.h"
 
-#define MIN_EXTREMA 3 /* fewer than this and the signal is monotonic for EMD's purpose */
-
 double hht_sum_squares(const double *a, int64_t n) {
     double s = 0.0;
     for (int64_t i = 0; i < n; i++) s += a[i] * a[i];

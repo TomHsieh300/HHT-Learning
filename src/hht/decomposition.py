@@ -41,6 +41,12 @@ from ._kernels import SiftSettings, open_kernels
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 from .spline import reference_spline
 
+# Each of these has a twin of the same name in the C core (_c/); tests/test_constants.py keeps them equal.
+MIN_EXTREMA = 3  # fewer extrema than this and a signal is monotonic for EMD's purpose
+MIRRORED = 2  # extrema mirrored about each end of the record
+EXHAUSTED_ENERGY = 1e-24  # a residue below this share of the signal's energy is rounding noise
+NO_PROGRESS_ENERGY = 1e-20  # an IMF below this share of the residue's energy is rounding noise
+
 
 class EMDResult(NamedTuple):
     imfs: np.ndarray  # shape (n_imfs, n_samples), fastest oscillation first
@@ -73,7 +79,7 @@ def reference_find_extrema(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return maxima, minima
 
 
-def _mirror_extend(t: np.ndarray, idx: np.ndarray, x: np.ndarray, n_mirror: int = 2):
+def _mirror_extend(t: np.ndarray, idx: np.ndarray, x: np.ndarray, n_mirror: int = MIRRORED):
     """Knots (position, value) of the extrema, padded by mirroring about the ends."""
     pos = t[idx]
     val = x[idx]
@@ -110,10 +116,11 @@ def _envelope(
 
 
 def _is_exhausted(residue: np.ndarray, total_energy: float) -> bool:
-    """True when the residue is monotonic (< 3 extrema) or only rounding noise is left."""
+    """True when the residue is monotonic (< MIN_EXTREMA extrema) or only rounding noise is left."""
     maxima, minima = reference_find_extrema(residue)
     return bool(
-        maxima.size + minima.size < 3 or float(np.sum(residue * residue)) <= 1e-24 * total_energy
+        maxima.size + minima.size < MIN_EXTREMA
+        or float(np.sum(residue * residue)) <= EXHAUSTED_ENERGY * total_energy
     )
 
 
@@ -123,7 +130,7 @@ def _made_no_progress(mode: np.ndarray, residue: np.ndarray) -> bool:
     The residue is then already as simple as EMD can make it. Without this guard
     a smooth residue that still has >= 3 tiny wiggles would loop forever.
     """
-    return float(np.sum(mode * mode)) <= 1e-20 * float(np.sum(residue * residue))
+    return float(np.sum(mode * mode)) <= NO_PROGRESS_ENERGY * float(np.sum(residue * residue))
 
 
 def _sd_converged(h: np.ndarray, mean: np.ndarray, sd_threshold: float) -> bool:
@@ -161,7 +168,7 @@ def _sift(
     done = 0
     for _ in range(max_sifts):
         maxima, minima = reference_find_extrema(h)
-        if maxima.size + minima.size < 3:
+        if maxima.size + minima.size < MIN_EXTREMA:
             break
         upper = _envelope(t, h, maxima, opts)
         lower = _envelope(t, h, minima, opts)

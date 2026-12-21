@@ -21,7 +21,7 @@ int hht_sift_rows(const double *Y, int64_t rows, int64_t n, const double *t, con
 static int is_exhausted(const hht_scratch *w, const double *residue, int64_t n, double energy) {
     int64_t counts[2];
     hht_find_extrema(residue, n, w->maxima, w->minima, counts);
-    return counts[0] + counts[1] < 3 || hht_sum_squares(residue, n) <= EXHAUSTED_ENERGY * energy;
+    return counts[0] + counts[1] < MIN_EXTREMA || hht_sum_squares(residue, n) <= EXHAUSTED_ENERGY * energy;
 }
 
 static int made_no_progress(const double *imf, const double *residue, int64_t n) {
