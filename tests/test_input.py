@@ -68,7 +68,15 @@ def test_spectrum_rejects_a_non_finite_imf():
         (lambda: emd(GOOD, stopping="rilling", theta1=0.0), "theta1 and theta2 must be positive"),
         (lambda: emd(GOOD, stopping="rilling", alpha=2.0), r"alpha must be in \[0, 1\]"),
         (lambda: eemd(GOOD, n_ensemble=0), "n_ensemble must be at least 1"),
-        (lambda: eemd(GOOD, noise_std=-1.0), "noise_std must be non-negative"),
+        (lambda: eemd(GOOD, noise_std=-1.0), "noise_std must be finite and non-negative"),
+        (lambda: eemd(GOOD, noise_std=np.inf), "noise_std must be finite and non-negative"),
+        (lambda: ceemdan(GOOD, noise_std=np.nan), "noise_std must be finite and non-negative"),
+        (lambda: eemd(GOOD, n_ensemble=2, noise_std=1e200), "noise_std is too large"),
+        (lambda: ceemdan(GOOD, n_ensemble=2, noise_std=1e200), "noise_std is too large"),
+        (lambda: emd(GOOD, sd_threshold=np.nan), "sd_threshold must be finite and non-negative"),
+        (lambda: emd(GOOD, sd_threshold=-1.0), "sd_threshold must be finite and non-negative"),
+        (lambda: eemd(GOOD, sd_threshold=np.inf), "sd_threshold must be finite and non-negative"),
+        (lambda: ceemdan(GOOD, sd_threshold=-0.1), "sd_threshold must be finite and non-negative"),
         (lambda: eemd(GOOD, max_imfs=0), "max_imfs must be at least 1"),
         (lambda: instantaneous_frequency(GOOD, fs=0.0), "fs must be positive"),
     ],
@@ -76,3 +84,39 @@ def test_spectrum_rejects_a_non_finite_imf():
 def test_errors_say_what_is_wrong(call, text):
     with pytest.raises(ValueError, match=text):
         call()
+
+
+# EMD does not depend on the units of x or of t: scaling either by a constant scales the IMFs
+# (or leaves them alone). The arithmetic must not overflow or underflow on the way.
+UNITS_X = np.sin(np.arange(200) * 0.7) + np.sin(np.arange(200) * 0.05)
+DECOMPOSERS = {
+    "emd": lambda x, t=None: emd(x, t),
+    "eemd": lambda x, t=None: eemd(x, t, n_ensemble=3, seed=1),
+    "ceemdan": lambda x, t=None: ceemdan(x, t, n_ensemble=3, seed=1),
+}
+
+
+@pytest.mark.parametrize("name", DECOMPOSERS)
+def test_a_power_of_two_amplitude_scales_the_result_exactly(name):
+    run = DECOMPOSERS[name]
+    base, big = run(UNITS_X), run(UNITS_X * 2.0**600)
+    np.testing.assert_array_equal(big.imfs, base.imfs * 2.0**600)
+    np.testing.assert_array_equal(big.residue, base.residue * 2.0**600)
+
+
+@pytest.mark.parametrize("name", DECOMPOSERS)
+@pytest.mark.parametrize("amplitude", [1e-300, 1e200, 1e300])
+def test_extreme_amplitudes_decompose_like_unit_ones(name, amplitude):
+    run = DECOMPOSERS[name]
+    base, scaled = run(UNITS_X), run(UNITS_X * amplitude)
+    assert scaled.imfs.shape == base.imfs.shape
+    np.testing.assert_allclose(scaled.imfs / amplitude, base.imfs, atol=1e-9)
+
+
+@pytest.mark.parametrize("name", DECOMPOSERS)
+@pytest.mark.parametrize("spacing", [1e-320, 1e-300, 1e-100, 1e200, 1e300])
+def test_extreme_sample_spacings_decompose_like_unit_ones(name, spacing):
+    run = DECOMPOSERS[name]
+    base, scaled = run(UNITS_X), run(UNITS_X, np.arange(UNITS_X.size) * spacing)
+    assert scaled.imfs.shape == base.imfs.shape
+    np.testing.assert_allclose(scaled.imfs, base.imfs, atol=1e-9)

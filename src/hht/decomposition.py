@@ -35,7 +35,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from ._input import as_signal, as_times
+from ._input import as_signal, as_times, in_units
 from ._kernels import SiftSettings, open_kernels
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 from .spline import reference_spline
@@ -213,8 +213,9 @@ def emd(
     """
     settings = SiftSettings(EMDOptions(stopping, theta1, theta2, alpha, boundary, interpolation), sd_threshold, max_sifts)
     x = as_signal(x)
-    t = as_times(t, x)
-    return _emd_in_chunks(open_kernels(), x, t, max_imfs, settings)
+    x, t, ex = in_units(x, as_times(t, x))
+    done = _emd_in_chunks(open_kernels(), x, t, max_imfs, settings)
+    return EMDResult(np.ldexp(done.imfs, ex), np.ldexp(done.residue, ex), done.n_sifts)
 
 
 def _default_chunk(n: int) -> int:

@@ -32,7 +32,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from ._input import as_signal, as_times
+from ._input import as_signal, as_times, in_units
 from ._kernels import SiftSettings, open_kernels
 from .decomposition import _is_exhausted, _made_no_progress
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
@@ -63,18 +63,26 @@ def _resolve_jobs(n_jobs) -> int:
 
 
 def _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options):
-    """Check the arguments shared by eemd and ceemdan; return x, t, options, mode count."""
+    """Check the arguments shared by eemd and ceemdan; return x and t in units (see in_units), the exponent that
+    scales the modes back, the options and the mode count."""
     x = as_signal(x, min_samples=8)
-    t = as_times(t, x)
+    x, t, ex = in_units(x, as_times(t, x))
     if n_ensemble < 1:
         raise ValueError("n_ensemble must be at least 1")
-    if not noise_std >= 0:
-        raise ValueError("noise_std must be non-negative")
+    if not 0.0 <= noise_std < float("inf"):  # also false for NaN
+        raise ValueError("noise_std must be finite and non-negative")
     opts = EMDOptions.coerce(emd_options)
     k_max = _default_max_imfs(x.size) if max_imfs is None else int(max_imfs)
     if k_max < 1:
         raise ValueError("max_imfs must be at least 1")
-    return x, t, opts, k_max
+    return x, t, ex, opts, k_max
+
+
+def _check_noisy(rows: np.ndarray) -> np.ndarray:
+    """rows (signal plus noise), or ValueError when their energy overflows: the noise is then far too strong."""
+    if not np.all(np.isfinite(np.einsum("ij,ij->i", rows, rows))):
+        raise ValueError("noise_std is too large: the signal plus the noise overflows")
+    return rows
 
 
 def eemd(
@@ -115,7 +123,7 @@ def eemd(
     rounding (CEEMD). `imfs_std` is the standard deviation of each IMF over the
     trials, a (noisy) indication of how stable each mode is.
     """
-    x, t, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
+    x, t, ex, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
     jobs = _resolve_jobs(n_jobs)
     rng = np.random.default_rng(seed)
     scale = noise_std * float(np.std(x))
@@ -130,7 +138,7 @@ def eemd(
     with open_kernels(jobs) as kernels:
         for start in range(0, n_ensemble, per_batch):  # a bounded number of draws at a time bounds the memory
             draws = [scale * rng.standard_normal(x.size) for _ in range(min(per_batch, n_ensemble - start))]
-            done = kernels.emd_rows(np.array([x + s * w for w in draws for s in signs]), t, k_max, settings)
+            done = kernels.emd_rows(_check_noisy(np.array([x + s * w for w in draws for s in signs])), t, k_max, settings)
             for imfs, residue in zip(done.imfs, done.residue):  # in trial order, so the sums do not depend on n_jobs
                 total += imfs
                 total_sq += imfs**2
@@ -139,7 +147,7 @@ def eemd(
 
     mean = total / n_trials
     var = np.maximum(total_sq / n_trials - mean**2, 0.0)
-    return EnsembleResult(mean, res_sum / n_trials, np.sqrt(var), n_trials)
+    return EnsembleResult(np.ldexp(mean, ex), np.ldexp(res_sum / n_trials, ex), np.ldexp(np.sqrt(var), ex), n_trials)
 
 
 def _stage_inputs(residue: np.ndarray, modes: np.ndarray, noise_std: float) -> np.ndarray:
@@ -149,7 +157,7 @@ def _stage_inputs(residue: np.ndarray, modes: np.ndarray, noise_std: float) -> n
     scaled = np.zeros_like(modes)
     nonzero = stds != 0.0
     scaled[nonzero] = (sigma / stds[nonzero])[:, None] * modes[nonzero]
-    return residue[None, :] + scaled
+    return _check_noisy(residue[None, :] + scaled)
 
 
 def _ceemdan_stage(kernels, residue, modes, noise_std, t, settings) -> np.ndarray:
@@ -194,7 +202,7 @@ def ceemdan(
     `emd_options` and `n_jobs` are as in eemd; with n_jobs > 1 both the noise
     decompositions and the per-mode sifts run in worker processes.
     """
-    x, t, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
+    x, t, ex, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
     jobs = _resolve_jobs(n_jobs)
     rng = np.random.default_rng(seed)
     draws = np.array([rng.standard_normal(x.size) for _ in range(n_ensemble)])
@@ -216,4 +224,4 @@ def ceemdan(
             residue = new_residue
 
     stacked = np.vstack(imfs) if imfs else np.empty((0, x.size))
-    return EnsembleResult(stacked, residue, None, n_ensemble)
+    return EnsembleResult(np.ldexp(stacked, ex), np.ldexp(residue, ex), None, n_ensemble)

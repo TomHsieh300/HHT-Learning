@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from typing import NamedTuple, Protocol
 
 import numpy as np
@@ -20,12 +21,17 @@ import numpy as np
 from .options import EMDOptions
 
 
-class SiftSettings(NamedTuple):
+@dataclass(frozen=True)
+class SiftSettings:
     """Everything that decides how an IMF is sifted: the option object plus the two numbers kept apart from it."""
 
     options: EMDOptions
     sd_threshold: float
     max_sifts: int
+
+    def __post_init__(self) -> None:
+        if not 0.0 <= self.sd_threshold < float("inf"):  # also false for NaN
+            raise ValueError("sd_threshold must be finite and non-negative")
 
 
 class RowsResult(NamedTuple):

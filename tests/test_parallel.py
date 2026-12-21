@@ -174,7 +174,7 @@ def test_argument_errors_name_the_argument():
     x = np.sin(np.arange(16.0))
     with pytest.raises(ValueError, match="^n_ensemble must be at least 1$"):
         eemd(x, n_ensemble=0)
-    with pytest.raises(ValueError, match="^noise_std must be non-negative$"):
+    with pytest.raises(ValueError, match="^noise_std must be finite and non-negative$"):
         ceemdan(x, noise_std=-1.0)
     with pytest.raises(ValueError, match="^max_imfs must be at least 1$"):
         eemd(x, max_imfs=0)
@@ -201,4 +201,5 @@ def test_ceemdan_decomposes_its_noise_on_the_same_time_axis(monkeypatch):
     t = np.cumsum(1.0 + 0.5 * np.sin(np.arange(X.size) / 7.0)) / 30.0
     ceemdan(X, t, n_ensemble=2, seed=0, max_imfs=2)
     assert len(seen) == 1  # the noise of every draw in one call
-    np.testing.assert_array_equal(seen[0], t)
+    ratio = seen[0] / t  # the same axis, in units of a power of two (see hht._input.in_units)
+    assert np.all(ratio == ratio[0]) and np.frexp(ratio[0])[0] == 0.5
