@@ -17,9 +17,16 @@ static int sd_converged(const double *h, const double *mean, int64_t n, double t
     return sd < threshold;
 }
 
+/* Sign changes between successive nonzero samples (_zero_crossings of decomposition.py). */
 static int64_t zero_crossings(const double *h, int64_t n) {
     int64_t count = 0;
-    for (int64_t j = 0; j + 1 < n; j++) count += h[j] * h[j + 1] < 0.0;
+    int last = 0;
+    for (int64_t j = 0; j < n; j++) {
+        int sign = (h[j] > 0.0) - (h[j] < 0.0);
+        if (sign == 0) continue;
+        count += last != 0 && sign != last;
+        last = sign;
+    }
     return count;
 }
 

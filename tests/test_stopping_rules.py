@@ -32,6 +32,26 @@ def test_sd_of_a_zero_signal_counts_as_converged():
 
 # ---------- Rilling criterion ----------
 
+def test_an_oscillation_through_exact_zeros_is_an_imf_for_rilling():
+    """[0, 1, 0, -1, ...] crosses zero at every zero sample: one IMF, found at once, not 100 sifts."""
+    res = emd(np.tile([0.0, 1.0, 0.0, -1.0], 16), stopping="rilling")
+    assert res.imfs.shape[0] == 1 and res.n_sifts[0] <= 2
+
+
+def test_a_crossing_between_tiny_values_is_still_a_crossing():
+    """The sign decides, not the product: 1e-200 * -1e-200 underflows to -0.0, which is not < 0."""
+    tiny = 1e-200 * np.array([1.0, -1.0, 1.0, -1.0, 1.0])
+    amp = np.ones(5)
+    assert _rilling_converged(tiny, 0.01 + amp, 0.01 - amp, 4, EMDOptions())
+
+
+def test_touching_zero_without_changing_sign_is_not_a_crossing():
+    h = np.array([1.0, 0.0, 1.0, -1.0, 0.0, 0.0, -1.0, 1.0])  # crosses twice: 1 -> -1 and -1 -> 1
+    amp = np.ones(8)
+    opts = EMDOptions()
+    assert _rilling_converged(h, 0.01 + amp, 0.01 - amp, 3, opts)
+    assert not _rilling_converged(h, 0.01 + amp, 0.01 - amp, 5, opts)
+
 def _rilling_case(sigma, n_extrema=4):
     """h has 4 zero crossings; mean/amp give a constant sigma."""
     h = np.array([1.0, -1.0, 1.0, -1.0, 1.0])

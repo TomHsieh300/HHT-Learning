@@ -154,6 +154,15 @@ def _sd_converged(h: np.ndarray, mean: np.ndarray, sd_threshold: float) -> bool:
     return sd < sd_threshold
 
 
+def _zero_crossings(h: np.ndarray) -> int:
+    """Sign changes between successive nonzero samples: a run of zeros between a positive and a negative sample is
+    one crossing, a zero touched without a change of sign is none. The signs are compared, not the products, which
+    underflow to zero for tiny values."""
+    s = np.sign(h)
+    s = s[s != 0]
+    return int(np.count_nonzero(s[:-1] != s[1:]))
+
+
 def _rilling_converged(
     h: np.ndarray, upper: np.ndarray, lower: np.ndarray, n_extrema: int, opts: EMDOptions
 ) -> bool:
@@ -162,7 +171,7 @@ def _rilling_converged(
     amp = 0.5 * (upper - lower)
     with np.errstate(divide="ignore", invalid="ignore"):
         sigma = np.where(amp > 0.0, np.abs(mean) / amp, np.inf)
-    n_zc = int(np.sum(h[:-1] * h[1:] < 0))
+    n_zc = _zero_crossings(h)
     return bool(
         abs(n_extrema - n_zc) <= 1
         and np.mean(sigma < opts.theta1) >= 1.0 - opts.alpha

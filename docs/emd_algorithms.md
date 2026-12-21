@@ -313,7 +313,9 @@ as follows. On each iterate $`h`$ it builds both envelopes, computes $`\sigma`$
 cross), and stops when (i) $`|\#\text{extrema}-\#\text{zero crossings}|\le1`$, (ii)
 $`\sigma<\theta_1`$ on at least a fraction $`1-\alpha`$ of the samples and (iii)
 $`\sigma<\theta_2`$ on every sample. As for SD, the mean of the tested iterate is
-subtracted. Other details (the treatment of ties, of $`a\le0`$) are this repository's
+subtracted. A zero crossing is counted as a change of sign between successive nonzero
+samples, so $`0,1,0,-1,0,1,\dots`$ crosses at every zero sample and a zero touched without
+a change of sign is not a crossing. Other details (the treatment of ties, of $`a\le0`$) are this repository's
 choices, because the paper does not specify them.
 
 ### 6.4 How the two criteria differ
