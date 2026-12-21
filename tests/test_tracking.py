@@ -91,10 +91,33 @@ def test_phase_rate_is_a_centred_difference_inside_and_one_sided_at_the_ends():
     assert got[-1] == pytest.approx((phase[9] - phase[7]) / 2 / (2 * np.pi))
 
 
-@pytest.mark.parametrize(("dt", "lag", "text"), [(1.0, 1, "lag must be at least 2"), (0.0, 4, "dt must be positive"), (np.inf, 4, "dt must be positive")])
-def test_phase_rate_refuses_what_gives_no_frequency(dt, lag, text):
+@pytest.mark.parametrize(
+    ("phase", "dt", "lag", "text"),
+    [
+        (np.arange(10.0), 1.0, 1, "lag must be at least 2"),
+        (np.arange(10.0), 0.0, 4, "dt must be positive"),
+        (np.arange(10.0), np.inf, 4, "dt must be positive"),
+        (np.arange(10.0), True, 4, "dt must be a number"),
+        (3.0, 1.0, 2, "phase must have at least 2 samples"),
+        (np.zeros(0), 1.0, 2, "phase must have at least 2 samples"),
+        (np.zeros(1), 1.0, 2, "phase must have at least 2 samples"),
+        (np.r_[np.arange(9.0), np.nan], 1.0, 2, "phase contains NaN or inf"),
+    ],
+)
+def test_phase_rate_refuses_what_gives_no_frequency(phase, dt, lag, text):
     with pytest.raises(ValueError, match=text):
-        phase_rate(np.arange(10.0), dt, lag)
+        phase_rate(phase, dt, lag)
+
+
+def test_a_lag_past_the_record_gives_its_average_frequency():
+    phase = np.arange(10.0) ** 2
+    np.testing.assert_allclose(phase_rate(phase, 1.0, 1000), (phase[-1] - phase[0]) / 9 / (2 * np.pi))
+
+
+def test_phase_rate_works_on_the_last_axis_of_a_batch():
+    phase = np.stack([np.arange(10.0), 2 * np.arange(10.0)])
+    got = phase_rate(phase, 1.0, 4)
+    np.testing.assert_allclose(got[1], 2 * got[0])
 
 
 # repeat_ceemd
@@ -138,6 +161,17 @@ def test_a_repeat_of_repeat_ceemd_is_the_ceemd_of_its_seed():
     np.testing.assert_allclose(got.amp[2], np.abs(hht.analytic_signal(imfs[k])), rtol=0, atol=1e-12)
 
 
+def test_repeat_ceemd_takes_the_seeds_eemd_takes():
+    """An int, a SeedSequence or a Generator: a SeedSequence is spawned as SeedSequence(int) would be, and a
+    Generator spawns the children itself, so equal generators give equal runs."""
+    base = run(repeats=3)
+    for a, b in zip(base, run(repeats=3, seed=np.random.SeedSequence(1))):
+        np.testing.assert_array_equal(a, b)
+    one, two = run(repeats=3, seed=np.random.default_rng(5)), run(repeats=3, seed=np.random.default_rng(5))
+    for a, b in zip(one, two):
+        np.testing.assert_array_equal(a, b)
+
+
 @pytest.mark.parametrize(
     ("change", "text"),
     [
@@ -150,6 +184,13 @@ def test_a_repeat_of_repeat_ceemd_is_the_ceemd_of_its_seed():
         ({"band": (0.014, 0.004)}, "band"),
         ({"band": (0.0, np.inf)}, "band"),
         ({"reference": np.nan}, "reference must be finite"),
+        ({"reference": "a"}, "reference must be a number"),
+        ({"reference": True}, "reference must be a number"),
+        ({"band": 0.01}, "band must be two finite frequencies"),
+        ({"band": (0.004, 0.01, 0.014)}, "band must be two finite frequencies"),
+        ({"band": ("a", 0.014)}, "band must be two finite frequencies"),
+        ({"post": "no"}, "post must be True or False"),
+        ({"seed": "a"}, "seed must be"),
         ({"t": np.arange(250) ** 1.01}, "t must be evenly spaced"),
         ({"x": np.zeros(5), "t": None}, "at least 8 samples"),
     ],

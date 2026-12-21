@@ -16,7 +16,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from ._follow import phase_rate as _phase_rate
-from ._input import as_count, as_noise_std, as_signal, as_times, unit_exponent
+from ._input import as_count, as_finite, as_noise_std, as_positive, as_signal, as_times, unit_exponent
 from ._kernels import FOLLOW_RULES, FollowSettings, SiftSettings, open_kernels
 from .ensemble import _check_noisy, _default_max_imfs, _resolve_jobs, noise_draws
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
@@ -42,12 +42,16 @@ def phase_rate(phase: ArrayLike, dt: float, lag: int) -> np.ndarray:
     at the ends, over the last axis.
 
     At the last sample only the past is available, so the estimate there is a backward difference over lag/2
-    samples: the average frequency of the last lag/2 samples, which lags the true one. The unit is that of 1 / dt.
+    samples, which lags the true one. The unit is that of 1 / dt. The difference never reaches past the ends: a lag
+    of the length of the record or more gives its average frequency at every sample.
     """
-    lag = as_count(lag, "lag", 2)
-    if not 0.0 < float(dt) < float("inf"):  # also false for NaN
-        raise ValueError("dt must be positive and finite")
-    return _phase_rate(np.asarray(phase, dtype=float), float(dt), lag)
+    p = np.asarray(phase, dtype=float)
+    if p.ndim < 1 or p.shape[-1] < 2:
+        raise ValueError("phase must have at least 2 samples along its last axis")
+    if not np.all(np.isfinite(p)):
+        raise ValueError("phase contains NaN or inf")
+    dt = as_positive(dt, "dt")
+    return _phase_rate(p, dt, as_count(lag, "lag", 2))
 
 
 def _postprocess_rows(kernels, average: np.ndarray, t: np.ndarray) -> np.ndarray:
@@ -93,10 +97,24 @@ def postprocess(imfs: ArrayLike, t: ArrayLike | None = None) -> np.ndarray:
 
 
 def _band(band) -> tuple[float, float]:
-    low, high = (float(b) for b in band)
+    try:
+        low, high = (float(b) for b in band)
+    except (TypeError, ValueError):
+        low = high = float("nan")
     if not (np.isfinite(low) and np.isfinite(high) and low <= high):
-        raise ValueError("band must be two finite frequencies, low <= high")
+        raise ValueError(f"band must be two finite frequencies, low <= high, not {band!r}")
     return low, high
+
+
+def _children(seed, repeats: int) -> list:
+    """The seeds of the repeats: children of SeedSequence(seed) for None or an int, of the SeedSequence itself, or
+    generators spawned by a Generator."""
+    if isinstance(seed, (np.random.SeedSequence, np.random.Generator)):
+        return list(seed.spawn(repeats))
+    try:
+        return np.random.SeedSequence(seed).spawn(repeats)
+    except TypeError:
+        raise ValueError(f"seed must be None, an int, a SeedSequence or a Generator, not {seed!r}") from None
 
 
 def _window(x, t) -> tuple[np.ndarray, np.ndarray, float]:
@@ -165,15 +183,15 @@ def repeat_ceemd(
     lag = as_count(lag, "lag", 2)
     if rule not in FOLLOW_RULES:
         raise ValueError(f"rule must be one of {FOLLOW_RULES}, not {rule!r}")
-    if not np.isfinite(reference):
-        raise ValueError("reference must be finite")
-    settings = FollowSettings(dt, float(reference), _band(band), rule, lag)
+    if not isinstance(post, (bool, np.bool_)):
+        raise ValueError(f"post must be True or False, not {post!r}")
+    settings = FollowSettings(dt, as_finite(reference, "reference"), _band(band), rule, lag)
     jobs = _resolve_jobs(n_jobs)
 
     ex = unit_exponent(float(np.max(np.abs(x))))  # the decomposition in units, as emd works (exact: a power of two)
     et = unit_exponent(dt)
     xu, tu = np.ldexp(x, -ex), np.ldexp(t, -et)
-    children = np.random.SeedSequence(seed).spawn(repeats)
+    children = _children(seed, repeats)
     parts = []
     with open_kernels(jobs) as kernels:
         for start in range(0, repeats, chunk):

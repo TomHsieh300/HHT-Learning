@@ -32,3 +32,19 @@ def test_package_is_marked_as_typed():
 
 def test_backend_names_the_implementation_that_serves_calls(backend):
     assert hht.backend() == backend
+
+
+def test_every_public_name_has_an_entry_in_both_api_references():
+    import pathlib
+
+    docs = pathlib.Path(__file__).resolve().parents[1] / "docs"
+    for page in ("api.md", "api.zh-TW.md"):
+        headings = {line.strip() for line in (docs / page).read_text(encoding="utf-8").splitlines() if line.startswith("### ")}
+        missing = [n for n in hht.__all__ if n != "__version__" and f"### `{n}`" not in headings]
+        assert not missing, (page, missing)
+
+
+def test_what_a_submodule_offers_is_offered_at_the_top_level():
+    for m in pkgutil.iter_modules(hht.__path__):
+        module = importlib.import_module(f"hht.{m.name}")
+        assert set(getattr(module, "__all__", ())) <= set(hht.__all__), m.name

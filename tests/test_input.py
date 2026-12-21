@@ -12,6 +12,7 @@ from hht import (
     hilbert,
     hilbert_spectrum,
     instantaneous_frequency,
+    marginal_spectrum,
     natural_cubic_spline,
 )
 
@@ -103,11 +104,30 @@ def test_spectrum_rejects_a_non_finite_imf():
         (lambda: hilbert_spectrum(GOOD, n_freq=2.5), "n_freq must be an integer"),
         (lambda: hilbert_spectrum(GOOD, n_time=2.5), "n_time must be an integer"),
         (lambda: hilbert_spectrum(GOOD, trim=1.5), "trim must be an integer"),
+        (lambda: hilbert_spectrum(GOOD, power=np.inf), "power must be positive and finite"),
+        (lambda: hilbert_spectrum(GOOD, power=True), "power must be a number"),
+        (lambda: hilbert_spectrum(GOOD, t0=np.nan), "t0 must be finite"),
+        (lambda: hilbert_spectrum(GOOD, t0=True), "t0 must be a number"),
+        (lambda: hilbert_spectrum(GOOD, fs=True), "fs must be a number"),
+        (lambda: instantaneous_frequency(GOOD, fs=True), "fs must be a number"),
+        (lambda: eemd(GOOD, noise_std=True), "noise_std must be a number"),
+        (lambda: ceemdan(GOOD, noise_std=False), "noise_std must be a number"),
     ],
 )
 def test_errors_say_what_is_wrong(call, text):
     with pytest.raises(ValueError, match=text):
         call()
+
+
+def test_marginal_spectrum_names_what_it_takes():
+    with pytest.raises(TypeError, match="takes the HilbertSpectrum"):
+        marginal_spectrum(np.zeros((4, 4)))
+
+
+def test_too_much_noise_is_refused_without_an_overflow_warning():
+    with np.errstate(all="raise"):
+        with pytest.raises(ValueError, match="noise_std is too large"):
+            eemd(GOOD, n_ensemble=2, noise_std=1e308)
 
 
 def test_counts_may_be_numpy_integers():

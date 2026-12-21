@@ -14,8 +14,7 @@ from typing import NamedTuple
 import numpy as np
 
 import hht
-from hht import backend, ceemdan, eemd, emd, instantaneous_frequency, phase_rate, postprocess
-from hht.tracking import FOLLOW_RULES
+from hht import FOLLOW_RULES, backend, ceemdan, eemd, emd, instantaneous_frequency, phase_rate, postprocess
 
 DT = 4 / 3  # s, the bin width of the light curves of the 4U 1636-53 paper
 BAND = (0.004, 0.014)  # Hz, where the ~8 mHz QPO is looked for

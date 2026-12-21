@@ -15,7 +15,7 @@ from .methods import decompose
 from .options import EMDOptions
 from .spectrum import HilbertSpectrum, hilbert_spectrum, marginal_spectrum
 from .spline import natural_cubic_spline
-from .tracking import RepeatResult, phase_rate, postprocess, repeat_ceemd
+from .tracking import FOLLOW_RULES, RepeatResult, phase_rate, postprocess, repeat_ceemd
 
 try:
     __version__ = version("hht")
@@ -41,6 +41,7 @@ __all__ = [
     "instantaneous_frequency",
     "marginal_spectrum",
     "natural_cubic_spline",
+    "FOLLOW_RULES",
     "phase_rate",
     "postprocess",
     "repeat_ceemd",

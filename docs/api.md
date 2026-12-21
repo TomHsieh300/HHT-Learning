@@ -10,7 +10,7 @@ may change without notice. How the pieces fit together is in [architecture.md](a
 * [Ensemble methods](#ensemble-methods): `eemd`, `ceemdan`, `EnsembleResult`
 * [Hilbert transform and instantaneous frequency](#hilbert-transform-and-instantaneous-frequency): `analytic_signal`, `hilbert`, `instantaneous_frequency`, `InstantaneousFrequency`
 * [Hilbert spectrum](#hilbert-spectrum): `hilbert_spectrum`, `marginal_spectrum`, `HilbertSpectrum`
-* [Following an IMF over repeats](#following-an-imf-over-repeats): `postprocess`, `phase_rate`, `repeat_ceemd`, `RepeatResult`
+* [Following an IMF over repeats](#following-an-imf-over-repeats): `postprocess`, `phase_rate`, `repeat_ceemd`, `RepeatResult`, `FOLLOW_RULES`
 * [Interpolation](#interpolation): `natural_cubic_spline`
 * [Package metadata](#package-metadata): `__version__`, `backend`
 * [Errors](#errors)
@@ -26,8 +26,10 @@ may change without notice. How the pieces fit together is in [architecture.md](a
 * **Frequencies** are in cycles per unit of the time axis (`fs` in Hz gives Hz).
 * **Results** are `NamedTuple`s, so they can be unpacked (`imfs, residue, n_sifts = emd(x)`) or
   read by field name (`res.imfs`).
-* **Randomness** comes only from the `seed` argument of `eemd` and `ceemdan`; with the same
-  seed the output is reproducible. `emd` and everything else is deterministic.
+* **Randomness** comes only from the `seed` argument of `eemd`, `ceemdan` and `repeat_ceemd`;
+  with the same seed the output is reproducible. `emd` and everything else is deterministic.
+* **Numbers** given as arguments (`fs`, `dt`, `power`, `t0`, `noise_std`, frequencies) must be
+  real numbers, and a bool is not one; counts must be integers.
 * **Backends.** The numerical kernels (extrema, spline, sifting, the ensemble loops) run on the NumPy reference or, when it is built, on a compiled C core; see [compiled_core.md](compiled_core.md). The decompositions are equal to the last bit; the Hilbert transform of the core uses its own FFT and agrees to rounding. `backend()` says which one serves the next call.
 * **Inputs are validated once, where they enter** (the public functions). Code behind them trusts
   what it receives.
@@ -272,8 +274,8 @@ IMFs onto a grid, returned as a density in both frequency and time.
 Samples whose frequency is NaN, negative or outside `[fmin, fmax)` cannot be placed and are
 excluded; the excluded fraction of the weight is returned as `dropped`.
 **Raises** `ValueError` for any argument outside the ranges above (counts such as `n_freq`, `n_time`
-and `trim` must be integers; `fs`, `fmin` and `fmax` finite), for `imfs` that is not 1-D or
-2-D, and for non-finite IMFs.
+and `trim` must be integers; `fs`, `fmin`, `fmax`, `power` and `t0` finite, `power` positive), for
+`imfs` that is not 1-D or 2-D, and for non-finite IMFs.
 
 ### `marginal_spectrum`
 
@@ -283,7 +285,8 @@ marginal_spectrum(hs: HilbertSpectrum) -> ndarray (n_freq,)
 
 The time integral of the Hilbert spectrum: how much weight the signal spent at each
 instantaneous frequency. For `power=2` its integral over frequency is the total energy of the
-IMFs that fell inside the grid ([hilbert_spectrum.md](hilbert_spectrum.md)).
+IMFs that fell inside the grid ([hilbert_spectrum.md](hilbert_spectrum.md)). **Raises**
+`TypeError` for anything but a `HilbertSpectrum`.
 
 ### `HilbertSpectrum`
 
@@ -327,7 +330,10 @@ phase_rate(phase, dt, lag) -> ndarray
 Frequency (in the unit of `1 / dt`) from an unwrapped phase in radians, by a difference over `lag`
 samples over the last axis: centred inside, one-sided over `lag // 2` samples at the ends. At the
 newest sample the estimate is the average frequency of the last `lag // 2` samples, so it lags the
-true one. **Raises** `ValueError` if `lag` is not an integer of at least 2 or `dt` is not positive and finite.
+true one. **Raises** `ValueError` if `phase` has fewer than 2 samples along its last axis or is not
+finite, `lag` is not an integer of at least 2, or `dt` is not positive and finite. The difference
+never reaches past the ends, so a `lag` as long as the record or longer gives its average frequency
+at every sample.
 
 ### `repeat_ceemd`
 
@@ -347,12 +353,14 @@ the components whose median instantaneous frequency lies in `band`: the one near
 | `x`, `t` | The window: at least 8 samples, evenly spaced. |
 | `band`, `reference` | `(low, high)` and the frequency the "continuity" rule stays close to, in the unit of `1 / t`. |
 | `repeats`, `n_ensemble`, `noise_std` | Repeats; noise draws per CEEMD, each used as `+w` and `-w`; noise as a fraction of `std(x)`. |
-| `seed` | Repeat `r` draws from the `r`-th child of `numpy.random.SeedSequence(seed)`, exactly as `eemd(..., seed=child)` does. |
+| `seed` | `None`, an int or a `SeedSequence`: repeat `r` draws from the `r`-th child of `numpy.random.SeedSequence(seed)` (or of the given one), exactly as `eemd(..., seed=child)` does. A `Generator` spawns the children itself, so equal generators give equal runs. |
 | `n_jobs`, `chunk` | Workers (as in `eemd`) and repeats per batch on the kernels; neither changes the result. |
 
 **Raises** `ValueError` for a window rejected as in `eemd` or not evenly spaced, counts that are not
-integers of at least 1 (`lag` at least 2), `noise_std` negative or not finite, an unknown `rule`, a
-`band` that is not two finite frequencies with `low <= high`, and a `reference` that is not finite.
+integers of at least 1 (`lag` at least 2), `noise_std` negative or not
+finite, an unknown `rule`, a `band` that is not two finite frequencies with `low <= high`, a
+`reference` that is not a finite number, a `post` that is not `True` or `False`, and a `seed` of
+another kind.
 
 ### `RepeatResult`
 
@@ -364,6 +372,10 @@ integers of at least 1 (`lag` at least 2), `noise_std` negative or not finite, a
 | `medians` | `ndarray (repeats,)` | Median of `freq` over the window. |
 
 Where `found` is false, the other entries of that repeat are zero.
+
+### `FOLLOW_RULES`
+
+The values `rule` of `repeat_ceemd` accepts: `("continuity", "energy")`.
 
 ## Interpolation
 

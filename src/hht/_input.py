@@ -31,17 +31,41 @@ def as_count(value, name: str, minimum: int) -> int:
     return int(value)
 
 
+def as_real(value, name: str) -> float:
+    """Return value as a float. A bool is refused (True is not a rate or a frequency), and so is what float() cannot
+    read, with the name of the argument rather than float()'s own message."""
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} must be a number, not {value!r}")
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a number, not {value!r}") from None
+
+
+def as_finite(value, name: str) -> float:
+    """Return value as a finite float."""
+    value = as_real(value, name)
+    if not np.isfinite(value):
+        raise ValueError(f"{name} must be finite")
+    return value
+
+
+def as_positive(value, name: str) -> float:
+    """Return value as a positive, finite float."""
+    value = as_real(value, name)
+    if not 0.0 < value < float("inf"):  # also false for NaN
+        raise ValueError(f"{name} must be positive and finite")
+    return value
+
+
 def as_rate(fs) -> float:
     """Return the sampling rate fs as a positive, finite float."""
-    fs = float(fs)
-    if not 0.0 < fs < float("inf"):  # also false for NaN
-        raise ValueError("fs must be positive and finite")
-    return fs
+    return as_positive(fs, "fs")
 
 
 def as_noise_std(noise_std) -> float:
     """Return the relative noise level as a finite, non-negative float."""
-    noise_std = float(noise_std)
+    noise_std = as_real(noise_std, "noise_std")
     if not 0.0 <= noise_std < float("inf"):  # also false for NaN
         raise ValueError("noise_std must be finite and non-negative")
     return noise_std

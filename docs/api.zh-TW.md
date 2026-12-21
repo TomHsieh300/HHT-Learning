@@ -8,7 +8,7 @@
 * [Ensemble 方法](#ensemble-方法)：`eemd`、`ceemdan`、`EnsembleResult`
 * [Hilbert transform 與 instantaneous frequency](#hilbert-transform-與-instantaneous-frequency)：`analytic_signal`、`hilbert`、`instantaneous_frequency`、`InstantaneousFrequency`
 * [Hilbert spectrum](#hilbert-spectrum)：`hilbert_spectrum`、`marginal_spectrum`、`HilbertSpectrum`
-* [在重複分解中追蹤一個 IMF](#在重複分解中追蹤一個-imf)：`postprocess`、`phase_rate`、`repeat_ceemd`、`RepeatResult`
+* [在重複分解中追蹤一個 IMF](#在重複分解中追蹤一個-imf)：`postprocess`、`phase_rate`、`repeat_ceemd`、`RepeatResult`、`FOLLOW_RULES`
 * [內插](#內插)：`natural_cubic_spline`
 * [套件 metadata](#套件-metadata)：`__version__`、`backend`
 * [錯誤](#錯誤)
@@ -20,7 +20,8 @@
 * **頻率**的單位是「每單位時間軸的週期數」（`fs` 用 Hz 就得到 Hz）。
 * **結果**是 `NamedTuple`，可以解包（`imfs, residue, n_sifts = emd(x)`）或用欄位名稱讀取（`res.imfs`）。
 * **後端。**數值 kernel（極值、spline、sifting、ensemble 迴圈）在 NumPy reference 上執行，或在已建置時於編譯式 C 核心上執行；見 [compiled_core.zh-TW.md](compiled_core.zh-TW.md)。分解結果到最後一個位元都相同；核心的 Hilbert transform 用自己的 FFT，在捨入誤差內一致。`backend()` 會說明下一次呼叫由哪一個處理。
-* **隨機性**只來自 `eemd` 與 `ceemdan` 的 `seed` 參數；seed 相同，輸出就能重現。`emd` 與其他函式都是確定性的。
+* **隨機性**只來自 `eemd`、`ceemdan` 與 `repeat_ceemd` 的 `seed` 參數；seed 相同，輸出就能重現。`emd` 與其他函式都是確定性的。
+* **數值**參數（`fs`、`dt`、`power`、`t0`、`noise_std`、頻率）必須是實數，bool 不算；個數必須是整數。
 * **輸入只在進入處驗證一次**（也就是公開函式）；其後的程式碼信任收到的資料。
 
 ## 選擇方法
@@ -227,7 +228,7 @@ hilbert_spectrum(imfs, fs=1.0, *, n_freq=128, fmin=0.0, fmax=None,
 | `t0` | 第一個樣本的時間。 |
 
 頻率為 NaN、為負，或落在 `[fmin, fmax)` 之外的樣本無法放上網格，會被排除；被排除的權重比例以 `dropped` 回傳。
-**丟出** `ValueError`：任何參數超出上述範圍（`n_freq`、`n_time`、`trim` 這類個數必須是整數；`fs`、`fmin`、`fmax` 必須是有限值）、`imfs` 不是 1 維或 2 維，或 IMF 含非有限值。
+**丟出** `ValueError`：任何參數超出上述範圍（`n_freq`、`n_time`、`trim` 這類個數必須是整數；`fs`、`fmin`、`fmax`、`power`、`t0` 必須是有限值，`power` 必須為正）、`imfs` 不是 1 維或 2 維，或 IMF 含非有限值。
 
 ### `marginal_spectrum`
 
@@ -235,7 +236,7 @@ hilbert_spectrum(imfs, fs=1.0, *, n_freq=128, fmin=0.0, fmax=None,
 marginal_spectrum(hs: HilbertSpectrum) -> ndarray (n_freq,)
 ```
 
-Hilbert spectrum 對時間的積分：訊號在每個 instantaneous frequency 上花了多少權重。`power=2` 時，它對頻率的積分就是落在網格內那些 IMF 的總能量（[hilbert_spectrum.zh-TW.md](hilbert_spectrum.zh-TW.md)）。
+Hilbert spectrum 對時間的積分：訊號在每個 instantaneous frequency 上花了多少權重。`power=2` 時，它對頻率的積分就是落在網格內那些 IMF 的總能量（[hilbert_spectrum.zh-TW.md](hilbert_spectrum.zh-TW.md)）。傳入 `HilbertSpectrum` 以外的東西時**丟出** `TypeError`。
 
 ### `HilbertSpectrum`
 
@@ -268,7 +269,7 @@ postprocess(imfs, t=None) -> ndarray
 phase_rate(phase, dt, lag) -> ndarray
 ```
 
-由以弧度表示、已 unwrap 的相位，沿最後一軸以相隔 `lag` 個樣本的差分求頻率（單位是 `1 / dt` 的單位）：內部用中央差分，兩端用跨 `lag // 2` 個樣本的單側差分。在最新的樣本上，估計值是最後 `lag // 2` 個樣本的平均頻率，所以會落後真實值。**丟出** `ValueError`：`lag` 不是至少為 2 的整數，或 `dt` 不是正的有限值。
+由以弧度表示、已 unwrap 的相位，沿最後一軸以相隔 `lag` 個樣本的差分求頻率（單位是 `1 / dt` 的單位）：內部用中央差分，兩端用跨 `lag // 2` 個樣本的單側差分。在最新的樣本上，估計值是最後 `lag // 2` 個樣本的平均頻率，所以會落後真實值。**丟出** `ValueError`：`phase` 沿最後一軸少於 2 個樣本或含非有限值、`lag` 不是至少為 2 的整數，或 `dt` 不是正的有限值。差分不會超出兩端，所以 `lag` 與紀錄一樣長或更長時，每個樣本得到的都是整段紀錄的平均頻率。
 
 ### `repeat_ceemd`
 
@@ -284,10 +285,10 @@ repeat_ceemd(x, t=None, *, band, reference, repeats=1000, n_ensemble=10, noise_s
 | `x`、`t` | 視窗：至少 8 個樣本，等間隔。 |
 | `band`、`reference` | `(low, high)`，以及 "continuity" 規則要靠近的頻率，單位是 `1 / t` 的單位。 |
 | `repeats`、`n_ensemble`、`noise_std` | 重複次數；每次 CEEMD 的雜訊抽樣數，每個抽樣以 `+w` 與 `-w` 各用一次；雜訊相對於 `std(x)` 的比例。 |
-| `seed` | 第 `r` 次重複由 `numpy.random.SeedSequence(seed)` 的第 `r` 個 child 抽樣，與 `eemd(..., seed=child)` 完全相同。 |
+| `seed` | `None`、整數或 `SeedSequence`：第 `r` 次重複由 `numpy.random.SeedSequence(seed)`（或傳入的那個）的第 `r` 個 child 抽樣，與 `eemd(..., seed=child)` 完全相同。`Generator` 會自己產生 child，所以相同的 generator 給出相同的結果。 |
 | `n_jobs`、`chunk` | worker 數（與 `eemd` 相同）與每批在 kernel 上計算的重複次數；兩者都不改變結果。 |
 
-**丟出** `ValueError`：視窗不符合 `eemd` 的要求或不是等間隔、個數不是至少為 1 的整數（`lag` 至少為 2）、`noise_std` 為負或非有限值、未知的 `rule`、`band` 不是 `low <= high` 的兩個有限頻率，或 `reference` 不是有限值。
+**丟出** `ValueError`：視窗不符合 `eemd` 的要求或不是等間隔、個數不是至少為 1 的整數（`lag` 至少為 2）、`noise_std` 為負或非有限值、未知的 `rule`、`band` 不是 `low <= high` 的兩個有限頻率、`reference` 不是有限的數、`post` 不是 `True` 或 `False`，或 `seed` 是其他種類。
 
 ### `RepeatResult`
 
@@ -299,6 +300,10 @@ repeat_ceemd(x, t=None, *, band, reference, repeats=1000, n_ensemble=10, noise_s
 | `medians` | `ndarray (repeats,)` | `freq` 在視窗上的中位數。 |
 
 `found` 為 false 的重複，其他欄位都是零。
+
+### `FOLLOW_RULES`
+
+`repeat_ceemd` 的 `rule` 可接受的值：`("continuity", "energy")`。
 
 ## 內插
 

@@ -53,7 +53,7 @@ def _default_max_imfs(n: int) -> int:
 
 
 def _resolve_jobs(n_jobs) -> int:
-    """Number of worker processes: a positive integer, or -1 for all cores."""
+    """Number of workers: a positive integer, or -1 for all cores."""
     if isinstance(n_jobs, bool) or not isinstance(n_jobs, (int, np.integer)):
         raise ValueError("n_jobs must be a positive integer or -1")
     if n_jobs == -1:
@@ -77,12 +77,15 @@ def _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options):
 
 def noise_draws(rng: np.random.Generator, count: int, x: np.ndarray, noise_std: float) -> np.ndarray:
     """count draws of white noise of standard deviation noise_std * std(x), one per row, in the order of rng."""
-    return (noise_std * float(np.std(x))) * rng.standard_normal((count, x.size))
+    with np.errstate(over="ignore", invalid="ignore"):  # a noise far too strong is refused by _check_noisy
+        return (noise_std * float(np.std(x))) * rng.standard_normal((count, x.size))
 
 
 def _check_noisy(rows: np.ndarray) -> np.ndarray:
     """rows (signal plus noise), or ValueError when their energy overflows: the noise is then far too strong."""
-    if not np.all(np.isfinite(np.einsum("ij,ij->i", rows, rows))):
+    with np.errstate(over="ignore", invalid="ignore"):
+        energy = np.einsum("ij,ij->i", rows, rows)
+    if not np.all(np.isfinite(energy)):
         raise ValueError("noise_std is too large: the signal plus the noise overflows")
     return rows
 
@@ -117,7 +120,8 @@ def eemd(
     seed : anything accepted by numpy.random.default_rng.
     emd_options : optional EMDOptions, or a dict with any of its fields (stopping,
         theta1, theta2, alpha, boundary, interpolation; see emd), for every inner EMD.
-    n_jobs : worker processes (1 = this process, the default; -1 = all cores). The result
+    n_jobs : workers (1 = the calling thread, the default; -1 = all cores): threads on the compiled
+        core, processes on the NumPy reference. The result
         is bit-for-bit the same for every value: the noise is drawn in this process in the
         same order and the trials are combined in the same order.
 

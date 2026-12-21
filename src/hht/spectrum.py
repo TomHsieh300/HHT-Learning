@@ -32,7 +32,7 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ._input import as_count, as_rate
+from ._input import as_count, as_finite, as_positive, as_rate
 from .analytic import instantaneous_frequency
 
 
@@ -62,8 +62,7 @@ def _check_spectrum_arguments(n, fmin, fmax, n_freq, trim, power) -> None:
     as_count(n_freq, "n_freq", 1)
     if as_count(trim, "trim", 0) * 2 >= n:
         raise ValueError("trim must satisfy 0 <= trim and 2*trim < n_samples")
-    if not power > 0:
-        raise ValueError("power must be positive")
+    as_positive(power, "power")
 
 
 # The grid is filled sparsely when it has more than this many cells per sample
@@ -131,6 +130,7 @@ def hilbert_spectrum(
     x = _as_imf_matrix(imfs)
     n_imf, n = x.shape
     fs = as_rate(fs)
+    power, t0 = as_positive(power, "power"), as_finite(t0, "t0")
     fmax = fs / 2.0 if fmax is None else float(fmax)
     _check_spectrum_arguments(n, float(fmin), fmax, n_freq, trim, power)
     n_time, block = _time_blocks(n, n if n_time is None else as_count(n_time, "n_time", 1))
@@ -174,4 +174,6 @@ def marginal_spectrum(hs: HilbertSpectrum) -> np.ndarray:
     the signal spent AT instantaneous frequency f, not how much of a fixed
     sinusoid of frequency f it contains.
     """
+    if not isinstance(hs, HilbertSpectrum):
+        raise TypeError(f"marginal_spectrum takes the HilbertSpectrum returned by hilbert_spectrum, not {type(hs).__name__}")
     return np.sum(hs.spectrum * hs.dt[None, :], axis=1)
