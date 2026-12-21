@@ -239,8 +239,8 @@ riding wave：極大值在零以下、極小值在零以上，極值數多於零
 瞬時頻率品質較差。
 
 **Post-processing EMD。** Hsieh & Chou（2020，第 3 節）與 Su et al.（2015，第 3.3 節）在
-CEEMD 之後接一次 post-processing EMD。下面的做法是 [`postprocess`](_realtime.py) 對兩篇論文
-描述的解讀；它是教材的輔助函式，不屬於 `hht.eemd` 或 `hht.ceemdan`。給定由快到慢的列
+CEEMD 之後接一次 post-processing EMD。下面的做法是 [`hht.postprocess`](api.zh-TW.md#在重複分解中追蹤一個-imf) 對兩篇論文
+描述的解讀；它是獨立的一步，不屬於 `hht.eemd` 或 `hht.ceemdan`。給定由快到慢的列
 $`c_1,\dots,c_K`$ 與 $`s_0=0`$：
 
 ```math
@@ -295,7 +295,7 @@ EEMD 逐列的結果：
 改變結果）。
 
 ```python
-from _realtime import postprocess        # docs/_realtime.py
+from hht import postprocess
 res = eemd(x, t, n_ensemble=100, seed=1)
 rows = postprocess(res.imfs, t)           # (n_imfs + 1, N)；rows.sum(0) == res.imfs.sum(0)
 ```

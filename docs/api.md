@@ -10,6 +10,7 @@ may change without notice. How the pieces fit together is in [architecture.md](a
 * [Ensemble methods](#ensemble-methods): `eemd`, `ceemdan`, `EnsembleResult`
 * [Hilbert transform and instantaneous frequency](#hilbert-transform-and-instantaneous-frequency): `analytic_signal`, `hilbert`, `instantaneous_frequency`, `InstantaneousFrequency`
 * [Hilbert spectrum](#hilbert-spectrum): `hilbert_spectrum`, `marginal_spectrum`, `HilbertSpectrum`
+* [Following an IMF over repeats](#following-an-imf-over-repeats): `postprocess`, `phase_rate`, `repeat_ceemd`, `RepeatResult`
 * [Interpolation](#interpolation): `natural_cubic_spline`
 * [Package metadata](#package-metadata): `__version__`, `backend`
 * [Errors](#errors)
@@ -294,6 +295,75 @@ IMFs that fell inside the grid ([hilbert_spectrum.md](hilbert_spectrum.md)).
 | `df` | `float` | Frequency-bin width. |
 | `dt` | `ndarray (n_time,)` | Time-bin widths (the last bin may be shorter). |
 | `dropped` | `float` | Fraction of the total weight that could not be placed. |
+
+## Following an IMF over repeats
+
+A noise-assisted decomposition is one draw of a random process. Repeating it with different noise
+and following the same IMF in every repeat gives the mean frequency and its spread; the theory and
+the measurements are in [realtime_hht.md](realtime_hht.md).
+
+### `postprocess`
+
+```python
+postprocess(imfs, t=None) -> ndarray
+```
+
+Post-processing EMD of ensemble averages, which need not be IMFs. Going from the fastest component
+to the slowest, the first IMF (by `emd` with its defaults) of the component plus what the previous
+ones left over is kept, and the rest is carried on; what is left after the last component is one
+more row. `imfs` is `(K, n)` and the result `(K + 1, n)`, whose rows add up to the sum of the input;
+a `(repeats, K, n)` batch gives `(repeats, K + 1, n)`, each entry on its own. `t` is as in `emd`.
+Section 8 of [ensemble_emd.md](ensemble_emd.md) explains what it changes and what it does not.
+
+**Raises** `ValueError` for `imfs` that is not 2-D or 3-D, has no component, or is not finite, and
+for `t` rejected as in `emd`.
+
+### `phase_rate`
+
+```python
+phase_rate(phase, dt, lag) -> ndarray
+```
+
+Frequency (in the unit of `1 / dt`) from an unwrapped phase in radians, by a difference over `lag`
+samples over the last axis: centred inside, one-sided over `lag // 2` samples at the ends. At the
+newest sample the estimate is the average frequency of the last `lag // 2` samples, so it lags the
+true one. **Raises** `ValueError` if `lag` is not an integer of at least 2 or `dt` is not positive and finite.
+
+### `repeat_ceemd`
+
+```python
+repeat_ceemd(x, t=None, *, band, reference, repeats=1000, n_ensemble=10, noise_std=0.2,
+             rule="continuity", lag=48, post=True, seed=None, n_jobs=1, chunk=64) -> RepeatResult
+```
+
+The CEEMD of the window `x` (`eemd` with `complementary=True`), `repeats` times with different
+noise, each followed by `postprocess` when `post`; then, in every repeat, the IMF to follow among
+the components whose median instantaneous frequency lies in `band`: the one nearest to `reference`
+(`rule="continuity"`) or the most energetic (`rule="energy"`). Its frequency comes from
+`phase_rate` over `lag` samples and its amplitude from the analytic signal.
+
+| Argument | Meaning |
+|---|---|
+| `x`, `t` | The window: at least 8 samples, evenly spaced. |
+| `band`, `reference` | `(low, high)` and the frequency the "continuity" rule stays close to, in the unit of `1 / t`. |
+| `repeats`, `n_ensemble`, `noise_std` | Repeats; noise draws per CEEMD, each used as `+w` and `-w`; noise as a fraction of `std(x)`. |
+| `seed` | Repeat `r` draws from the `r`-th child of `numpy.random.SeedSequence(seed)`, exactly as `eemd(..., seed=child)` does. |
+| `n_jobs`, `chunk` | Workers (as in `eemd`) and repeats per batch on the kernels; neither changes the result. |
+
+**Raises** `ValueError` for a window rejected as in `eemd` or not evenly spaced, counts that are not
+integers of at least 1 (`lag` at least 2), `noise_std` negative or not finite, an unknown `rule`, a
+`band` that is not two finite frequencies with `low <= high`, and a `reference` that is not finite.
+
+### `RepeatResult`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `found` | `ndarray (repeats,)` bool | Some component had its median frequency in the band. |
+| `component` | `ndarray (repeats,)` int | Row of the chosen IMF. |
+| `freq`, `amp` | `ndarray (repeats, n)` | Its frequency and amplitude. |
+| `medians` | `ndarray (repeats,)` | Median of `freq` over the window. |
+
+Where `found` is false, the other entries of that repeat are zero.
 
 ## Interpolation
 

@@ -31,12 +31,13 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "docs"))
 
-from _realtime import BAND, START, _ceemd_rows, repeat_ceemd, repeat_ceemd_each  # noqa: E402
+from _realtime import BAND, START, repeat_ceemd, repeat_ceemd_each  # noqa: E402
 from hht import _core, emd  # noqa: E402
 from hht._follow import follow_rows  # noqa: E402
 from hht._kernels import FollowSettings, checked_follow_input, open_kernels  # noqa: E402
 from hht._reference import ReferenceKernels  # noqa: E402
 from hht.ensemble import _default_max_imfs  # noqa: E402
+from hht.tracking import _ceemd_rows, _postprocess_rows  # noqa: E402
 
 STRETCH = 500.0
 PAIRS = 10  # noise draws per CEEMD, as in the tutorial: 20 EMDs
@@ -100,6 +101,11 @@ def alternating(variants, rounds):
     return {name: (float(np.median(v)), min(v), max(v)) for name, v in seen.items()}
 
 
+def ceemd_post(kernels, x, t, children):
+    """The post-processed CEEMD of every child seed, as hht.repeat_ceemd computes it: (repeats, components, n)."""
+    return _postprocess_rows(kernels, _ceemd_rows(kernels, x, t, children, PAIRS, 0.2), t)
+
+
 def one_emd(x, t, k_max):
     with with_env(HHT_CORE=0):
         py = best(lambda: emd(x, t=t, max_imfs=k_max), 5)[0]
@@ -118,7 +124,7 @@ def stage_times(x, t, rows, settings, children):
     t_noise = (time.perf_counter() - t0) / len(children)
     with with_env(HHT_CORE=1), open_kernels(1) as kernels:
         t0 = time.perf_counter()
-        _ceemd_rows(kernels, x, t, children, PAIRS, True)
+        ceemd_post(kernels, x, t, children)
         t_core = (time.perf_counter() - t0) / len(children)
         both = alternating({"numpy": lambda: ReferenceKernels().follow_rows(rows, settings), "C": lambda: kernels.follow_rows(rows, settings)}, 15)
     per = len(rows)
@@ -175,7 +181,7 @@ def main():
 
         children = np.random.SeedSequence(0).spawn(16)
         with with_env(HHT_CORE=1), open_kernels(1) as kernels:
-            rows = _ceemd_rows(kernels, x, t, children, PAIRS, True)
+            rows = ceemd_post(kernels, x, t, children)
         stage_times(x, t, rows, FollowSettings(t[1] - t[0], START, BAND, "continuity", 48), children)
 
         rounds = 7 if n < 500 else 5 if n < 844 else 3

@@ -19,10 +19,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-sys.path.insert(0, str(ROOT / "docs"))
-
-from _realtime import postprocess  # noqa: E402
-from hht import ceemdan, eemd, emd, find_extrema, hilbert_spectrum, marginal_spectrum  # noqa: E402
+from hht import ceemdan, eemd, emd, find_extrema, hilbert_spectrum, marginal_spectrum, postprocess  # noqa: E402
 
 OUT = ROOT / "docs" / "figures"
 OUT.mkdir(parents=True, exist_ok=True)

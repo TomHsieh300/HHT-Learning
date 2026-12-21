@@ -33,7 +33,7 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ._input import as_count, as_signal, as_times, in_units
+from ._input import as_count, as_noise_std, as_signal, as_times, in_units
 from ._kernels import SiftSettings, open_kernels
 from .decomposition import _is_exhausted, _made_no_progress
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
@@ -69,11 +69,15 @@ def _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options):
     x = as_signal(x, min_samples=8)
     x, t, ex = in_units(x, as_times(t, x))
     as_count(n_ensemble, "n_ensemble", 1)
-    if not 0.0 <= noise_std < float("inf"):  # also false for NaN
-        raise ValueError("noise_std must be finite and non-negative")
+    as_noise_std(noise_std)
     opts = EMDOptions.coerce(emd_options)
     k_max = _default_max_imfs(x.size) if max_imfs is None else as_count(max_imfs, "max_imfs", 1)
     return x, t, ex, opts, k_max
+
+
+def noise_draws(rng: np.random.Generator, count: int, x: np.ndarray, noise_std: float) -> np.ndarray:
+    """count draws of white noise of standard deviation noise_std * std(x), one per row, in the order of rng."""
+    return (noise_std * float(np.std(x))) * rng.standard_normal((count, x.size))
 
 
 def _check_noisy(rows: np.ndarray) -> np.ndarray:
@@ -125,7 +129,6 @@ def eemd(
     x, t, ex, opts, k_max = _setup(x, t, n_ensemble, noise_std, max_imfs, emd_options)
     jobs = _resolve_jobs(n_jobs)
     rng = np.random.default_rng(seed)
-    scale = noise_std * float(np.std(x))
     signs = (1.0, -1.0) if complementary else (1.0,)
     settings = SiftSettings(opts, sd_threshold, max_sifts)
     per_batch = max(1, min(n_ensemble, BATCH_BYTES // ((k_max + 1) * x.size * 8 * len(signs))))
@@ -137,7 +140,7 @@ def eemd(
     found = 0  # the most IMFs any trial produced: the rows beyond are zero in every trial, so they are left out
     with open_kernels(jobs) as kernels:
         for start in range(0, n_ensemble, per_batch):  # a bounded number of draws at a time bounds the memory
-            draws = [scale * rng.standard_normal(x.size) for _ in range(min(per_batch, n_ensemble - start))]
+            draws = noise_draws(rng, min(per_batch, n_ensemble - start), x, noise_std)
             done = kernels.emd_rows(_check_noisy(np.array([x + s * w for w in draws for s in signs])), t, k_max, settings)
             found = max(found, int(done.counts.max()))
             for imfs, residue in zip(done.imfs, done.residue):  # in trial order, so the sums do not depend on n_jobs

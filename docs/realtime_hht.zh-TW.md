@@ -7,7 +7,7 @@
 配套程式：[`docs/_realtime.py`](_realtime.py)（模擬與 tracker）、
 [`docs/demo_realtime.py`](demo_realtime.py)（圖）、
 [`docs/solutions/realtime_hht.py`](solutions/realtime_hht.py)（下面每一個數字）、
-[`tests/test_realtime.py`](../tests/test_realtime.py)。tracker 是教學用程式碼，不屬於 `hht` 套件。
+[`tests/test_realtime.py`](../tests/test_realtime.py)。tracker 是教學用程式碼，不屬於 `hht` 套件；它用到的重複 CEEMD 是 [`hht.repeat_ceemd`](api.zh-TW.md#在重複分解中追蹤一個-imf)。
 先備知識：[Ensemble EMD](ensemble_emd.zh-TW.md)、[實務上的 Hilbert transform](hilbert_transform.zh-TW.md)
 （第 6、7 節）、[Fourier、wavelet 與 HHT 的比較](fourier_wavelet_hht.zh-TW.md)。
 英文版：[English](realtime_hht.md)。
@@ -204,7 +204,7 @@ EEMD）加上 post-processing EMD，用不同的 white noise 重複 10³ 次，�
 Hilbert transform 得到瞬時 amplitude 與頻率，它們在各版本之間逐點的 mean 與 standard deviation 就是信賴界。
 mean amplitude 高於其 3σ 下限（mean 減三個 standard deviation）的時間平均時，那一段 record 才算有顯著的振盪。
 
-[`repeat_ceemd`](_realtime.py) 依論文的描述為一個 window 重建這件事，[`postprocess`](_realtime.py) 負責 post-processing EMD
+[`hht.repeat_ceemd`](api.zh-TW.md#在重複分解中追蹤一個-imf) 依論文的描述為一個 window 重建這件事，[`hht.postprocess`](api.zh-TW.md#在重複分解中追蹤一個-imf) 負責 post-processing EMD
 （從最快的 component 到最慢的，保留「該 component 加上較快者留下的部分」的第一個 IMF，其餘往下一個 component
 帶；最後剩下的多放成一列，所以沒有東西遺失；說明與量測見 [ensemble_emd.zh-TW.md](ensemble_emd.zh-TW.md) 第 8 節）。每次 repeat 都用與同一個上一個 median 的連續性來選 IMF，第 $`r`$
 次 repeat 的雜訊是同一個 `SeedSequence` 的第 $`r`$ 個子序列，所以一次執行可以重現，也沒有兩次 repeat 共用同一組抽樣。
@@ -228,7 +228,7 @@ process 花了 129 s。一顆核心只有在每個 bin 做 9 次 repeat（1.33 s
 上面的 136 s 屬於 mHz 的 QPO。Hz 量級的 QPO（Su et al. 2015：4 Hz、0.01 s bin）的 window 約十個週期、250 個
 樣本，一個週期是 0.25 s，所以每個週期更新一次，就要在 0.25 s 內做完 1000 次 repeat。Python 路徑做這些要約一分鐘，
 時間花在許多小的 NumPy 呼叫（spline、extrema）上，那是 interpreter 的負擔，不是算術。[編譯式核心](compiled_core.zh-TW.md)
-在 C 裡執行一批 row 的 sifting 與 EMD；`python -m hht._build_core` 用任何 C 編譯器建置，建好後 [`repeat_ceemd`](_realtime.py) 就用它
+在 C 裡執行一批 row 的 sifting 與 EMD；`python -m hht._build_core` 用任何 C 編譯器建置，建好後 [`hht.repeat_ceemd`](api.zh-TW.md#在重複分解中追蹤一個-imf) 就用它
 （`HHT_CORE=0` 選用 Python reference）。雜訊由 NumPy 照 Python 路徑完全相同的方式抽取，核心每次呼叫分解一批 row，
 Hilbert transform（Bluestein 或 mixed-radix 的 FFT、unwrap、中位頻率）與 IMF 的選擇對同一批在 C 中執行，並分到 thread。結果與 Python 路徑在捨入誤差內一致（語料上 1e-9 Hz），而且對任何 thread 數逐位元相同。下列時間由
 [`realtime_core.py`](solutions/realtime_core.py) 印出。它的 window 是 4 Hz 情形，時間軸拉長 500 倍（0.01 s 的 4 Hz 成為 5 s 的 8 mHz），

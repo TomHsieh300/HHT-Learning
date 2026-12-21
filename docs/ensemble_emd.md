@@ -281,8 +281,8 @@ that is not one gives a poor instantaneous frequency.
 
 **The post-processing EMD.** Hsieh & Chou (2020, section 3) and Su et al.
 (2015, section 3.3) follow CEEMD with a post-processing EMD. The scheme below is
-how [`postprocess`](_realtime.py) reads their description; it is a helper of the
-tutorials and is not part of `hht.eemd` or `hht.ceemdan`. Given the rows
+how [`hht.postprocess`](api.md#following-an-imf-over-repeats) reads their description; it is a step of its own,
+not part of `hht.eemd` or `hht.ceemdan`. Given the rows
 $`c_1,\dots,c_K`$, fastest first, and $`s_0=0`$:
 
 ```math
@@ -344,7 +344,7 @@ repeated CEEMD of [realtime_hht.md](realtime_hht.md), section 8. Run it once and
 report that it was run (exercise 7 shows why a second pass changes the result).
 
 ```python
-from _realtime import postprocess        # docs/_realtime.py
+from hht import postprocess
 res = eemd(x, t, n_ensemble=100, seed=1)
 rows = postprocess(res.imfs, t)           # (n_imfs + 1, N); rows.sum(0) == res.imfs.sum(0)
 ```

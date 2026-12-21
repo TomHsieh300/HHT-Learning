@@ -24,10 +24,8 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "docs"))
 
-from _realtime import postprocess  # noqa: E402
-from hht import ceemdan, eemd, emd  # noqa: E402
+from hht import ceemdan, eemd, emd, postprocess  # noqa: E402
 
 FS = 100.0
 T = np.arange(0, 20, 1 / FS)

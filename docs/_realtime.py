@@ -13,12 +13,9 @@ from typing import NamedTuple
 
 import numpy as np
 
-from hht import backend, ceemdan, eemd, emd, instantaneous_frequency
-from hht._input import as_signal, as_times
-from hht._follow import phase_rate
-from hht._kernels import FOLLOW_RULES, FollowSettings, SiftSettings, open_kernels
-from hht.ensemble import _default_max_imfs
-from hht.options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
+import hht
+from hht import backend, ceemdan, eemd, emd, instantaneous_frequency, phase_rate, postprocess
+from hht.tracking import FOLLOW_RULES
 
 DT = 4 / 3  # s, the bin width of the light curves of the 4U 1636-53 paper
 BAND = (0.004, 0.014)  # Hz, where the ~8 mHz QPO is looked for
@@ -53,25 +50,6 @@ def decompose(x, t, method, n_ensemble=30, seed=0, n_jobs=1):
         return eemd(x, t=t, n_ensemble=n_ensemble, noise_std=0.2, complementary=True, seed=seed, n_jobs=n_jobs).imfs
     f = {"EEMD": eemd, "CEEMDAN": ceemdan}[method]
     return f(x, t=t, n_ensemble=n_ensemble, noise_std=0.2, seed=seed, n_jobs=n_jobs).imfs
-
-
-def postprocess(imfs, t):
-    """Post-processing EMD of the ensemble averages: make every component an IMF again.
-
-    An average of IMFs need not be an IMF. Going from the fastest component to the slowest, the first IMF of
-    (component + what the previous ones left over) is kept as the component, and the rest is carried to the next one.
-    What is left after the last component is returned as one more row, so the rows still add up to the sum of the input.
-    A component that held a leak of a faster mode therefore gives two rows, and the later modes move one row down.
-    """
-    out, carry = [], np.zeros(len(imfs[0]))
-    for c in imfs:
-        y = c + carry
-        found = emd(y, t=t).imfs
-        first = found[0] if len(found) else np.zeros_like(y)
-        out.append(first)
-        carry = y - first
-    out.append(carry)
-    return np.array(out)
 
 
 def fir_phase(x, taps):
@@ -262,88 +240,42 @@ def _threads() -> int:
     return int(os.environ.get("HHT_THREADS", "0")) or os.cpu_count() or 1
 
 
-def _ceemd_rows(kernels, x, t, children, n_ensemble, post):
-    """The CEEMD of x for each child seed, with the post-processing if `post`, all at once: (repeats, components, n).
-
-    The noise of a repeat is drawn exactly as eemd() draws it, every draw is used as +w and -w, the trials of all
-    repeats go to the kernels in one batch, and the average of a repeat is taken in trial order.
-    """
-    n, k_max = len(x), _default_max_imfs(len(x))
-    settings = SiftSettings(EMDOptions(), DEFAULT_SD_THRESHOLD, DEFAULT_MAX_SIFTS)
-    scale = 0.2 * float(np.std(x))
-    noise = np.array([scale * np.random.default_rng(c).standard_normal((n_ensemble, n)) for c in children])
-    trials = np.stack([x + noise, x - noise], axis=2).reshape(-1, n)  # per repeat: +w, -w of draw 0, then of draw 1, ...
-    done = kernels.emd_rows(trials, t, k_max, settings).imfs.reshape(len(children), 2 * n_ensemble, k_max, n)
-    average = np.zeros((len(children), k_max, n))
-    for trial in range(2 * n_ensemble):
-        average += done[:, trial]
-    average /= 2 * n_ensemble
-    return _postprocess_rows(kernels, average, t, settings) if post else average
-
-
-def _postprocess_rows(kernels, average, t, settings):
-    """postprocess() of every repeat at once: the first IMF of each component plus the carry, then what is left."""
-    repeats, k_max, n = average.shape
-    out = np.empty((repeats, k_max + 1, n))
-    carry = np.zeros((repeats, n))
-    for i in range(k_max):
-        y = average[:, i] + carry
-        out[:, i] = kernels.emd_rows(y, t, 1, settings).imfs[:, 0]  # zeros where y has no IMF
-        carry = y - out[:, i]
-    out[:, k_max] = carry
-    return out
-
-
-def _require_lag(lag):
-    """The frequency is a difference of the phase over `lag` samples: fewer than 2 would divide 0 by 0."""
-    if lag < 2:
-        raise ValueError("lag must be at least 2 samples")
-
-
 def _require_rule(rule):
     """The rules follow_rows knows; select_imf refuses the others too, so the oracle and the batches agree."""
     if rule not in FOLLOW_RULES:
         raise ValueError(f"rule must be one of {FOLLOW_RULES}, not {rule!r}")
 
 
-def _repeat_window(x, t, repeats, n_ensemble, lag, rule):
-    """x, t and the sample spacing of a call of repeat_ceemd or repeat_ceemd_each, or ValueError: both refuse the same calls."""
-    _require_lag(lag)
+def _check_each(t, repeats, n_ensemble, lag, rule):
+    """What repeat_ceemd_each refuses before its loop, written apart from hht.repeat_ceemd so that the two are
+    checked against each other; a bad window is refused by eemd in the first repeat."""
+    if lag < 2:
+        raise ValueError("lag must be at least 2 samples")
     _require_rule(rule)
     if repeats < 1:
         raise ValueError("repeats must be at least 1")
     if n_ensemble < 1:
         raise ValueError("n_ensemble must be at least 1")
-    x = as_signal(x, min_samples=8)  # the checks eemd() makes: a bad window raises here too
-    t = as_times(t, x)
+    t = np.asarray(t, dtype=float)
     dt = t[1] - t[0]
     if not np.allclose(np.diff(t), dt, rtol=1e-6, atol=0.0):  # the frequency is read with one dt
         raise ValueError("t must be evenly spaced")
-    return x, t, dt
+    return dt
 
 
 def repeat_ceemd(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule="continuity", post=True, seed=0):
     """Repeat the CEEMD of the window `repeats` times with different white noise, and follow the QPO IMF in each (Hsieh & Chou 2020, sec. 3).
 
-    The same computation as repeat_ceemd_each, in batches of CHUNK repeats: the CEEMDs and their post-processing run on
-    the kernels of the hht package (the compiled core when it is built, on HHT_THREADS threads, else NumPy), and the
-    selection and the Hilbert transform (``follow_rows``) run on all repeats of a batch at once, on the same kernels.
-    The batches are put together in the order of the repeats, so the answer does not depend on the number of threads.
+    hht.repeat_ceemd with the band, the reference (`previous`, START for the first window) and the batch size of
+    this tutorial, on HHT_THREADS threads of the compiled core when it is built. The repeats without an IMF in
+    the band are counted in `failed`, the others kept in the order of the repeats.
     """
-    x, t, dt = _repeat_window(x, t, repeats, n_ensemble, lag, rule)
-    children = np.random.SeedSequence(seed).spawn(repeats)
-    follow_settings = FollowSettings(dt, START if previous is None else previous, BAND, rule, lag)
-    parts = []
-    with open_kernels(_threads()) as kernels:
-        for start in range(0, repeats, CHUNK):
-            rows = _ceemd_rows(kernels, x, t, children[start : start + CHUNK], n_ensemble, post)
-            parts.append(kernels.follow_rows(rows, follow_settings))
-    found = np.concatenate([p.found for p in parts])
-
-    def of_found(field):
-        return np.concatenate([getattr(p, field) for p in parts])[found]
-
-    return Repeats(of_found("freq"), of_found("amp"), of_found("medians"), of_found("component").astype(int), int(np.sum(~found)))
+    r = hht.repeat_ceemd(
+        x, t, band=BAND, reference=START if previous is None else previous, repeats=repeats, n_ensemble=n_ensemble,
+        rule=rule, lag=lag, post=post, seed=seed, n_jobs=_threads(), chunk=CHUNK,
+    )
+    f = r.found
+    return Repeats(r.freq[f], r.amp[f], r.medians[f], r.component[f].astype(int), int(np.sum(~f)))
 
 
 def repeat_ceemd_each(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, rule="continuity", post=True, seed=0):
@@ -356,7 +288,7 @@ def repeat_ceemd_each(x, t, repeats=1000, n_ensemble=10, lag=48, previous=None, 
     and its instantaneous amplitude and frequency are read. The noise of repeat r comes from the r-th child of
     SeedSequence(seed), so a run is reproducible and no two repeats share a draw.
     """
-    x, t, dt = _repeat_window(x, t, repeats, n_ensemble, lag, rule)
+    dt = _check_each(t, repeats, n_ensemble, lag, rule)
     freqs, amps, medians, indices, failed = [], [], [], [], 0
     for child in np.random.SeedSequence(seed).spawn(repeats):
         imfs = decompose(x, t, "CEEMD", n_ensemble=n_ensemble, seed=child)

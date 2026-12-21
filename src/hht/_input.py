@@ -39,6 +39,14 @@ def as_rate(fs) -> float:
     return fs
 
 
+def as_noise_std(noise_std) -> float:
+    """Return the relative noise level as a finite, non-negative float."""
+    noise_std = float(noise_std)
+    if not 0.0 <= noise_std < float("inf"):  # also false for NaN
+        raise ValueError("noise_std must be finite and non-negative")
+    return noise_std
+
+
 def as_times(t, x: np.ndarray) -> np.ndarray:
     """Return the sample times of x: 0, 1, 2, ... when t is None, else t as finite, strictly increasing floats."""
     t = np.arange(x.size, dtype=float) if t is None else np.asarray(t, dtype=float)

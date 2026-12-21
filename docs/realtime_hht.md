@@ -9,7 +9,7 @@ Companion code: [`docs/_realtime.py`](_realtime.py) (simulation and tracker),
 [`docs/demo_realtime.py`](demo_realtime.py) (figures),
 [`docs/solutions/realtime_hht.py`](solutions/realtime_hht.py) (every number below), and
 [`tests/test_realtime.py`](../tests/test_realtime.py). The tracker is teaching code, not part of the
-`hht` package. Prerequisites: [Ensemble EMD](ensemble_emd.md), [Hilbert transform in practice](hilbert_transform.md)
+`hht` package; the repeated CEEMD it uses is [`hht.repeat_ceemd`](api.md#following-an-imf-over-repeats). Prerequisites: [Ensemble EMD](ensemble_emd.md), [Hilbert transform in practice](hilbert_transform.md)
 (Sections 6 and 7) and [Fourier, wavelet and HHT compared](fourier_wavelet_hht.md).
 Translation: [繁體中文](realtime_hht.zh-TW.md).
 
@@ -250,7 +250,7 @@ and frequency, and their mean and standard deviation over the versions, sample b
 limits. A stretch of the record has a significant oscillation where the mean amplitude is above the time
 average of its 3σ lower limit (mean minus three standard deviations).
 
-[`repeat_ceemd`](_realtime.py) rebuilds this for a window from the descriptions in the papers, with [`postprocess`](_realtime.py) for the
+[`hht.repeat_ceemd`](api.md#following-an-imf-over-repeats) rebuilds this for a window from the descriptions in the papers, with [`hht.postprocess`](api.md#following-an-imf-over-repeats) for the
 post-processing EMD (from the fastest component to the slowest, the first IMF of the component plus what the
 faster ones left over is kept, and the rest is carried on; what remains after the last component is one more
 row, so nothing is lost; [ensemble_emd.md](ensemble_emd.md), section 8, explains and measures it). Every repeat chooses its IMF by continuity with the same previous median, and the
@@ -278,7 +278,7 @@ The 136 s above belong to an mHz QPO. A Hz-range QPO (Su et al. 2015: 4 Hz, 0.01
 ten cycles of 250 samples and a cycle of 0.25 s, so an update per cycle needs the 1000 repeats in 0.25 s. The
 Python path takes about a minute for them, and the time goes to small NumPy calls (the spline, the extrema), which is
 interpreter overhead and not arithmetic. The [compiled core](compiled_core.md) runs the sifting and the EMDs of a
-batch of rows in C; `python -m hht._build_core` builds it with any C compiler, and [`repeat_ceemd`](_realtime.py) uses it
+batch of rows in C; `python -m hht._build_core` builds it with any C compiler, and [`hht.repeat_ceemd`](api.md#following-an-imf-over-repeats) uses it
 when it is built (`HHT_CORE=0` selects the Python reference). The noise is drawn by NumPy exactly as in the Python path,
 the core decomposes a batch of rows per call, and the Hilbert transform (a Bluestein or mixed-radix FFT, the unwrap, the
 median frequency) and the choice of the IMF run in C on the same batch, in threads. The result agrees with the Python path

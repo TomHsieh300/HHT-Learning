@@ -8,6 +8,7 @@
 * [Ensemble 方法](#ensemble-方法)：`eemd`、`ceemdan`、`EnsembleResult`
 * [Hilbert transform 與 instantaneous frequency](#hilbert-transform-與-instantaneous-frequency)：`analytic_signal`、`hilbert`、`instantaneous_frequency`、`InstantaneousFrequency`
 * [Hilbert spectrum](#hilbert-spectrum)：`hilbert_spectrum`、`marginal_spectrum`、`HilbertSpectrum`
+* [在重複分解中追蹤一個 IMF](#在重複分解中追蹤一個-imf)：`postprocess`、`phase_rate`、`repeat_ceemd`、`RepeatResult`
 * [內插](#內插)：`natural_cubic_spline`
 * [套件 metadata](#套件-metadata)：`__version__`、`backend`
 * [錯誤](#錯誤)
@@ -246,6 +247,58 @@ Hilbert spectrum 對時間的積分：訊號在每個 instantaneous frequency �
 | `df` | `float` | 頻率 bin 的寬度。 |
 | `dt` | `ndarray (n_time,)` | 時間 bin 的寬度（最後一個可能較短）。 |
 | `dropped` | `float` | 無法放上網格的總權重比例。 |
+
+## 在重複分解中追蹤一個 IMF
+
+加入雜訊的分解是一個隨機過程的一次抽樣。用不同雜訊重複分解、在每次重複中追蹤同一個 IMF，就得到平均頻率與它的離散程度；理論與量測見 [realtime_hht.zh-TW.md](realtime_hht.zh-TW.md)。
+
+### `postprocess`
+
+```python
+postprocess(imfs, t=None) -> ndarray
+```
+
+對 ensemble 平均做 post-processing EMD（平均出來的不一定是 IMF）。由最快的成分到最慢的，保留「該成分加上前面各成分留下的部分」的第一個 IMF（用預設參數的 `emd`），其餘往下帶；最後一個成分之後剩下的成為多出的一列。`imfs` 為 `(K, n)`，結果為 `(K + 1, n)`，各列總和等於輸入的總和；`(repeats, K, n)` 的批次給出 `(repeats, K + 1, n)`，每一筆各自處理。`t` 與 `emd` 相同。它改變什麼、不改變什麼，見 [ensemble_emd.zh-TW.md](ensemble_emd.zh-TW.md) 第 8 節。
+
+**丟出** `ValueError`：`imfs` 不是 2 維或 3 維、沒有成分或含非有限值，或 `t` 不符合 `emd` 的要求。
+
+### `phase_rate`
+
+```python
+phase_rate(phase, dt, lag) -> ndarray
+```
+
+由以弧度表示、已 unwrap 的相位，沿最後一軸以相隔 `lag` 個樣本的差分求頻率（單位是 `1 / dt` 的單位）：內部用中央差分，兩端用跨 `lag // 2` 個樣本的單側差分。在最新的樣本上，估計值是最後 `lag // 2` 個樣本的平均頻率，所以會落後真實值。**丟出** `ValueError`：`lag` 不是至少為 2 的整數，或 `dt` 不是正的有限值。
+
+### `repeat_ceemd`
+
+```python
+repeat_ceemd(x, t=None, *, band, reference, repeats=1000, n_ensemble=10, noise_std=0.2,
+             rule="continuity", lag=48, post=True, seed=None, n_jobs=1, chunk=64) -> RepeatResult
+```
+
+對視窗 `x` 做 CEEMD（`complementary=True` 的 `eemd`），以不同雜訊重複 `repeats` 次，`post` 時每次接著做 `postprocess`；再在每次重複中，從中位瞬時頻率落在 `band` 內的成分裡選出要追蹤的 IMF：最接近 `reference` 的（`rule="continuity"`）或能量最大的（`rule="energy"`）。它的頻率由跨 `lag` 個樣本的 `phase_rate` 求得，振幅取自 analytic signal。
+
+| 參數 | 意義 |
+|---|---|
+| `x`、`t` | 視窗：至少 8 個樣本，等間隔。 |
+| `band`、`reference` | `(low, high)`，以及 "continuity" 規則要靠近的頻率，單位是 `1 / t` 的單位。 |
+| `repeats`、`n_ensemble`、`noise_std` | 重複次數；每次 CEEMD 的雜訊抽樣數，每個抽樣以 `+w` 與 `-w` 各用一次；雜訊相對於 `std(x)` 的比例。 |
+| `seed` | 第 `r` 次重複由 `numpy.random.SeedSequence(seed)` 的第 `r` 個 child 抽樣，與 `eemd(..., seed=child)` 完全相同。 |
+| `n_jobs`、`chunk` | worker 數（與 `eemd` 相同）與每批在 kernel 上計算的重複次數；兩者都不改變結果。 |
+
+**丟出** `ValueError`：視窗不符合 `eemd` 的要求或不是等間隔、個數不是至少為 1 的整數（`lag` 至少為 2）、`noise_std` 為負或非有限值、未知的 `rule`、`band` 不是 `low <= high` 的兩個有限頻率，或 `reference` 不是有限值。
+
+### `RepeatResult`
+
+| 欄位 | 型別 | 意義 |
+|---|---|---|
+| `found` | `ndarray (repeats,)` bool | 有某個成分的中位頻率落在 band 內。 |
+| `component` | `ndarray (repeats,)` int | 選中的 IMF 所在的列。 |
+| `freq`、`amp` | `ndarray (repeats, n)` | 它的頻率與振幅。 |
+| `medians` | `ndarray (repeats,)` | `freq` 在視窗上的中位數。 |
+
+`found` 為 false 的重複，其他欄位都是零。
 
 ## 內插
 
