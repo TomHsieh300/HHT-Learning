@@ -109,7 +109,10 @@ transform is
 X_k=\sum_{n=0}^{N-1}x_n\,e^{-2\pi i kn/N},\qquad k=0,\dots,N-1,
 ```
 
-the Fourier transform evaluated at $`f_k=kf_s/N=k/T`$. The bin spacing is therefore $`1/T`$, the
+the discrete-time Fourier transform of the finite record, sampled at
+$`f_k=kf_s/N=k/T`$. It approximates $`f_s\,X(f_k)`$, with $`X`$ the continuous
+Fourier transform, only for a signal that is time-limited to the record and
+approximately band-limited to $`|f|<f_s/2`$. The bin spacing is therefore $`1/T`$, the
 reciprocal of the record length, and no choice of method changes it. A real tone of amplitude $`A`$
 on a bin appears as $`|X_k|=AN/2`$, so the amplitude spectrum is plotted as $`2|X_k|/N`$. The fast
 Fourier transform (Cooley and Tukey, 1965) computes all $`N`$ values in $`O(N\log N)`$ operations

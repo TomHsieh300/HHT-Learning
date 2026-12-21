@@ -257,8 +257,8 @@ this for a list of frequencies; its cost is one inverse FFT per frequency.
 (so that every scale has the same energy) instead of being used as it is. A pure tone of angular
 frequency $`\omega_t`$ then gives $`|W|\propto\sqrt s\,e^{-(s\omega_t-\omega_0)^2/2}`$, which is no longer
 largest at $`s=\omega_0/\omega_t`$. Put $`u=s\omega_t/\omega_0`$ ($`u=1`$ is the intended scale); the maximum of
-$`\tfrac12\ln u-\tfrac12\omega_0^2(u-1)^2`$ satisfies $`u(u-1)=1/(2\omega_0^2)=0.0139`$, so $`u=1.0138`$ and the
-ridge sits at $`0.986f`$, 1.4 % too low for $`\omega_0=6`$: 0.043 Hz at 3 Hz. The code uses the transform
+$`\tfrac12\ln u-\tfrac12\omega_0^2(u-1)^2`$ satisfies $`u(u-1)=1/(2\omega_0^2)=0.0139`$, so $`u=\bigl(1+\sqrt{1+2/\omega_0^2}\bigr)/2=1.0137`$ and the
+ridge sits at $`0.9865f`$, 1.35 % too low for $`\omega_0=6`$: 0.041 Hz at 3 Hz. The code uses the transform
 without the factor $`\sqrt s`$, for which a tone gives the same peak value at every scale and the ridge is at
 $`f`$.
 
@@ -301,8 +301,8 @@ choices (circular, as the FFT does by default, or reflection) give different art
 
 The **ridge**, the scale of the largest $`|W|`$ at each time, gives a frequency estimate. The estimate
 is limited to the grid of frequencies unless the maximum is refined: `ridge` in [_tfr.py](_tfr.py)
-fits a parabola through the maximum and its two neighbours. Without this, the error is the
-grid spacing over $`\sqrt{12}`$, an artefact of the computation and not of the method. Whatever the
+fits a parabola through the maximum and its two neighbours. Without this, the RMS error is the
+grid spacing over $`\sqrt{12}`$ (the error itself can reach half the spacing), an artefact of the computation and not of the method. Whatever the
 refinement, the ridge answers with the frequency of the wavelet that fits best, a
 spread over $`\sigma_f`$ in frequency and $`\sigma_t`$ in time. A frequency that changes faster
 than that is averaged.
@@ -310,8 +310,9 @@ than that is averaged.
 ## 10. Discrete wavelets and multiresolution
 
 The continuous transform is redundant: neighbouring scales and times carry overlapping information.
-Choosing the scales $`2^j`$ and the shifts $`k2^j`$ gives a non-redundant transform that can be computed in
-$`O(N)`$ operations. The simplest one is the **Haar** transform. In one step, replace each pair of
+Choosing the scales $`2^j`$ and the shifts $`k2^j`$ gives a non-redundant transform, computable in
+$`O(N)`$ operations, only for wavelets built to be orthonormal on that grid (Haar, Daubechies); sampling
+the Morlet transform on the same grid does not give an orthonormal basis. The simplest one is the **Haar** transform. In one step, replace each pair of
 samples by their average and their difference, both divided by $`\sqrt2`$:
 
 ```math

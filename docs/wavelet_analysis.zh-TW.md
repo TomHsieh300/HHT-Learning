@@ -209,8 +209,8 @@ W(s,\cdot)=\mathcal F^{-1}\Big[X(\omega)\,\Psi(s\omega)\Big],
 其中 $`X`$ 是訊號的 transform，只需計算一次。[_tfr.py](_tfr.py) 中的 `cwt` 對一串頻率這樣做；成本是每個頻率一次 inverse FFT。
 
 **一個會改變答案的細節：normalisation。** 假設把 wavelet 乘上 $`\sqrt s`$
-（使每個 scale 的能量相同），而不是照原樣使用。角頻率為 $`\omega_t`$ 的純音接著給出 $`|W|\propto\sqrt s\,e^{-(s\omega_t-\omega_0)^2/2}`$，它不再在 $`s=\omega_0/\omega_t`$ 處最大。令 $`u=s\omega_t/\omega_0`$（$`u=1`$ 是預期的 scale）；$`\tfrac12\ln u-\tfrac12\omega_0^2(u-1)^2`$ 的最大值滿足 $`u(u-1)=1/(2\omega_0^2)=0.0139`$，所以 $`u=1.0138`$，
-ridge 落在 $`0.986f`$，$`\omega_0=6`$ 時偏低 1.4 %：在 3 Hz 處是 0.043 Hz。程式碼使用沒有 $`\sqrt s`$ 因子的 transform，此時純音在每個 scale 給出相同的峰值，ridge 就在
+（使每個 scale 的能量相同），而不是照原樣使用。角頻率為 $`\omega_t`$ 的純音接著給出 $`|W|\propto\sqrt s\,e^{-(s\omega_t-\omega_0)^2/2}`$，它不再在 $`s=\omega_0/\omega_t`$ 處最大。令 $`u=s\omega_t/\omega_0`$（$`u=1`$ 是預期的 scale）；$`\tfrac12\ln u-\tfrac12\omega_0^2(u-1)^2`$ 的最大值滿足 $`u(u-1)=1/(2\omega_0^2)=0.0139`$，所以 $`u=\bigl(1+\sqrt{1+2/\omega_0^2}\bigr)/2=1.0137`$，
+ridge 落在 $`0.9865f`$，$`\omega_0=6`$ 時偏低 1.35 %：在 3 Hz 處是 0.041 Hz。程式碼使用沒有 $`\sqrt s`$ 因子的 transform，此時純音在每個 scale 給出相同的峰值，ridge 就在
 $`f`$。
 
 ## 7. 一個例子
@@ -239,12 +239,12 @@ $`f`$。
 
 ## 9. 從 transform 讀出頻率
 
-**ridge**，即每個時間 $`|W|`$ 最大處的 scale，給出頻率估計。除非把最大值再做精細化，否則估計值受限於頻率網格：[_tfr.py](_tfr.py) 中的 `ridge` 通過最大值與其兩個鄰點擬合一條拋物線。沒有這一步，誤差是網格間距除以 $`\sqrt{12}`$，這是計算的 artefact，不是方法的問題。無論如何精細化，ridge 回答的都是最吻合的 wavelet 的頻率，在頻率上展開 $`\sigma_f`$、在時間上展開 $`\sigma_t`$。變化比這更快的頻率會被平均掉。
+**ridge**，即每個時間 $`|W|`$ 最大處的 scale，給出頻率估計。除非把最大值再做精細化，否則估計值受限於頻率網格：[_tfr.py](_tfr.py) 中的 `ridge` 通過最大值與其兩個鄰點擬合一條拋物線。沒有這一步，RMS 誤差是網格間距除以 $`\sqrt{12}`$（誤差本身最大可達間距的一半），這是計算的 artefact，不是方法的問題。無論如何精細化，ridge 回答的都是最吻合的 wavelet 的頻率，在頻率上展開 $`\sigma_f`$、在時間上展開 $`\sigma_t`$。變化比這更快的頻率會被平均掉。
 
 ## 10. Discrete wavelet 與 multiresolution
 
-continuous transform 是冗餘的：相鄰的 scale 與時間帶有重疊的資訊。選擇 scale $`2^j`$ 與平移 $`k2^j`$ 會得到非冗餘的 transform，可在
-$`O(N)`$ 次運算內算出。最簡單的是 **Haar** transform。一步中，把每對 sample 換成它們的平均與差，兩者都除以 $`\sqrt2`$：
+continuous transform 是冗餘的：相鄰的 scale 與時間帶有重疊的資訊。只有對專為在這個網格上正交歸一（orthonormal）而建構的 wavelet（Haar、Daubechies），選擇 scale $`2^j`$ 與平移 $`k2^j`$
+才會得到非冗餘、可在 $`O(N)`$ 次運算內算出的 transform；把 Morlet transform 取樣在同一個網格上並不會得到 orthonormal basis。最簡單的是 **Haar** transform。一步中，把每對 sample 換成它們的平均與差，兩者都除以 $`\sqrt2`$：
 
 ```math
 a_k=\frac{x_{2k}+x_{2k+1}}{\sqrt2},\qquad d_k=\frac{x_{2k}-x_{2k+1}}{\sqrt2}.

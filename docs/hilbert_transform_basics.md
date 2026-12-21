@@ -27,8 +27,11 @@ Three places where this operation is the whole point:
   analytic signal $`z=x+i\mathcal H\{x\}`$, whose modulus is the envelope and whose phase derivative
   is the instantaneous frequency. This is the step at the centre of Hilbert–Huang analysis; it is
   developed in [analytic_signal.md](analytic_signal.md).
-* **Kramers–Kronig relations.** The real and imaginary parts of the frequency response of any causal
-  system are a Hilbert pair (Section 5): absorption determines dispersion and vice versa.
+* **Kramers–Kronig relations.** The real and imaginary parts of the frequency response of a causal
+  system with a square-integrable impulse response are a Hilbert pair (Section 5): absorption
+  determines dispersion and vice versa. Causality alone is not enough: an ideal integrator is
+  causal, but its impulse response (a unit step) is not square-integrable and its frequency
+  response is singular at $`\omega=0`$, so the theorem as stated does not cover it.
 
 This tutorial treats $`\mathcal H`$ **alone**, from first principles: definition, why it needs a
 principal value, its Fourier multiplier, each algebraic property with a proof, closed-form pairs,

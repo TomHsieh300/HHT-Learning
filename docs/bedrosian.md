@@ -51,6 +51,10 @@ confined to $`|\omega|<\omega_0`$ and "high-pass" means confined to $`|\omega|>\
 > ```math
 > \mathcal H\{f\,g\}=f\,\mathcal H\{g\}.
 > ```
+>
+> The same holds, in the sense of tempered distributions, when $`f`$ or $`g`$ is a
+> sinusoid or a finite sum of sinusoids plus a square-integrable part (for example
+> $`g=\cos\omega_0t`$, or an envelope $`1+m\cos\omega_Wt`$); this is how it is applied below.
 
 In words: *if the slow factor and the fast factor do not share any frequencies,
 the Hilbert transform acts only on the fast factor, and the slow factor passes
@@ -178,15 +182,15 @@ small but not zero; if its spectrum is strictly confined below $`\omega_0`$ it i
 
 ### Example 1: a cosine envelope (the cleanest test)
 
-Let $`x=(1+m\cos Wt)\cos\omega_0t`$ with $`m=0.5`$, carrier $`f_0=20`$ Hz
-and envelope frequency $`W`$ (in Hz). Expand into three lines:
+Let $`x=(1+m\cos\omega_Wt)\cos\omega_0t`$ with $`m=0.5`$, carrier $`f_0=20`$ Hz
+and envelope frequency $`W`$ (in Hz), where $`\omega_0=2\pi f_0`$ and $`\omega_W=2\pi W`$. Expand into three lines:
 
 ```math
 x=\cos\omega_0t+\tfrac m2\cos(\omega_0+\omega_W)t+\tfrac m2\cos(\omega_0-\omega_W)t .
 ```
 
 * **If $`W<f_0`$:** all three frequencies are positive, $`\mathcal H`$ turns each cosine into the
-  matching sine, and the result is $`(1+m\cos Wt)\sin\omega_0t`$. Exact.
+  matching sine, and the result is $`(1+m\cos\omega_Wt)\sin\omega_0t`$. Exact.
 * **If $`W>f_0`$:** the lower sideband $`\cos(\omega_0-\omega_W)t`$ has *negative*
   frequency. As a real cosine it is the same function as $`\cos(\omega_W-\omega_0)t`$,
   a positive-frequency wave, so $`\mathcal H`$ gives $`+\sin(\omega_W-\omega_0)t`$, not the
@@ -298,7 +302,7 @@ quoted in [instantaneous_frequency.md](instantaneous_frequency.md).
 
 ### Example 5: checking analyticity directly
 
-The two views are the same statement. For $`u=(1+0.5\cos Wt)\,e^{i2\pi\,20t}`$ the fraction
+The two views are the same statement. For $`u=(1+0.5\cos 2\pi Wt)\,e^{i2\pi\,20t}`$ the fraction
 of energy at negative frequency is (B5): $`7.8\times10^{-28}`$ for $`W=10`$,
 $`1.1\times10^{-27}`$ for $`W=19`$, $`1.1\times10^{-27}`$ for $`W=20`$, and
 **5.6%** for $`W=25`$. Zero (to round-off) exactly when the envelope stays below the
@@ -341,7 +345,7 @@ carrier.
 
 1. Prove directly (without Fourier transforms) that $`\mathcal H\{\cos(\omega_W t)\cos(\omega_0 t)\}=\cos(\omega_Wt)\sin(\omega_0t)`$ for $`\omega_W<\omega_0`$
    using the product-to-sum identity, and find for which $`\omega_W`$ it fails.
-2. Let $`m=1.5`$ so the envelope $`1+m\cos Wt`$ changes sign. Is the identity still
+2. Let $`m=1.5`$ so the envelope $`1+m\cos\omega_Wt`$ changes sign. Is the identity still
    valid for $`W<f_0`$? What do $`|z|`$ and $`\arg z`$ report for the amplitude and the
    phase when the envelope crosses zero?
 3. For the FM example keep only the $`n=-2`$ term of the error and differentiate
@@ -388,7 +392,7 @@ The maximum error is $`1.2\times10^{-13}`$ to $`3.1\times10^{-13}`$ for $`W=5,\,
 
 ### Exercise 2
 
-**Validity.** Yes. Bedrosian's theorem constrains only the *spectrum* of the envelope, not its sign. With $`m=1.5`$ and $`W<f_0`$ the three lines of $`x=(1+m\cos Wt)\cos\omega_0t`$ are still at positive frequencies, so $`\mathcal H\{x\}=a\sin\omega_0t`$ with $`a=1+m\cos Wt`$ exactly. Measured $`\max|\mathcal H\{x\}-a\sin\omega_0t|`$ for $`f_0=20`$ Hz: $`5.2\times10^{-13}`$ ($`W=2`$), $`3.2\times10^{-13}`$ ($`W=5`$), $`3.2\times10^{-13}`$ ($`W=10`$), $`5.3\times10^{-13}`$ ($`W=19`$).
+**Validity.** Yes. Bedrosian's theorem constrains only the *spectrum* of the envelope, not its sign. With $`m=1.5`$ and $`W<f_0`$ the three lines of $`x=(1+m\cos\omega_Wt)\cos\omega_0t`$ are still at positive frequencies, so $`\mathcal H\{x\}=a\sin\omega_0t`$ with $`a=1+m\cos\omega_Wt`$ exactly. Measured $`\max|\mathcal H\{x\}-a\sin\omega_0t|`$ for $`f_0=20`$ Hz: $`5.2\times10^{-13}`$ ($`W=2`$), $`3.2\times10^{-13}`$ ($`W=5`$), $`3.2\times10^{-13}`$ ($`W=10`$), $`5.3\times10^{-13}`$ ($`W=19`$).
 
 **What $`z`$ reports.** Since $`z=a\,e^{i\omega_0t}`$ and $`a`$ can be negative, $`z=|a|\,e^{i(\omega_0t+\pi)}`$ wherever $`a<0`$. Therefore $`|z|=|a|`$ (not $`a`$): the amplitude is the *absolute value* of the envelope, with a kink at each zero crossing, and $`\arg z=\omega_0t+\pi`$ (mod $`2\pi`$): the phase jumps by $`\pi`$ at every zero crossing. The phase is therefore not the carrier phase $`\omega_0t`$, and the instantaneous frequency (derivative of the unwrapped phase) gets a spurious spike at each crossing. For $`W=2`$ Hz, $`f_0=20`$ Hz, $`f_s=100`$ Hz:
 

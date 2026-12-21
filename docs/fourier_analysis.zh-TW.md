@@ -95,7 +95,9 @@ transform 是
 X_k=\sum_{n=0}^{N-1}x_n\,e^{-2\pi i kn/N},\qquad k=0,\dots,N-1,
 ```
 
-即在 $`f_k=kf_s/N=k/T`$ 處計算 Fourier transform。所以 bin 的間距是 $`1/T`$，
+即這段有限紀錄的 discrete-time Fourier transform 在 $`f_k=kf_s/N=k/T`$ 處的取樣。
+只有當訊號在時間上限於這段紀錄、且近似頻寬限制在 $`|f|<f_s/2`$ 時，它才近似於
+$`f_s\,X(f_k)`$（$`X`$ 為連續 Fourier transform）。所以 bin 的間距是 $`1/T`$，
 也就是紀錄長度的倒數，任何方法的選擇都不能改變它。振幅為 $`A`$ 的實數 tone
 落在某個 bin 上時，呈現為 $`|X_k|=AN/2`$，因此振幅頻譜以 $`2|X_k|/N`$ 作圖。Fast
 Fourier transform（Cooley 與 Tukey，1965）以 $`O(N\log N)`$ 次運算算出全部 $`N`$ 個值，

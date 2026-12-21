@@ -266,8 +266,8 @@ over-decomposition (Section 7).
 
 ### 6.2 The SD criterion used by this repository
 
-`emd()` by default uses the normalised-energy form of the SD criterion of Huang
-et al. (1998): sifting stops when
+`emd()` by default uses an energy-ratio criterion in the spirit of the SD
+criterion of Huang et al. (1998): sifting stops when
 
 ```math
 \mathrm{SD}=\frac{\sum_t m(t)^2}{\sum_t h(t)^2}<\varepsilon ,
@@ -277,6 +277,18 @@ with $`\varepsilon=0.05`$ by default and a hard cap of 100 sifts. Because
 $`h_{\rm new}=h-m`$, this equals $`\sum(h-h_{\rm new})^2/\sum h^2`$, the form based
 on successive iterates. It is a *global* measure: one number for the whole record.
 Condition 1 is not enforced.
+
+It is **not** Huang et al.'s statistic. Their SD is a sum of pointwise ratios,
+
+```math
+\mathrm{SD}_{\rm Huang}=\sum_t\frac{\lvert h_{k-1}(t)-h_k(t)\rvert^2}{h_{k-1}^2(t)} ,
+```
+
+with a suggested threshold of 0.2–0.3. That form divides by $`h_{k-1}^2(t)`$ at
+every sample and so blows up near the zero crossings of $`h_{k-1}`$; the ratio of
+sums used here is better conditioned. The two statistics have different scales,
+so their thresholds are not interchangeable: the values 0.2 and 0.3 in the tables
+below are thresholds for the ratio of sums, not Huang's thresholds.
 
 ### 6.3 The criterion proposed in the paper
 

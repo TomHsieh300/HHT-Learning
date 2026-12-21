@@ -63,13 +63,13 @@ Fourier transform 把訊號描述成振幅與頻率都是**常數**的正弦波�
 
 ![B、時間反轉的 B 與它們的 Fourier 振幅](figures/nlns_time_reversal.png)
 
-**Non-linear：harmonics 是假象。** C 是一個振盪，它的頻率在**每個週期內部**就在變（波峰附近快、波谷附近慢）。Fourier 只能把它表示成基頻加上 harmonics，而 harmonics 看起來像是不存在的其他振盪。由 $`\varphi=\theta+\varepsilon\sin\theta`$，C 的真實頻率是
+**Non-linear：harmonics 不是各自獨立的振盪。** C 是一個振盪，它的頻率在**每個週期內部**就在變（波峰附近快、波谷附近慢）。Fourier 只能把它表示成基頻加上 harmonics。harmonics 是這個波形精確的 Fourier 內容，不是誤差，但它們看起來像是不存在的其他振盪。產生 C 的相位 $`\varphi=\theta+\varepsilon\sin\theta`$ 的頻率是
 
 ```math
 \omega(t)=\frac{d\varphi}{dt}=\dot\theta\,(1+\varepsilon\cos\theta),
 ```
 
-這個頻率在 $`(1-\varepsilon)`$ 與 $`(1+\varepsilon)`$ Hz 之間移動，此處是 0.5 到 1.5 Hz，而且是**在每個週期之內**。Huang 稱它為 **intrawave frequency modulation**。一個每一瞬間都在改變的頻率，不可能是固定頻率的基底函數；它需要的是 instantaneous frequency。
+這個頻率在 $`(1-\varepsilon)`$ 與 $`(1+\varepsilon)`$ Hz 之間移動，此處是 0.5 到 1.5 Hz，而且是**在每個週期之內**。Huang 稱它為 **intrawave frequency modulation**。Hilbert instantaneous frequency 並不會精確回傳這個公式：$`e^{i\varphi}`$ 在負頻率（$`n\le-2`$）有譜線 $`J_n(\varepsilon)`$，所以 quadrature 有約 $`2J_2(\varepsilon)\approx\varepsilon^2/4`$ 的誤差，在 $`\varepsilon=0.5`$ 時約為振幅的 6 %（[Bedrosian 範例 4](bedrosian.zh-TW.md)；由此產生的頻率誤差在第 5 節量測）。一個每一瞬間都在改變的頻率，不可能是固定頻率的基底函數；它需要的是 instantaneous frequency。
 
 ## 5. Hilbert transform 在 non-linear、non-stationary 的訊號上會失效嗎？
 

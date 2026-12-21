@@ -25,8 +25,8 @@ cosine 變成 sine，sine 變成負的 cosine：
 * **窄頻訊號的包絡與相位。** 把 $`x`$ 與 $`\mathcal H\{x\}`$ 配成 analytic signal $`z=x+i\mathcal H\{x\}`$，
   其模是包絡，其相位的導數是瞬時頻率。這正是 Hilbert–Huang 分析的核心步驟，詳見
   [analytic_signal.zh-TW.md](analytic_signal.zh-TW.md)。
-* **Kramers–Kronig 關係。** 任何因果系統頻率響應的實部與虛部是一對 Hilbert pair（第 5 節）：
-  吸收決定色散，反之亦然。
+* **Kramers–Kronig 關係。** impulse response 平方可積的因果系統，其頻率響應的實部與虛部是一對 Hilbert pair（第 5 節）：
+  吸收決定色散，反之亦然。只有因果性並不夠：理想積分器是因果的，但它的 impulse response（單位步階）不是平方可積，頻率響應在 $`\omega=0`$ 處奇異，所以上述定理並不涵蓋它。
 
 本教材**單獨**從第一原理處理 $`\mathcal H`$：定義、為何需要 principal value、其 Fourier multiplier、
 每個代數性質的證明、閉式解對照，以及積分定義與 `hht.hilbert` 中 FFT 程式碼之間的關聯。

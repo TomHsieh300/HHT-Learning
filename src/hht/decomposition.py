@@ -11,8 +11,9 @@ Design choices (each one is a knob worth understanding):
 * Stopping criterion for sifting: the normalised-energy "SD" criterion,
       SD = sum(mean_envelope**2) / sum(h**2)  <  sd_threshold,
   plus a hard cap on the number of sifts. Because h_new = h - mean_envelope,
-  this equals sum((h - h_new)**2) / sum(h**2), the successive-iterate form of
-  Huang's SD.
+  this equals sum((h - h_new)**2) / sum(h**2): a ratio of sums, not Huang's
+  (1998) SD, which sums the pointwise ratios (h - h_new)**2 / h**2. The two
+  are different statistics, so Huang's 0.2-0.3 thresholds do not carry over.
 * Stopping criterion for decomposition: the residue has fewer than 3 extrema
   (essentially monotonic), or max_imfs is reached.
 
@@ -126,7 +127,7 @@ def _made_no_progress(mode: np.ndarray, residue: np.ndarray) -> bool:
 
 
 def _sd_converged(h: np.ndarray, mean: np.ndarray, sd_threshold: float) -> bool:
-    """Huang's SD test: the mean envelope carries a negligible share of h's energy."""
+    """The SD test (a ratio-of-sums variant of Huang's): the mean envelope carries a negligible share of h's energy."""
     energy = float(np.sum(h * h))
     sd = float(np.sum(mean * mean)) / energy if energy > 0.0 else 0.0
     return sd < sd_threshold

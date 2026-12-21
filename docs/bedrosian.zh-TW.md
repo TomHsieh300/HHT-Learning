@@ -46,6 +46,9 @@ Fourier transform 為 $`\hat x(\omega)=\int x(t)e^{-i\omega t}\,dt`$。
 > ```math
 > \mathcal H\{f\,g\}=f\,\mathcal H\{g\}.
 > ```
+>
+> 當 $`f`$ 或 $`g`$ 是正弦波或有限個正弦波之和再加上平方可積的部分時（例如
+> $`g=\cos\omega_0t`$，或包絡 $`1+m\cos\omega_Wt`$），同樣的結果在 tempered distribution 的意義下成立；下文正是這樣使用它。
 
 白話：*如果慢的因子與快的因子沒有共用任何頻率，Hilbert transform 只作用在快的因子上，
 慢的因子則像普通的乘數一樣穿過去。*
@@ -158,7 +161,7 @@ $`|u_-|\le\frac1{2\pi}\int_{-\infty}^{-\omega_0}|\hat a(\nu)|\,d\nu`$。
 
 ### 範例 1：餘弦包絡（最乾淨的測試）
 
-令 $`x=(1+m\cos Wt)\cos\omega_0t`$，$`m=0.5`$，載波 $`f_0=20`$ Hz，包絡頻率 $`W`$（Hz）。
+令 $`x=(1+m\cos\omega_Wt)\cos\omega_0t`$，$`m=0.5`$，載波 $`f_0=20`$ Hz，包絡頻率 $`W`$（Hz），其中 $`\omega_0=2\pi f_0`$、$`\omega_W=2\pi W`$。
 展開成三條譜線：
 
 ```math
@@ -166,7 +169,7 @@ x=\cos\omega_0t+\tfrac m2\cos(\omega_0+\omega_W)t+\tfrac m2\cos(\omega_0-\omega_
 ```
 
 * **若 $`W<f_0`$：** 三個頻率都為正，$`\mathcal H`$ 把每個餘弦變成對應的正弦，
-  結果是 $`(1+m\cos Wt)\sin\omega_0t`$。精確。
+  結果是 $`(1+m\cos\omega_Wt)\sin\omega_0t`$。精確。
 * **若 $`W>f_0`$：** 下旁帶 $`\cos(\omega_0-\omega_W)t`$ 的頻率為*負*。
   作為實餘弦，它與 $`\cos(\omega_W-\omega_0)t`$ 是同一個函數，是正頻率的波，
   所以 $`\mathcal H`$ 給出 $`+\sin(\omega_W-\omega_0)t`$，而不是 Bedrosian 公式預測的
@@ -270,7 +273,7 @@ $`\varepsilon\lesssim0.5`$ 時領頭項是很好的近似。最後一列是這�
 
 ### 範例 5：直接檢查 analytic 性
 
-兩種觀點是同一個陳述。對 $`u=(1+0.5\cos Wt)\,e^{i2\pi\,20t}`$，負頻率的能量比例為（B5）：
+兩種觀點是同一個陳述。對 $`u=(1+0.5\cos 2\pi Wt)\,e^{i2\pi\,20t}`$，負頻率的能量比例為（B5）：
 $`W=10`$ 時 $`7.8\times10^{-28}`$，$`W=19`$ 時 $`1.1\times10^{-27}`$，
 $`W=20`$ 時 $`1.1\times10^{-27}`$，$`W=25`$ 時 **5.6%**。
 包絡停留在載波之下時（到捨入誤差為止）為零。
@@ -302,7 +305,7 @@ $`W=20`$ 時 $`1.1\times10^{-27}`$，$`W=25`$ 時 **5.6%**。
 
 1. 不用 Fourier transform，利用積化和差，直接證明 $`\omega_W<\omega_0`$ 時
    $`\mathcal H\{\cos(\omega_W t)\cos(\omega_0 t)\}=\cos(\omega_Wt)\sin(\omega_0t)`$，並找出在哪些 $`\omega_W`$ 時它會失敗。
-2. 令 $`m=1.5`$，使包絡 $`1+m\cos Wt`$ 會變號。$`W<f_0`$ 時恆等式仍成立嗎？
+2. 令 $`m=1.5`$，使包絡 $`1+m\cos\omega_Wt`$ 會變號。$`W<f_0`$ 時恆等式仍成立嗎？
    包絡過零時，$`|z|`$ 與 $`\arg z`$ 對振幅與相位報告了什麼？
 3. 對 FM 範例，只保留誤差的 $`n=-2`$ 項，並對 $`\delta\theta\approx\mathrm{err}\cdot\cos\varphi`$ 微分，
    證明瞬時頻率誤差的峰值約為 $`2J_2(\varepsilon)f_0`$。與表中最後一列比較。
@@ -346,7 +349,7 @@ $`W=5,\,10,\,15,\,19,\,20`$ 時最大誤差為 $`1.2\times10^{-13}`$ 到 $`3.1\t
 
 ### 習題 2
 
-**恆等式是否成立。** 成立。Bedrosian 定理只限制包絡的*頻譜*，不限制其正負號。$`m=1.5`$ 且 $`W<f_0`$ 時，$`x=(1+m\cos Wt)\cos\omega_0t`$ 的三條譜線仍在正頻率，所以 $`\mathcal H\{x\}=a\sin\omega_0t`$（$`a=1+m\cos Wt`$）精確成立。$`f_0=20`$ Hz 時實測 $`\max|\mathcal H\{x\}-a\sin\omega_0t|`$：$`5.2\times10^{-13}`$（$`W=2`$）、$`3.2\times10^{-13}`$（$`W=5`$）、$`3.2\times10^{-13}`$（$`W=10`$）、$`5.3\times10^{-13}`$（$`W=19`$）。
+**恆等式是否成立。** 成立。Bedrosian 定理只限制包絡的*頻譜*，不限制其正負號。$`m=1.5`$ 且 $`W<f_0`$ 時，$`x=(1+m\cos\omega_Wt)\cos\omega_0t`$ 的三條譜線仍在正頻率，所以 $`\mathcal H\{x\}=a\sin\omega_0t`$（$`a=1+m\cos\omega_Wt`$）精確成立。$`f_0=20`$ Hz 時實測 $`\max|\mathcal H\{x\}-a\sin\omega_0t|`$：$`5.2\times10^{-13}`$（$`W=2`$）、$`3.2\times10^{-13}`$（$`W=5`$）、$`3.2\times10^{-13}`$（$`W=10`$）、$`5.3\times10^{-13}`$（$`W=19`$）。
 
 **$`z`$ 報告了什麼。** 因為 $`z=a\,e^{i\omega_0t}`$ 而 $`a`$ 可為負，所以 $`a<0`$ 處 $`z=|a|\,e^{i(\omega_0t+\pi)}`$。因此 $`|z|=|a|`$（不是 $`a`$）：振幅是包絡的*絕對值*，在每個過零點有一個尖角；而 $`\arg z=\omega_0t+\pi`$（mod $`2\pi`$）：相位在每個過零點跳 $`\pi`$。所以相位不是載波相位 $`\omega_0t`$，瞬時頻率（unwrapped 相位的微分）在每個過零點出現假的尖峰。取 $`W=2`$ Hz、$`f_0=20`$ Hz、$`f_s=100`$ Hz：
 

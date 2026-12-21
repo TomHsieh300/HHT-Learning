@@ -90,17 +90,22 @@ B played backwards, although one chirp rises from 1 Hz to 5 Hz and the other fal
 
 ![B, B reversed, and their Fourier amplitudes](figures/nlns_time_reversal.png)
 
-**Non-linear: the harmonics are artefacts.** C is one oscillation whose frequency varies *inside*
+**Non-linear: the harmonics are not separate oscillations.** C is one oscillation whose frequency varies *inside*
 each cycle (fast near the crests, slow near the troughs). Fourier can express this only as a
-fundamental plus harmonics, and the harmonics look like other oscillations that are not there. The
-true frequency of C is, from $`\varphi=\theta+\varepsilon\sin\theta`$,
+fundamental plus harmonics. The harmonics are the exact Fourier content of the waveform, not
+errors, but they look like other oscillations that are not there. The frequency of the
+generating phase $`\varphi=\theta+\varepsilon\sin\theta`$ is
 
 ```math
 \omega(t)=\frac{d\varphi}{dt}=\dot\theta\,(1+\varepsilon\cos\theta),
 ```
 
 a frequency that moves between $`(1-\varepsilon)`$ and $`(1+\varepsilon)`$ Hz, here 0.5 and 1.5 Hz,
-**within every cycle**. Huang called this **intrawave frequency modulation**. A frequency that
+**within every cycle**. Huang called this **intrawave frequency modulation**. The Hilbert
+instantaneous frequency does not return this formula exactly: $`e^{i\varphi}`$ has spectral lines
+$`J_n(\varepsilon)`$ at negative frequencies ($`n\le-2`$), so the quadrature has an error of about
+$`2J_2(\varepsilon)\approx\varepsilon^2/4`$, roughly 6 % of the amplitude at $`\varepsilon=0.5`$
+([Bedrosian, Example 4](bedrosian.md); the resulting frequency error is measured in section 5). A frequency that
 changes from one instant to the next cannot be a constant-frequency basis function; it needs the
 instantaneous frequency.
 
