@@ -200,3 +200,9 @@ def test_repeat_ceemd_refuses_what_it_cannot_use(change, text):
     args = {"x": x, "t": t} | change
     with pytest.raises(ValueError, match=text):
         run(**args)
+
+
+def test_repeat_ceemd_with_times_in_seconds():
+    t = np.arange(256) / 100.0
+    got = repeat_ceemd(np.cos(2 * np.pi * 10 * t), t, band=(5, 15), reference=10, repeats=2, n_ensemble=2)
+    assert got.found.all() and np.all(np.abs(got.medians - 10) < 1)

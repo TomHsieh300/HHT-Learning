@@ -207,3 +207,12 @@ def test_spline_argument_errors_say_what_is_wrong():
         natural_cubic_spline([0.0, 1.0, 2.0], [1.0, 2.0], [0.5])
     with pytest.raises(ValueError, match="^knot positions must be strictly increasing$"):
         natural_cubic_spline([0.0, 1.0, 1.0], [0.0, 1.0, 2.0], [0.5])  # a repeated knot
+
+
+def test_max_imfs_holds_when_the_imfs_are_asked_for_in_several_chunks(monkeypatch):
+    from hht import decomposition
+
+    monkeypatch.setattr(decomposition, "_default_chunk", lambda n: 2)
+    x = np.random.default_rng(3).standard_normal(512)
+    assert emd(x, max_imfs=3).imfs.shape[0] == 3
+    assert emd(x, max_imfs=5).imfs.shape[0] == 5

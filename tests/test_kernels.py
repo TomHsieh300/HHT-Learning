@@ -469,3 +469,13 @@ def test_sifting_agrees_on_signals_with_exact_zero_samples(both):
             a, b = ref.sift_rows(x[None], t, settings(options, sd)), core.sift_rows(x[None], t, settings(options, sd))
             np.testing.assert_allclose(b[0], a[0], rtol=0, atol=1e-9)
             np.testing.assert_array_equal(b[1], a[1])
+
+
+def test_auto_falls_back_to_the_reference_when_the_core_is_missing(monkeypatch):
+    """What a user installing without a C compiler relies on."""
+    import hht
+
+    monkeypatch.setenv("HHT_CORE", "auto")
+    monkeypatch.setattr(_core, "available", lambda: False)
+    assert hht.backend() == "reference"
+    assert hht.emd(np.sin(np.arange(64) / 3.0)).imfs.shape[0] >= 1

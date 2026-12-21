@@ -127,3 +127,28 @@ def test_hilbert_spectrum_rejects_bad_arguments(bad):
 def test_hilbert_spectrum_rejects_a_3d_array():
     with pytest.raises(ValueError):
         hilbert_spectrum(np.zeros((2, 2, 16)))
+
+
+# ---------- found by mutation testing: edges no test pinned ----------
+
+def test_a_frequency_equal_to_fmin_is_kept():
+    assert hilbert_spectrum(np.ones(16), fmin=0.0).dropped == 0.0
+
+
+def test_frequencies_are_binned_from_fmin():
+    x = np.cos(2 * np.pi * 0.1 * np.arange(400))
+    hs = hilbert_spectrum(x, fmin=0.05, fmax=0.25, n_freq=4, trim=50)  # bins of 0.05 from 0.05: 0.1 is in bin 1
+    assert np.argmax(marginal_spectrum(hs)) == 1
+
+
+def test_a_silent_signal_drops_nothing_and_divides_by_nothing():
+    with np.errstate(all="raise"):
+        assert hilbert_spectrum(np.zeros(16)).dropped == 0.0
+
+
+def test_one_frequency_bin_and_the_largest_trim_are_accepted():
+    x = np.cos(0.3 * np.arange(10))
+    assert hilbert_spectrum(x, n_freq=1).spectrum.shape[0] == 1
+    hilbert_spectrum(x, trim=4)  # 2 * 4 < 10
+    with pytest.raises(ValueError, match="trim"):
+        hilbert_spectrum(x, trim=5)

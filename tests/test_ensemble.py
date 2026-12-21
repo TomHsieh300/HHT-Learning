@@ -126,3 +126,23 @@ def test_emd_options_reject_unknown_or_invalid():
             eemd(x, n_ensemble=2, emd_options=opts)
         with pytest.raises(ValueError):
             ceemdan(x, n_ensemble=2, emd_options=opts)
+
+
+# ---------- found by mutation testing: what no test pinned ----------
+
+def test_the_default_number_of_modes_is_floor_log2_n_minus_1():
+    from hht.ensemble import _default_max_imfs
+
+    assert _default_max_imfs(256) == 7 and _default_max_imfs(255) == 6 and _default_max_imfs(2) == 1
+
+
+def test_batches_draw_exactly_n_ensemble_trials_and_do_not_change_the_result(monkeypatch):
+    """Long signals are cut into batches of draws to bound the memory; the last batch must not overdraw."""
+    from hht import ensemble
+
+    x = np.sin(np.arange(64) * 0.7)
+    whole = eemd(x, n_ensemble=5, seed=0)
+    monkeypatch.setattr(ensemble, "BATCH_BYTES", 2 * 6 * 64 * 8)  # two draws per batch
+    batched = eemd(x, n_ensemble=5, seed=0)
+    assert batched.n_trials == 5
+    np.testing.assert_array_equal(batched.imfs, whole.imfs)

@@ -271,3 +271,15 @@ def test_analytic_rows_of_nothing_and_of_zero_length(kernels):
 def test_a_sample_spacing_that_is_not_positive_and_finite_is_refused(kernels, dt):
     with pytest.raises(ValueError, match="dt"):
         kernels.follow_rows(stack(repeats=1), settings(dt=dt))
+
+
+def test_a_sample_spacing_below_one_is_followed(kernels):
+    """Times in seconds at 100 Hz: dt = 0.01."""
+    rows = np.cos(2 * np.pi * 10 * 0.01 * np.arange(100))[None, None, :]
+    got = kernels.follow_rows(rows, FollowSettings(0.01, 10.0, (5.0, 15.0), "continuity", 4))
+    assert got.found[0] and abs(got.medians[0] - 10) < 0.5
+
+
+def test_a_batch_without_components_is_refused_by_name(kernels):
+    with pytest.raises(ValueError, match="at least one component"):
+        kernels.follow_rows(np.zeros((1, 0, 100)), FollowSettings(0.01, 10.0, (5.0, 15.0), "continuity", 4))
