@@ -119,7 +119,7 @@ def test_numba_is_not_loaded_for_the_evaluation_unless_asked_for(monkeypatch):
     assert spline._compiled_eval is None
 
 
-@pytest.mark.parametrize("kind", ["unsorted", "2-D", "nan", "empty", "scalar"])
+@pytest.mark.parametrize("kind", ["unsorted", "2-D", "empty", "scalar"])
 def test_queries_the_compiled_walk_cannot_take_still_work(monkeypatch, kind):
     pytest.importorskip("numba")
     xk, yk = knots(20)
@@ -127,7 +127,6 @@ def test_queries_the_compiled_walk_cannot_take_still_work(monkeypatch, kind):
     xq = {
         "unsorted": base[::-1].copy(),
         "2-D": base[: base.size // 2 * 2].reshape(2, -1),
-        "nan": np.concatenate([base[:5], [np.nan], base[5:]]),
         "empty": np.empty(0),
         "scalar": np.float64(base[7]),
     }[kind]
@@ -135,6 +134,17 @@ def test_queries_the_compiled_walk_cannot_take_still_work(monkeypatch, kind):
     want = natural_cubic_spline(xk, yk, xq)
     monkeypatch.setenv("HHT_NUMBA", "1")
     np.testing.assert_array_equal(natural_cubic_spline(xk, yk, xq), want)
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf])
+def test_a_query_that_is_not_finite_is_refused_with_or_without_numba(monkeypatch, bad):
+    pytest.importorskip("numba")
+    xk, yk = knots(20)
+    xq = np.concatenate([queries(xk)[:5], [bad]])
+    for flag in ("0", "1"):
+        monkeypatch.setenv("HHT_NUMBA", flag)
+        with pytest.raises(ValueError, match="xq contains NaN or inf"):
+            natural_cubic_spline(xk, yk, xq)
 
 
 def test_emd_gives_the_same_imfs_with_numba_on_and_off(monkeypatch):
