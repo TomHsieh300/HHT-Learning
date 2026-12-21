@@ -18,7 +18,12 @@ from typing import NamedTuple, Protocol
 
 import numpy as np
 
+from ._input import as_count
 from .options import EMDOptions
+
+
+KNOTS_COUNT = "need at least 2 knots and len(xk) == len(yk)"  # the errors of a spline, whichever implementation finds them
+KNOTS_ORDER = "knot positions must be strictly increasing"
 
 
 @dataclass(frozen=True)
@@ -32,6 +37,7 @@ class SiftSettings:
     def __post_init__(self) -> None:
         if not 0.0 <= self.sd_threshold < float("inf"):  # also false for NaN
             raise ValueError("sd_threshold must be finite and non-negative")
+        object.__setattr__(self, "max_sifts", as_count(self.max_sifts, "max_sifts", 1))  # 0 sifts is no IMF at all
 
 
 class RowsResult(NamedTuple):

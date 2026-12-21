@@ -91,7 +91,7 @@ from them, so the defaults and the validation live in one place.
 
 **Returns** an [`EMDResult`](#emdresult).
 **Raises** `ValueError` for a signal that is not 1-D or contains NaN/inf, for `t` whose shape
-differs from `x` or that is not finite and strictly increasing, and for an unknown `stopping`, `boundary` or `interpolation`. With
+differs from `x` or that is not finite and strictly increasing, for `max_imfs` or `max_sifts` that is not an integer of at least 1, for `sd_threshold` that is negative or not finite, and for an unknown `stopping`, `boundary` or `interpolation`. With
 `stopping="rilling"` it also rejects non-positive `theta1`/`theta2` and `alpha` outside `[0, 1]`.
 
 ```python
@@ -140,7 +140,7 @@ find_extrema(x) -> (maxima_idx, minima_idx)
 
 Indices of the interior strict local maxima and minima of `x` (integer arrays). A plateau counts
 once, at its last sample; the first and last samples are never extrema. Fewer than 3 samples
-gives two empty arrays.
+gives two empty arrays. **Raises** `ValueError` for `x` that is not 1-D or contains NaN/inf.
 
 ## Ensemble methods
 
@@ -162,7 +162,7 @@ Ensemble EMD; with `complementary=True`, CEEMD (every noise draw is used as `+w`
 | `n_ensemble` | Number of noise draws (at least 1). With `complementary=True`, `2 * n_ensemble` decompositions are averaged. |
 | `noise_std` | Standard deviation of the added white noise as a fraction of `std(x)` (non-negative). `0` reproduces plain EMD. |
 | `complementary` | Use paired `+w`/`-w` noise (CEEMD). |
-| `max_imfs` | IMFs kept; default `floor(log2 N) - 1`. Trials with fewer IMFs are padded with zeros. |
+| `max_imfs` | Most IMFs kept; default `floor(log2 N) - 1`. Trials with fewer IMFs are padded with zeros; IMFs that no trial produced are left out. |
 | `seed` | Anything accepted by `numpy.random.default_rng`. |
 | `sd_threshold`, `max_sifts` | As in `emd`, applied to every inner decomposition. |
 | `emd_options` | An `EMDOptions` or a dict of its fields, applied to every inner decomposition. |
@@ -170,8 +170,8 @@ Ensemble EMD; with `complementary=True`, CEEMD (every noise draw is used as `+w`
 
 **Returns** an [`EnsembleResult`](#ensembleresult) with `imfs_std` filled in. `imfs.sum(0) +
 residue` equals `x` up to the averaged noise (EEMD) or up to rounding (CEEMD).
-**Raises** `ValueError` if `x` has fewer than 8 samples, `n_ensemble < 1`, `noise_std < 0`,
-`max_imfs < 1`, `n_jobs` is not a positive integer or `-1`, `t` is rejected as in `emd`, or `emd_options` contains an unknown
+**Raises** `ValueError` if `x` has fewer than 8 samples, `n_ensemble`, `max_imfs` or `max_sifts` is not an integer of at least 1, `noise_std` is negative or not finite
+(or so large that the noisy signal overflows), `sd_threshold` is negative or not finite, `n_jobs` is not a positive integer or `-1`, `t` is rejected as in `emd`, or `emd_options` contains an unknown
 key or an invalid value.
 
 **Parallel runs.** On a given backend the result for a given `seed` is bit-for-bit the same for every `n_jobs`: the noise
@@ -235,7 +235,7 @@ instantaneous_frequency(x, fs=1.0) -> InstantaneousFrequency
 Instantaneous frequency, amplitude and phase of `x`. Meaningful for an IMF, not for a raw
 multi-component signal ([instantaneous_frequency.md](instantaneous_frequency.md)). The phase is
 unwrapped and differentiated with central differences.
-**Raises** `ValueError` if `fs <= 0` or for the input errors of `analytic_signal`.
+**Raises** `ValueError` if `fs` is not positive and finite, or for the input errors of `analytic_signal`.
 
 ### `InstantaneousFrequency`
 
@@ -270,7 +270,8 @@ IMFs onto a grid, returned as a density in both frequency and time.
 
 Samples whose frequency is NaN, negative or outside `[fmin, fmax)` cannot be placed and are
 excluded; the excluded fraction of the weight is returned as `dropped`.
-**Raises** `ValueError` for any argument outside the ranges above, for `imfs` that is not 1-D or
+**Raises** `ValueError` for any argument outside the ranges above (counts such as `n_freq`, `n_time`
+and `trim` must be integers; `fs`, `fmin` and `fmax` finite), for `imfs` that is not 1-D or
 2-D, and for non-finite IMFs.
 
 ### `marginal_spectrum`
@@ -305,8 +306,8 @@ natural_cubic_spline(xk, yk, xq) -> ndarray
 Evaluate the natural cubic spline (zero second derivative at both end knots) through the knots
 `(xk, yk)` at the query positions `xq`, using the Thomas algorithm for the tridiagonal system.
 Outside `[xk[0], xk[-1]]` the end segments are extended.
-**Raises** `ValueError` if there are fewer than 2 knots, `len(xk) != len(yk)`, or `xk` is not
-strictly increasing.
+**Raises** `ValueError` if there are fewer than 2 knots, `len(xk) != len(yk)`, `xk` or `yk` is not
+1-D, `xk` is not strictly increasing, or any of `xk`, `yk`, `xq` contains NaN or inf.
 
 **Optional acceleration.** The tridiagonal solve (a Python loop) and the evaluation of the spline at
 every query point are the two largest costs of `emd`. With numba installed (`pip install ".[fast]"`)
@@ -314,7 +315,7 @@ and the environment variable `HHT_NUMBA=1`, both are compiled, the same code wit
 default because importing numba and compiling take about a second, which is more than a short
 decomposition costs; with `HHT_NUMBA=1` and no numba installed, the first call raises `ImportError`
 instead of silently running the slow path. Worker processes of `n_jobs > 1` inherit the variable. The compiled evaluation takes queries that are
-in increasing order (what EMD passes); any other `xq` (unsorted, with NaN, or not 1-D) is evaluated
+in increasing order (what EMD passes); any other `xq` (unsorted or not 1-D) is evaluated
 by NumPy as without `HHT_NUMBA`.
 
 ## Package metadata

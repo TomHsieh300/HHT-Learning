@@ -25,7 +25,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from ._input import as_signal
+from ._input import as_rate, as_signal
 
 
 class InstantaneousFrequency(NamedTuple):
@@ -74,8 +74,7 @@ def instantaneous_frequency(x, fs: float = 1.0) -> InstantaneousFrequency:
     The phase is differentiated with central differences (np.gradient), which
     is second-order accurate in the interior and first-order at the two ends.
     """
-    if not fs > 0:
-        raise ValueError("fs must be positive")
+    fs = as_rate(fs)
     z = analytic_signal(x)
     phase = np.unwrap(np.angle(z))
     frequency = np.gradient(phase) * fs / (2.0 * np.pi)

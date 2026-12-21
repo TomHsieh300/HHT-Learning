@@ -31,6 +31,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from ._input import as_count, as_rate
 from .analytic import instantaneous_frequency
 
 
@@ -52,14 +53,13 @@ def _as_imf_matrix(imfs) -> np.ndarray:
     return x
 
 
-def _check_spectrum_arguments(n, fs, n_freq, fmin, fmax, trim, power) -> None:
-    if not fs > 0:
-        raise ValueError("fs must be positive")
+def _check_spectrum_arguments(n, fmin, fmax, n_freq, trim, power) -> None:
+    if not (np.isfinite(fmin) and np.isfinite(fmax)):
+        raise ValueError("fmin and fmax must be finite")
     if not fmax > fmin:
         raise ValueError("fmax must be greater than fmin")
-    if n_freq < 1:
-        raise ValueError("n_freq must be at least 1")
-    if trim < 0 or 2 * trim >= n:
+    as_count(n_freq, "n_freq", 1)
+    if as_count(trim, "trim", 0) * 2 >= n:
         raise ValueError("trim must satisfy 0 <= trim and 2*trim < n_samples")
     if not power > 0:
         raise ValueError("power must be positive")
@@ -129,9 +129,10 @@ def hilbert_spectrum(
     """
     x = _as_imf_matrix(imfs)
     n_imf, n = x.shape
+    fs = as_rate(fs)
     fmax = fs / 2.0 if fmax is None else float(fmax)
-    _check_spectrum_arguments(n, fs, n_freq, fmin, fmax, trim, power)
-    n_time, block = _time_blocks(n, n if n_time is None else int(n_time))
+    _check_spectrum_arguments(n, float(fmin), fmax, n_freq, trim, power)
+    n_time, block = _time_blocks(n, n if n_time is None else as_count(n_time, "n_time", 1))
     starts = np.arange(n_time) * block
     counts = np.minimum(block, n - starts)
 

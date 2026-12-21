@@ -3,7 +3,17 @@
 import numpy as np
 import pytest
 
-from hht import analytic_signal, ceemdan, eemd, emd, hilbert, hilbert_spectrum, instantaneous_frequency
+from hht import (
+    analytic_signal,
+    ceemdan,
+    eemd,
+    emd,
+    find_extrema,
+    hilbert,
+    hilbert_spectrum,
+    instantaneous_frequency,
+    natural_cubic_spline,
+)
 
 GOOD = np.sin(np.arange(64) / 4.0)
 
@@ -79,11 +89,73 @@ def test_spectrum_rejects_a_non_finite_imf():
         (lambda: ceemdan(GOOD, sd_threshold=-0.1), "sd_threshold must be finite and non-negative"),
         (lambda: eemd(GOOD, max_imfs=0), "max_imfs must be at least 1"),
         (lambda: instantaneous_frequency(GOOD, fs=0.0), "fs must be positive"),
+        (lambda: instantaneous_frequency(GOOD, fs=np.inf), "fs must be positive and finite"),
+        (lambda: hilbert_spectrum(GOOD, fs=np.inf), "fs must be positive and finite"),
+        (lambda: hilbert_spectrum(GOOD, fmax=np.inf), "fmin and fmax must be finite"),
+        (lambda: emd(GOOD, max_sifts=0), "max_sifts must be at least 1"),
+        (lambda: eemd(GOOD, max_sifts=-5), "max_sifts must be at least 1"),
+        (lambda: emd(GOOD, max_sifts=2.5), "max_sifts must be an integer"),
+        (lambda: emd(GOOD, max_imfs=0), "max_imfs must be at least 1"),
+        (lambda: emd(GOOD, max_imfs=2.5), "max_imfs must be an integer"),
+        (lambda: ceemdan(GOOD, max_imfs=2.5), "max_imfs must be an integer"),
+        (lambda: eemd(GOOD, n_ensemble=2.5), "n_ensemble must be an integer"),
+        (lambda: eemd(GOOD, n_ensemble=True), "n_ensemble must be an integer"),
+        (lambda: hilbert_spectrum(GOOD, n_freq=2.5), "n_freq must be an integer"),
+        (lambda: hilbert_spectrum(GOOD, n_time=2.5), "n_time must be an integer"),
+        (lambda: hilbert_spectrum(GOOD, trim=1.5), "trim must be an integer"),
     ],
 )
 def test_errors_say_what_is_wrong(call, text):
     with pytest.raises(ValueError, match=text):
         call()
+
+
+def test_counts_may_be_numpy_integers():
+    assert emd(GOOD, max_imfs=np.int64(2), max_sifts=np.int32(50)).imfs.shape[0] <= 2
+
+
+# find_extrema and natural_cubic_spline are public too: their input is checked where it enters, so the two
+# implementations behind them never see what one of them would answer differently.
+@pytest.fixture(params=["0", "1"], ids=["reference", "core"])
+def each_backend(request, monkeypatch):
+    from hht import _core
+
+    if request.param == "1" and not _core.available():
+        pytest.skip("compiled core not built")
+    monkeypatch.setenv("HHT_CORE", request.param)
+
+
+@pytest.mark.parametrize(
+    ("call", "text"),
+    [
+        (lambda: find_extrema([0.0, 1.0, np.nan, 1.0, 0.0, 1.0, 0.0]), "x contains NaN or inf"),
+        (lambda: find_extrema(np.zeros((3, 5))), "x must be 1-D"),
+        (lambda: natural_cubic_spline([0.0, np.nan, 2.0], [0.0, 1.0, 0.0], [0.5]), "xk contains NaN or inf"),
+        (lambda: natural_cubic_spline([0.0, 1.0, 2.0], [0.0, np.inf, 0.0], [0.5]), "yk contains NaN or inf"),
+        (lambda: natural_cubic_spline([0.0, 1.0, 2.0], [0.0, 1.0, 0.0], [np.nan]), "xq contains NaN or inf"),
+        (lambda: natural_cubic_spline(np.zeros((2, 3)), np.zeros((2, 3)), [0.5]), "xk must be 1-D"),
+        (lambda: natural_cubic_spline([0.0, 1.0], [0.0], [0.5]), "need at least 2 knots"),
+        (lambda: natural_cubic_spline([0.0, 2.0, 1.0], [0.0, 1.0, 0.0], [0.5]), "strictly increasing"),
+    ],
+)
+def test_both_backends_refuse_bad_kernel_input_alike(each_backend, call, text):
+    with pytest.raises(ValueError, match=text):
+        call()
+
+
+def test_a_constant_signal_has_no_imfs_in_any_method():
+    flat = np.ones(64)
+    assert emd(flat).imfs.shape == (0, 64)
+    assert eemd(flat, n_ensemble=3, seed=0).imfs.shape == (0, 64)
+    assert ceemdan(flat, n_ensemble=3, seed=0).imfs.shape == (0, 64)
+
+
+def test_eemd_without_noise_is_emd():
+    x = UNITS_X[:120]
+    plain, ensemble = emd(x, max_imfs=5), eemd(x, n_ensemble=1, noise_std=0.0, max_imfs=5)
+    assert ensemble.imfs.shape == plain.imfs.shape
+    np.testing.assert_allclose(ensemble.imfs, plain.imfs, atol=1e-12)
+    np.testing.assert_allclose(ensemble.residue, plain.residue, atol=1e-12)
 
 
 # EMD does not depend on the units of x or of t: scaling either by a constant scales the IMFs

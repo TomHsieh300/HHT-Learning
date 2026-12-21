@@ -74,7 +74,7 @@ emd(x, t=None, max_imfs=None, sd_threshold=0.05, max_sifts=100,
 最後六個參數正是 [`EMDOptions`](#emdoptions) 的欄位；`emd` 用它們建出一個 `EMDOptions`，所以預設值與驗證都只在那一處。
 
 **回傳** [`EMDResult`](#emdresult)。
-**丟出** `ValueError`：訊號不是 1 維或含 NaN/inf、`t` 的形狀與 `x` 不同或不是有限且嚴格遞增，或 `stopping`、`boundary`、`interpolation` 不是允許的值。`stopping="rilling"` 時還會拒絕非正的 `theta1`/`theta2`，以及不在 `[0, 1]` 的 `alpha`。
+**丟出** `ValueError`：訊號不是 1 維或含 NaN/inf、`t` 的形狀與 `x` 不同或不是有限且嚴格遞增，`max_imfs` 或 `max_sifts` 不是至少為 1 的整數、`sd_threshold` 為負或非有限值，或 `stopping`、`boundary`、`interpolation` 不是允許的值。`stopping="rilling"` 時還會拒絕非正的 `theta1`/`theta2`，以及不在 `[0, 1]` 的 `alpha`。
 
 ```python
 import numpy as np
@@ -113,7 +113,7 @@ EMDOptions.coerce(value) -> EMDOptions
 find_extrema(x) -> (maxima_idx, minima_idx)
 ```
 
-回傳 `x` 內部嚴格局部極大與極小的索引（整數陣列）。平台只算一個，位置在最後一個樣本；第一個與最後一個樣本永遠不是極值。少於 3 個樣本時回傳兩個空陣列。
+回傳 `x` 內部嚴格局部極大與極小的索引（整數陣列）。平台只算一個，位置在最後一個樣本；第一個與最後一個樣本永遠不是極值。少於 3 個樣本時回傳兩個空陣列。`x` 不是 1 維或含 NaN/inf 時丟出 `ValueError`。
 
 ## Ensemble 方法
 
@@ -134,14 +134,14 @@ Ensemble EMD；`complementary=True` 時即 CEEMD（每個雜訊 draw 都以 `+w`
 | `n_ensemble` | 雜訊 draw 的次數（至少 1）。`complementary=True` 時，會平均 `2 * n_ensemble` 次分解。 |
 | `noise_std` | 加入的白雜訊標準差，以 `std(x)` 的比例表示（非負）。`0` 等同普通 EMD。 |
 | `complementary` | 使用成對的 `+w`/`-w` 雜訊（CEEMD）。 |
-| `max_imfs` | 保留的 IMF 個數；預設 `floor(log2 N) - 1`。IMF 較少的 trial 以零補齊。 |
+| `max_imfs` | 最多保留的 IMF 個數；預設 `floor(log2 N) - 1`。IMF 較少的 trial 以零補齊；沒有任何 trial 產生的 IMF 會被省略。 |
 | `seed` | `numpy.random.default_rng` 接受的任何值。 |
 | `sd_threshold`、`max_sifts` | 與 `emd` 相同，套用到每一次內部分解。 |
 | `emd_options` | `EMDOptions`，或含其欄位的 dict，套用到每一次內部分解。 |
 | `n_jobs` | worker 數：`1`（預設）在呼叫端 thread 內執行，較大的整數在編譯式核心上使用該數量的 worker thread，在 NumPy reference 上使用 worker 行程，`-1` 使用所有核心。 |
 
 **回傳**填好 `imfs_std` 的 [`EnsembleResult`](#ensembleresult)。`imfs.sum(0) + residue` 在平均後的雜訊範圍內（EEMD）或捨入誤差內（CEEMD）等於 `x`。
-**丟出** `ValueError`：`x` 少於 8 個樣本、`n_ensemble < 1`、`noise_std < 0`、`max_imfs < 1`、`n_jobs` 不是正整數也不是 `-1`、`t` 不符合 `emd` 的要求，或 `emd_options` 含未知 key 或無效值。
+**丟出** `ValueError`：`x` 少於 8 個樣本、`n_ensemble`、`max_imfs` 或 `max_sifts` 不是至少為 1 的整數、`noise_std` 為負或非有限值（或大到加了雜訊的訊號溢位）、`sd_threshold` 為負或非有限值、`n_jobs` 不是正整數也不是 `-1`、`t` 不符合 `emd` 的要求，或 `emd_options` 含未知 key 或無效值。
 
 **平行執行。** 在同一個後端上，對同一個 `seed`，不論 `n_jobs` 為何，結果都 bit-for-bit 相同：雜訊在呼叫端行程以相同順序產生，各 trial 也以相同順序合併。在 NumPy reference 上，只要啟動方式是 "spawn" 或 "forkserver"（Windows 與 macOS 的預設，Linux 則從 Python 3.14 起；之前是 "fork"），使用 `n_jobs > 1` 的腳本就必須用 `if __name__ == "__main__":` 保護進入點。啟動行程池約需一秒，因此只有執行時間達數秒的情況才划算；量測結果見 [user_guide.zh-TW.md](user_guide.zh-TW.md#可重現性與成本)。
 
@@ -193,7 +193,7 @@ instantaneous_frequency(x, fs=1.0) -> InstantaneousFrequency
 ```
 
 `x` 的 instantaneous frequency、振幅與相位。對 IMF 才有意義，對未分解的多成分訊號沒有（[instantaneous_frequency.zh-TW.md](instantaneous_frequency.zh-TW.md)）。相位先 unwrap，再用中央差分微分。
-**丟出** `ValueError`：`fs <= 0`，或 `analytic_signal` 的輸入錯誤。
+**丟出** `ValueError`：`fs` 不是正的有限值，或 `analytic_signal` 的輸入錯誤。
 
 ### `InstantaneousFrequency`
 
@@ -226,7 +226,7 @@ hilbert_spectrum(imfs, fs=1.0, *, n_freq=128, fmin=0.0, fmax=None,
 | `t0` | 第一個樣本的時間。 |
 
 頻率為 NaN、為負，或落在 `[fmin, fmax)` 之外的樣本無法放上網格，會被排除；被排除的權重比例以 `dropped` 回傳。
-**丟出** `ValueError`：任何參數超出上述範圍、`imfs` 不是 1 維或 2 維，或 IMF 含非有限值。
+**丟出** `ValueError`：任何參數超出上述範圍（`n_freq`、`n_time`、`trim` 這類個數必須是整數；`fs`、`fmin`、`fmax` 必須是有限值）、`imfs` 不是 1 維或 2 維，或 IMF 含非有限值。
 
 ### `marginal_spectrum`
 
@@ -256,9 +256,9 @@ natural_cubic_spline(xk, yk, xq) -> ndarray
 ```
 
 在查詢位置 `xq` 上計算通過節點 `(xk, yk)` 的 natural cubic spline（兩端節點的二階導數為零），以 Thomas algorithm 解三對角方程組。超出 `[xk[0], xk[-1]]` 的部分，會把兩端的區段延伸出去。
-**丟出** `ValueError`：節點少於 2 個、`len(xk) != len(yk)`，或 `xk` 不是嚴格遞增。
+**丟出** `ValueError`：節點少於 2 個、`len(xk) != len(yk)`、`xk` 或 `yk` 不是 1 維、`xk` 不是嚴格遞增，或 `xk`、`yk`、`xq` 含 NaN 或無限大。
 
-**可選的加速。** 三對角求解（一個 Python 迴圈）與在每個查詢點上對 spline 求值，是 `emd` 最大的兩項成本。安裝 numba（`pip install ".[fast]"`）並設定環境變數 `HHT_NUMBA=1`，就會把這兩者編譯起來，用的是同樣的程式碼、不開 `fastmath`，浮點運算會維持原本的順序。這是編譯器的性質，不是本套件的保證：兩條路徑在所有測過的環境都在捨入誤差內一致，在開發用的機器上 bit-for-bit 相同，但在 GitHub runner 上求值的最後一兩個 bit 會不同。所以 `tests/test_spline_accel.py` 預設只要求在捨入誤差內一致，設 `HHT_ACCEL_EXACT=1` 才要求 `array_equal`；[bench_parallel.py](bench_parallel.py) 的 `numba` 部分會印出 `array_equal` 的比對，所以在你依賴的平台或 numba 版本上請執行其中一個。預設關閉，因為 import numba 與編譯約需一秒，比一次短的分解還久；若設了 `HHT_NUMBA=1` 卻沒裝 numba，第一次呼叫會丟出 `ImportError`，而不是悄悄走慢的路徑。`n_jobs > 1` 的 worker 行程會繼承這個變數。編譯後的求值只接受遞增排列的查詢點（EMD 傳入的就是這種）；其他的 `xq`（未排序、含 NaN，或不是 1 維）會像沒設 `HHT_NUMBA` 時一樣由 NumPy 求值。
+**可選的加速。** 三對角求解（一個 Python 迴圈）與在每個查詢點上對 spline 求值，是 `emd` 最大的兩項成本。安裝 numba（`pip install ".[fast]"`）並設定環境變數 `HHT_NUMBA=1`，就會把這兩者編譯起來，用的是同樣的程式碼、不開 `fastmath`，浮點運算會維持原本的順序。這是編譯器的性質，不是本套件的保證：兩條路徑在所有測過的環境都在捨入誤差內一致，在開發用的機器上 bit-for-bit 相同，但在 GitHub runner 上求值的最後一兩個 bit 會不同。所以 `tests/test_spline_accel.py` 預設只要求在捨入誤差內一致，設 `HHT_ACCEL_EXACT=1` 才要求 `array_equal`；[bench_parallel.py](bench_parallel.py) 的 `numba` 部分會印出 `array_equal` 的比對，所以在你依賴的平台或 numba 版本上請執行其中一個。預設關閉，因為 import numba 與編譯約需一秒，比一次短的分解還久；若設了 `HHT_NUMBA=1` 卻沒裝 numba，第一次呼叫會丟出 `ImportError`，而不是悄悄走慢的路徑。`n_jobs > 1` 的 worker 行程會繼承這個變數。編譯後的求值只接受遞增排列的查詢點（EMD 傳入的就是這種）；其他的 `xq`（未排序或不是 1 維）會像沒設 `HHT_NUMBA` 時一樣由 NumPy 求值。
 
 ## 套件 metadata
 

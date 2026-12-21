@@ -17,7 +17,16 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from ._kernels import FollowResult, FollowSettings, RowsResult, SiftSettings, checked_analytic_input, checked_follow_input
+from ._kernels import (
+    KNOTS_COUNT,
+    KNOTS_ORDER,
+    FollowResult,
+    FollowSettings,
+    RowsResult,
+    SiftSettings,
+    checked_analytic_input,
+    checked_follow_input,
+)
 from ._library import LIBRARY, source_digest, stamp_of
 
 ABI_VERSION = 2  # of the header this module was written for (hht_core.h)
@@ -69,8 +78,8 @@ _SIGNATURES = {
 }
 
 _ERRORS = {  # status -> message of the ValueError the NumPy reference raises for the same input
-    -1: "need at least 2 knots and len(xk) == len(yk)",
-    -2: "knot positions must be strictly increasing",
+    -1: KNOTS_COUNT,
+    -2: KNOTS_ORDER,
     -3: "too few samples or a lag below 2",
 }
 
@@ -126,7 +135,7 @@ def _i(a: np.ndarray):
 def _options(settings: SiftSettings) -> _Options:
     o = settings.options
     return _Options(_STOPPING[o.stopping], _BOUNDARY[o.boundary], _INTERPOLATION[o.interpolation],
-                    min(max(settings.max_sifts, 0), _MAX_SIFTS), settings.sd_threshold, o.theta1, o.theta2, o.alpha)
+                    min(settings.max_sifts, _MAX_SIFTS), settings.sd_threshold, o.theta1, o.theta2, o.alpha)
 
 
 def _signals(rows, t) -> tuple[np.ndarray, np.ndarray]:
@@ -210,7 +219,7 @@ class CoreKernels:
         yk = np.ascontiguousarray(yk, dtype=np.float64)
         xq = np.asarray(xq, dtype=np.float64)
         if xk.ndim != 1 or yk.shape != xk.shape:
-            raise ValueError("need at least 2 knots and len(xk) == len(yk)")
+            raise ValueError(KNOTS_COUNT)
         queries = np.ascontiguousarray(xq.ravel())
         out = np.empty(queries.size)
         scratch = np.empty(4 * xk.size)

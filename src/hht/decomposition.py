@@ -36,7 +36,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from ._input import as_signal, as_times, in_units
+from ._input import as_count, as_signal, as_times, in_units
 from ._kernels import SiftSettings, open_kernels
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, EMDOptions
 from .spline import reference_spline
@@ -50,7 +50,7 @@ class EMDResult(NamedTuple):
 
 def find_extrema(x) -> tuple[np.ndarray, np.ndarray]:
     """Return (maxima_idx, minima_idx) of interior local extrema of x."""
-    return open_kernels().find_extrema(np.asarray(x, dtype=float))
+    return open_kernels().find_extrema(as_signal(x))
 
 
 def reference_find_extrema(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -213,6 +213,7 @@ def emd(
     interpolation : "cubic" (default, natural cubic spline) or "linear".
     """
     settings = SiftSettings(EMDOptions(stopping, theta1, theta2, alpha, boundary, interpolation), sd_threshold, max_sifts)
+    max_imfs = None if max_imfs is None else as_count(max_imfs, "max_imfs", 1)
     x = as_signal(x)
     x, t, ex = in_units(x, as_times(t, x))
     done = _emd_in_chunks(open_kernels(), x, t, max_imfs, settings)

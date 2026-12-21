@@ -369,12 +369,11 @@ def test_a_max_sifts_beyond_32_bits_is_a_cap_that_is_never_reached_on_both_imple
     np.testing.assert_array_equal(a.n_sifts, b.n_sifts)
 
 
-def test_a_negative_max_sifts_is_no_sifting_on_both_implementations(both):
-    ref, core = both
-    t, x = signal(100, 5)
-    a, b = ref.sift_rows(x[None, :], t, settings(max_sifts=-5)), core.sift_rows(x[None, :], t, settings(max_sifts=-5))
-    np.testing.assert_array_equal(a[1], b[1])
-    np.testing.assert_array_equal(a[0], b[0])
+@pytest.mark.parametrize("max_sifts", [0, -5])
+def test_a_cap_below_one_sift_cannot_reach_either_implementation(max_sifts):
+    """No sifting would hand back the signal itself as an IMF: the settings refuse it before any kernel runs."""
+    with pytest.raises(ValueError, match="max_sifts must be at least 1"):
+        settings(max_sifts=max_sifts)
 
 
 @pytest.mark.parametrize("make", [ReferenceKernels, lambda jobs: _core.CoreKernels(jobs)], ids=["reference", "core"])

@@ -9,16 +9,34 @@ from __future__ import annotations
 import numpy as np
 
 
-def as_signal(x, *, min_samples: int = 0) -> np.ndarray:
-    """Return x as a finite 1-D float array of at least ``min_samples`` samples."""
+def as_signal(x, *, min_samples: int = 0, name: str = "x") -> np.ndarray:
+    """Return x as a finite 1-D float array of at least ``min_samples`` samples; ``name`` is what errors call it."""
     x = np.asarray(x, dtype=float)
     if x.ndim != 1:
-        raise ValueError("x must be 1-D")
+        raise ValueError(f"{name} must be 1-D")
     if x.size < min_samples:
-        raise ValueError(f"x needs at least {min_samples} samples")
+        raise ValueError(f"{name} needs at least {min_samples} samples")
     if not np.all(np.isfinite(x)):
-        raise ValueError("x contains NaN or inf")
+        raise ValueError(f"{name} contains NaN or inf")
     return x
+
+
+def as_count(value, name: str, minimum: int) -> int:
+    """Return value as an int of at least ``minimum``. Only integers count: a bool or a float such as 2.5 is refused
+    rather than truncated, so that every implementation sees the same number."""
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise ValueError(f"{name} must be an integer, not {value!r}")
+    if value < minimum:
+        raise ValueError(f"{name} must be at least {minimum}")
+    return int(value)
+
+
+def as_rate(fs) -> float:
+    """Return the sampling rate fs as a positive, finite float."""
+    fs = float(fs)
+    if not 0.0 < fs < float("inf"):  # also false for NaN
+        raise ValueError("fs must be positive and finite")
+    return fs
 
 
 def as_times(t, x: np.ndarray) -> np.ndarray:

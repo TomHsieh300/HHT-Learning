@@ -110,9 +110,10 @@ res.imfs_std    # (n_imfs, N)    spread over trials (how stable each mode is)
 res.residue     # (N,)           averaged residue
 ```
 
-Trials can produce different numbers of IMFs; `eemd` keeps `max_imfs` rows
-(default $`\lfloor\log_2N\rfloor-1`$) and pads shorter decompositions with
-zeros, so the average is always over all trials.
+Trials can produce different numbers of IMFs; `eemd` keeps at most `max_imfs`
+rows (default $`\lfloor\log_2N\rfloor-1`$) and pads shorter decompositions with
+zeros, so the average is always over all trials. Rows that no trial produced
+are left out, so with `noise_std=0` the result is that of `emd`.
 
 ---
 
@@ -306,11 +307,11 @@ at or above zero, which is 0 for an IMF. Both are summed over all rows:
 
 | method | rows | gap | wrong sign | rms(sum after − sum before) |
 |---|---|---|---|---|
-| EEMD | 9 → 10 | 314 → 34 | 158 → 16 | 1.5e-16 |
-| CEEMD | 9 → 10 | 367 → 60 | 183 → 29 | 1.6e-16 |
+| EEMD | 7 → 8 | 314 → 34 | 158 → 16 | 1.5e-16 |
+| CEEMD | 7 → 8 | 367 → 60 | 183 → 29 | 1.6e-16 |
 | CEEMDAN | 8 → 9 | 528 → 81 | 263 → 39 | 1.3e-16 |
 
-Row by row for EEMD (rows 8 and 9 are the zero padding of section 3):
+Row by row for EEMD:
 
 | row | gap before → after | corr with burst before → after | corr with slow tone before → after |
 |---|---|---|---|
@@ -319,7 +320,7 @@ Row by row for EEMD (rows 8 and 9 are the zero padding of section 3):
 | 3 | 55 → 11 | 0.008 → 0.022 | 0.190 → 0.020 |
 | 4 | 0 → 0 | −0.002 → −0.002 | 0.997 → 0.995 |
 | 5 | 0 → 1 | −0.002 → −0.002 | 0.866 → 0.840 |
-| 10 | (new) → 2 | (new) → −0.000 | (new) → 0.001 |
+| 8 | (new) → 2 | (new) → −0.000 | (new) → 0.001 |
 
 Four observations:
 
@@ -597,7 +598,7 @@ The argument uses only the definition of $`s_k`$, not what $`\hat c_k`$ is: the
 sum is kept even if EMD returned a poor IMF, or none ($`\hat c_k=0`$, which
 `postprocess` uses when $`y_k`$ has no IMF).
 
-**Check.** On the EEMD of E8 (9 rows → 10) the sums differ by
+**Check.** On the EEMD of E8 (7 rows → 8) the sums differ by
 $`1.5\times10^{-16}`$ rms. On 4 rows of white noise (seed 6), which are not IMFs,
 the output has 5 rows and the sums differ by $`2.6\times10^{-16}`$ rms.
 
@@ -607,15 +608,15 @@ the output has 5 rows and the sums differ by $`2.6\times10^{-16}`$ rms.
 its only IMF. Post-processing gives two rows: the tone itself (difference 0.0)
 and an empty last row (rms 0.0). An exact IMF is a fixed point.
 
-**The EEMD of E8, twice.** The first pass turns 9 rows into 10, the second into
+**The EEMD of E8, twice.** The first pass turns 7 rows into 8, the second into
 11. The second pass changes every non-empty row:
 
-| row | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 10 |
+| row | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
 | rms after the first pass | 0.064 | 0.099 | 0.009 | 0.914 | 0.181 | 0.008 | 0.014 | 0.009 |
 | rms(second − first) | 0.0041 | 0.0035 | 0.0031 | 0.0116 | 0.0077 | 0.0059 | 0.0075 | 0.0089 |
 
-and adds an 11th row of rms $`4.2\times10^{-3}`$. So post-processing is **not**
+and adds a 9th row of rms $`4.2\times10^{-3}`$. So post-processing is **not**
 idempotent. The reason is the stopping rule: $`\hat c_1`$ is the first IMF that
 `emd` returned, and its sifting stopped once the SD criterion was met, not when
 the mean envelope was exactly zero. Running `emd` on row 1 of the first pass
