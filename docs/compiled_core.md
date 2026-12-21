@@ -79,16 +79,18 @@ owns, and only read afterwards, so the threads share them.
 
 Rows are independent and each is written to its own place, so the result does not depend on how many threads ran them
 or how the rows were split. The sums over trials are taken in trial order in NumPy. `n_jobs` therefore changes only the
-time. Core and reference agree to rounding (the tests demand 1e-9 on the corpus), not bit for bit: sifting makes
-discrete decisions, and a last-bit difference in a sum can in principle flip one.
+time. The decompositions of core and reference are equal to the last bit (the tests demand `assert_array_equal` for
+every option combination): both do the same operations in the same order, the sums of squares of the stopping rules
+added from the first sample to the last, the cubes of the spline as `a*a*a` and the linear envelope written out, and
+the core is built without contraction. That matters because sifting makes discrete decisions, and a last-bit
+difference in a sum compared with a threshold changes the number of sifts.
 
 `follow_rows` is the same: each repeat is written to its own place, and neither the number of threads nor the way the
 repeats are cut into blocks changes a bit of the result (the tests compare 1, 2, 3, 8 and 40 threads with
 `assert_array_equal`). Against the NumPy code the frequency agrees to 1e-12 Hz and the amplitude to 1e-10 on the corpus, and
-the analytic signal to 1e-11 for lengths up to 4099, primes included. Four discrete decisions can in principle differ at a
+the analytic signal to 1e-11 for lengths up to 4099, primes included (the FFTs differ). Three discrete decisions can in principle differ at a
 rounding boundary: a step of the phase of almost exactly half a turn (`unwrap`), a median frequency at the very edge of the
-band, two components of the same score (the first wins in both), and the energy rule, whose sum of squares is taken in order
-in C and pairwise in NumPy. A zero that the transform leaves as -0 would turn `atan2(0, -0)` into π, so the core makes
+band, and two components of the same score (the first wins in both; the energies are summed in the same order). A zero that the transform leaves as -0 would turn `atan2(0, -0)` into π, so the core makes
 every zero of the analytic signal +0. The FFT of NumPy gives -0 for silent rows of some lengths (211, 844); that leaves
 the median frequency of such a row at 0, so the choice is the same.
 

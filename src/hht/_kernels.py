@@ -100,6 +100,18 @@ class KernelSession(Kernels, AbstractContextManager, Protocol):
     """Kernels plus the workers that a call with n_jobs > 1 needs; leaving the ``with`` block releases them."""
 
 
+def sum_squares(v: np.ndarray) -> np.ndarray:
+    """Sum of v * v over the last axis, added from the first sample to the last, as hht_sum_squares does in the core.
+
+    np.sum adds in pairs of blocks, which differs from the core in the last bit; the stopping rules compare these
+    sums with thresholds, so a last-bit difference can change a decision. Both implementations use this order.
+    """
+    squares = v * v
+    if squares.shape[-1] == 0:
+        return np.zeros(squares.shape[:-1])
+    return np.add.accumulate(squares, axis=-1)[..., -1]
+
+
 def core_mode() -> str:
     """The value of HHT_CORE: "auto", "0" or "1"."""
     mode = os.environ.get("HHT_CORE", "auto")

@@ -39,7 +39,7 @@ from numpy.typing import ArrayLike
 import numpy as np
 
 from ._input import as_count, as_signal, as_times, in_units
-from ._kernels import SiftSettings, open_kernels
+from ._kernels import SiftSettings, open_kernels, sum_squares
 from .options import DEFAULT_MAX_SIFTS, DEFAULT_SD_THRESHOLD, Boundary, EMDOptions, Interpolation, Stopping
 from .spline import reference_spline
 
@@ -134,7 +134,7 @@ def _is_exhausted(residue: np.ndarray, total_energy: float) -> bool:
     maxima, minima = reference_find_extrema(residue)
     return bool(
         maxima.size + minima.size < MIN_EXTREMA
-        or float(np.sum(residue * residue)) <= EXHAUSTED_ENERGY * total_energy
+        or float(sum_squares(residue)) <= EXHAUSTED_ENERGY * total_energy
     )
 
 
@@ -144,13 +144,13 @@ def _made_no_progress(mode: np.ndarray, residue: np.ndarray) -> bool:
     The residue is then already as simple as EMD can make it. Without this guard
     a smooth residue that still has >= 3 tiny wiggles would loop forever.
     """
-    return float(np.sum(mode * mode)) <= NO_PROGRESS_ENERGY * float(np.sum(residue * residue))
+    return float(sum_squares(mode)) <= NO_PROGRESS_ENERGY * float(sum_squares(residue))
 
 
 def _sd_converged(h: np.ndarray, mean: np.ndarray, sd_threshold: float) -> bool:
     """The SD test (a ratio-of-sums variant of Huang's): the mean envelope carries a negligible share of h's energy."""
-    energy = float(np.sum(h * h))
-    sd = float(np.sum(mean * mean)) / energy if energy > 0.0 else 0.0
+    energy = float(sum_squares(h))
+    sd = float(sum_squares(mean)) / energy if energy > 0.0 else 0.0
     return sd < sd_threshold
 
 

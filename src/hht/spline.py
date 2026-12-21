@@ -6,18 +6,14 @@ cubic spline. SciPy is deliberately not used so that every step is visible.
 The two steps that dominate the cost, the tridiagonal solve (a Python loop) and
 the evaluation of the spline at every sample, can optionally be compiled with
 numba: set the environment variable HHT_NUMBA=1. The compiled function is the same code, compiled without
-fastmath so floating-point operations keep their order. That is a property of
-the compiler, not a guarantee of this package: the two paths agree to
-rounding everywhere tested, and bit for bit on the development machine but not
-on the GitHub runner (the evaluation differs in the last bit or two), so
-tests/test_spline_accel.py demands only agreement to rounding unless
-HHT_ACCEL_EXACT=1 is set, which is the test to run on a platform you rely on. The path is opt-in because importing numba and compiling take about a
-second, which is more than a short decomposition costs.
+fastmath so floating-point operations keep their order, and it uses only additions, multiplications and
+divisions (the cubes are a*a*a, not pow, whose last bit depends on the platform's math library), so the two
+paths, and the compiled core, agree to the last bit; tests/test_spline_accel.py demands it. The path is opt-in
+because importing numba and compiling take about a second, which is more than a short decomposition costs.
 """
 
 from __future__ import annotations
 
-import math
 import os
 
 import numpy as np
@@ -95,15 +91,15 @@ def _evaluate(xk, yk, m, h, xq) -> np.ndarray:
     hi = h[i]
     a = (xk[i + 1] - xq) / hi
     b = (xq - xk[i]) / hi
-    return a * yk[i] + b * yk[i + 1] + ((a**3 - a) * m[i] + (b**3 - b) * m[i + 1]) * hi**2 / 6.0
+    return a * yk[i] + b * yk[i + 1] + ((a * a * a - a) * m[i] + (b * b * b - b) * m[i + 1]) * (hi * hi) / 6.0
 
 
 def _eval_sorted(xk, yk, m, h, xq):
     """_evaluate as one loop, for queries in increasing order (what numba compiles).
 
     The interval of each query is found by moving on from the previous one instead
-    of searching, and a**3 is math.pow(a, 3.0): that is what NumPy computes for
-    `a**3`, whereas a*a*a rounds differently in the last bit.
+    of searching. The cubes are a*a*a, as in _evaluate and in the core: plain
+    multiplications, which round alike everywhere (a**3 calls the platform's pow).
     """
     n = xk.size
     out = np.empty(xq.size)
@@ -118,7 +114,7 @@ def _eval_sorted(xk, yk, m, h, xq):
         out[j] = (
             a * yk[i]
             + b * yk[i + 1]
-            + ((math.pow(a, 3.0) - a) * m[i] + (math.pow(b, 3.0) - b) * m[i + 1]) * (hh * hh) / 6.0
+            + ((a * a * a - a) * m[i] + (b * b * b - b) * m[i + 1]) * (hh * hh) / 6.0
         )
     return out
 

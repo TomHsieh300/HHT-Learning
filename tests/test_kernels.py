@@ -128,10 +128,40 @@ def test_emd_rows_agree_for_every_option_combination(both, options, n):
     a, b = ref.emd_rows(rows, t, 6, cfg), core.emd_rows(rows, t, 6, cfg)
     np.testing.assert_array_equal(a.counts, b.counts)
     np.testing.assert_array_equal(a.n_sifts, b.n_sifts)
-    tol = 1e-9 * np.abs(rows).max()
-    np.testing.assert_allclose(b.imfs, a.imfs, rtol=0, atol=tol)
-    np.testing.assert_allclose(b.residue, a.residue, rtol=0, atol=tol)
-    np.testing.assert_allclose(b.energy, a.energy, rtol=1e-12)
+    np.testing.assert_array_equal(b.imfs, a.imfs)  # the same operations in the same order: equal to the last bit
+    np.testing.assert_array_equal(b.residue, a.residue)
+    np.testing.assert_array_equal(b.energy, a.energy)
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_a_threshold_between_two_summation_orders_is_decided_alike(both, seed):
+    """SD is a ratio of sums of squares. Summed pairwise (np.sum) and in sequence (the core) they can differ in the
+    last bit; with the threshold set to the larger of the two, the two orders stop after different numbers of sifts."""
+    from hht.decomposition import _envelope
+
+    ref, core = both
+    n = 250
+    t = np.arange(float(n))
+    x = np.random.default_rng(seed).normal(size=n) + np.sin(t / 6)
+    opts = EMDOptions(interpolation="linear")
+    maxima, minima = ref.find_extrema(x)
+    mean = 0.5 * (_envelope(t, x, maxima, opts) + _envelope(t, x, minima, opts))
+    pairwise = float(np.sum(mean * mean)) / float(np.sum(x * x))
+    in_order = float(np.add.accumulate(mean * mean)[-1]) / float(np.add.accumulate(x * x)[-1])
+    cfg = SiftSettings(opts, max(pairwise, in_order), 50)
+    assert ref.sift_rows(x[None], t, cfg)[1][0] == core.sift_rows(x[None], t, cfg)[1][0]
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_components_of_equal_energy_are_chosen_alike(both, seed):
+    """A tone and its time reversal have the same energy, up to the order of the sum: the rule "energy" must pick
+    the same one of the two in both implementations."""
+    rng = np.random.default_rng(seed)
+    x = rng.uniform(0.5, 2) * np.cos(2 * np.pi * 0.0425 * np.arange(250) + rng.uniform(0, 6))
+    rows = np.stack([x, x[::-1].copy()])[None]
+    cfg = FollowSettings(5.0, 0.0085, (0.004, 0.014), "energy", 48)
+    ref, core = both
+    assert ref.follow_rows(rows, cfg).component[0] == core.follow_rows(rows, cfg).component[0]
 
 
 @pytest.mark.parametrize("name", list(odd_signals()))

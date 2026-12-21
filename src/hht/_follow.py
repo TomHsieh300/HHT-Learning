@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ._kernels import FollowResult, FollowSettings
+from ._kernels import FollowResult, FollowSettings, sum_squares
 from .analytic import analytic_rows
 
 TWO_PI = 2 * np.pi
@@ -37,7 +37,7 @@ def _chosen_component(rows, median, settings: FollowSettings):
     if settings.rule == "continuity":
         score = np.abs(median - settings.reference)
     else:
-        score = -np.sum(rows**2, axis=-1)
+        score = -sum_squares(rows)
     in_band = (settings.band[0] <= median) & (median <= settings.band[1])
     return in_band.any(axis=-1), np.argmin(np.where(in_band, score, np.inf), axis=-1)
 

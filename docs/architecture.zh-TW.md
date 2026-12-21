@@ -326,7 +326,7 @@ sequenceDiagram
 | `n_jobs` 以一批 trial 的各列為單位做平行化（核心用 thread，reference 用行程），雜訊在呼叫端行程產生，結果依 trial 順序合併。 | 在同一個後端上，對任何 `n_jobs`，輸出都 bit-for-bit 相同，因此不必另備 golden 檔。 |
 | Kernel 處理一批列（`emd_rows`、`sift_rows`），ensemble 方法在 Python 裡由它們組成。 | 一次進入 C 的呼叫把跨越邊界的成本攤到整批上，加總順序留在 NumPy，新的分解方法也不需要新的 C。 |
 | C 核心從不配置記憶體，所有 buffer 都由 NumPy 擁有。 | C 裡沒有可洩漏的東西，也沒有要處理的配置失敗；證明靠 sanitizer driver 與記憶體測試，而不是靠約定。 |
-| numba 路徑是選用的（`HHT_NUMBA=1`），在不開 `fastmath` 下編譯同樣的 `_thomas` 與 `_eval_sorted` 函式；求值把 `a**3` 算成 `math.pow`，因為 `a*a*a` 的捨入與 NumPy 不同。 | 參考實作仍是可讀的 Python，運算順序不變，`test_spline_accel.py` 要求兩條路徑在捨入誤差內一致（設 `HHT_ACCEL_EXACT=1` 則要求 `array_equal`，這在開發用的機器上成立，在 GitHub runner 上不成立），而且那一秒的 import 與編譯時間不會算在短的執行上。 |
+| numba 路徑是選用的（`HHT_NUMBA=1`），在不開 `fastmath` 下編譯同樣的 `_thomas` 與 `_eval_sorted` 函式；三次方在 NumPy、numba 與 C 中都寫成 `a*a*a`，從不用 `pow`。 | 參考實作仍是可讀的 Python，運算順序不變，`test_spline_accel.py` 要求兩條路徑 `array_equal`（`pow` 的捨入取決於平台的數學函式庫），而且那一秒的 import 與編譯時間不會算在短的執行上。 |
 
 已知限制：spline 求解器是 Python 迴圈（profile 顯示它在噪訊訊號上占 40% 到 50% 的時間，在乾淨訊號上不到 10%；`HHT_NUMBA=1` 可去掉大部分）；這裡也沒有對 instantaneous frequency 估計不確定度（見 README）。`ceemdan` 會把每次 draw 的雜訊 mode 留在記憶體裡，一百萬個樣本、100 次 draw 約 15 GB；而在啟動方式是 spawn 或 forkserver 的地方（Windows、macOS，以及 Python 3.14 起的 Linux），`n_jobs > 1` 需要 `__main__` 保護。
 

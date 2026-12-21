@@ -19,7 +19,7 @@
 * **取樣時間** `t` 預設為 `0, 1, 2, ...`，必須是有限值且嚴格遞增，否則丟 `ValueError`。`emd`、`eemd`、`ceemdan` 接受不等間隔的時間；Hilbert transform 相關函式需要等間隔取樣（內部用 FFT），因此改用取樣率 `fs`。
 * **頻率**的單位是「每單位時間軸的週期數」（`fs` 用 Hz 就得到 Hz）。
 * **結果**是 `NamedTuple`，可以解包（`imfs, residue, n_sifts = emd(x)`）或用欄位名稱讀取（`res.imfs`）。
-* **後端。**數值 kernel（極值、spline、sifting、ensemble 迴圈）在 NumPy reference 上執行，或在已建置時於編譯式 C 核心上執行；見 [compiled_core.zh-TW.md](compiled_core.zh-TW.md)。兩者在捨入誤差內一致，不是 bit-for-bit 相同；`backend()` 會說明下一次呼叫由哪一個處理。
+* **後端。**數值 kernel（極值、spline、sifting、ensemble 迴圈）在 NumPy reference 上執行，或在已建置時於編譯式 C 核心上執行；見 [compiled_core.zh-TW.md](compiled_core.zh-TW.md)。分解結果到最後一個位元都相同；核心的 Hilbert transform 用自己的 FFT，在捨入誤差內一致。`backend()` 會說明下一次呼叫由哪一個處理。
 * **隨機性**只來自 `eemd` 與 `ceemdan` 的 `seed` 參數；seed 相同，輸出就能重現。`emd` 與其他函式都是確定性的。
 * **輸入只在進入處驗證一次**（也就是公開函式）；其後的程式碼信任收到的資料。
 
@@ -311,7 +311,7 @@ natural_cubic_spline(xk, yk, xq) -> ndarray
 在查詢位置 `xq` 上計算通過節點 `(xk, yk)` 的 natural cubic spline（兩端節點的二階導數為零），以 Thomas algorithm 解三對角方程組。超出 `[xk[0], xk[-1]]` 的部分，會把兩端的區段延伸出去。
 **丟出** `ValueError`：節點少於 2 個、`len(xk) != len(yk)`、`xk` 或 `yk` 不是 1 維、`xk` 不是嚴格遞增，或 `xk`、`yk`、`xq` 含 NaN 或無限大。
 
-**可選的加速。** 三對角求解（一個 Python 迴圈）與在每個查詢點上對 spline 求值，是 `emd` 最大的兩項成本。安裝 numba（`pip install ".[fast]"`）並設定環境變數 `HHT_NUMBA=1`，就會把這兩者編譯起來，用的是同樣的程式碼、不開 `fastmath`，浮點運算會維持原本的順序。這是編譯器的性質，不是本套件的保證：兩條路徑在所有測過的環境都在捨入誤差內一致，在開發用的機器上 bit-for-bit 相同，但在 GitHub runner 上求值的最後一兩個 bit 會不同。所以 `tests/test_spline_accel.py` 預設只要求在捨入誤差內一致，設 `HHT_ACCEL_EXACT=1` 才要求 `array_equal`；[bench_parallel.py](bench_parallel.py) 的 `numba` 部分會印出 `array_equal` 的比對，所以在你依賴的平台或 numba 版本上請執行其中一個。預設關閉，因為 import numba 與編譯約需一秒，比一次短的分解還久；若設了 `HHT_NUMBA=1` 卻沒裝 numba，第一次呼叫會丟出 `ImportError`，而不是悄悄走慢的路徑。`n_jobs > 1` 的 worker 行程會繼承這個變數。編譯後的求值只接受遞增排列的查詢點（EMD 傳入的就是這種）；其他的 `xq`（未排序或不是 1 維）會像沒設 `HHT_NUMBA` 時一樣由 NumPy 求值。
+**可選的加速。** 三對角求解（一個 Python 迴圈）與在每個查詢點上對 spline 求值，是 `emd` 最大的兩項成本。安裝 numba（`pip install ".[fast]"`）並設定環境變數 `HHT_NUMBA=1`，就會把這兩者編譯起來，用的是同樣的程式碼、不開 `fastmath`，浮點運算會維持原本的順序。程式碼只用加、乘、除（三次方寫成 `a*a*a` 而不是 `pow`，`pow` 的最後一個 bit 取決於平台的數學函式庫），所以兩條路徑的數字到最後一個 bit 都相同；`tests/test_spline_accel.py` 要求這一點，[bench_parallel.py](bench_parallel.py) 的 `numba` 部分會印出 `array_equal` 的比對。預設關閉，因為 import numba 與編譯約需一秒，比一次短的分解還久；若設了 `HHT_NUMBA=1` 卻沒裝 numba，第一次呼叫會丟出 `ImportError`，而不是悄悄走慢的路徑。`n_jobs > 1` 的 worker 行程會繼承這個變數。編譯後的求值只接受遞增排列的查詢點（EMD 傳入的就是這種）；其他的 `xq`（未排序或不是 1 維）會像沒設 `HHT_NUMBA` 時一樣由 NumPy 求值。
 
 ## 套件 metadata
 

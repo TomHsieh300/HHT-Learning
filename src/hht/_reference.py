@@ -14,7 +14,15 @@ from functools import partial
 import numpy as np
 
 from ._follow import follow_rows
-from ._kernels import FollowResult, FollowSettings, RowsResult, SiftSettings, checked_analytic_input, checked_follow_input
+from ._kernels import (
+    FollowResult,
+    FollowSettings,
+    RowsResult,
+    SiftSettings,
+    checked_analytic_input,
+    checked_follow_input,
+    sum_squares,
+)
 from .analytic import analytic_rows
 from .decomposition import _is_exhausted, _made_no_progress, _sift, reference_find_extrema
 from .spline import reference_spline
@@ -22,7 +30,7 @@ from .spline import reference_spline
 
 def _emd_row(row: np.ndarray, energy: float | None, t, k_max: int, settings: SiftSettings):
     """EMD of one signal, at most k_max IMFs: (imfs, residue, n_sifts, energy). ``energy`` None means that of ``row``."""
-    total = float(np.sum(row * row)) if energy is None else energy
+    total = float(sum_squares(row)) if energy is None else energy
     residue = row.copy()
     imfs: list[np.ndarray] = []
     n_sifts: list[int] = []

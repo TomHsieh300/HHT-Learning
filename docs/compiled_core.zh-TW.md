@@ -68,13 +68,14 @@ Bluestein 演算法。轉換所需的表（twiddle factor，Bluestein 還有 chi
 ## 決定性
 
 各 row 彼此獨立、各自寫在自己的位置，所以結果與執行它們的 thread 數、以及 row 如何切分無關。對 trial 的加總在 NumPy 中依 trial 順序進行。
-因此 `n_jobs` 只改變時間。核心與 reference 在捨入誤差內一致（測試對語料要求 1e-9），但不是逐位元相同：sifting 會做離散的決策，
-最後一位元的加總差異原則上可能翻轉其中一個。
+因此 `n_jobs` 只改變時間。核心與 reference 的分解到最後一個位元都相同（測試對每一種選項組合要求 `assert_array_equal`）：
+兩邊以相同順序做相同的運算，停止準則的平方和從第一個樣本加到最後一個，spline 的三次方寫成 `a*a*a`，linear envelope 自己寫出，
+而核心在關閉 contraction 下建置。這很重要，因為 sifting 會做離散的決策，與門檻比較的加總只要差最後一個位元，sift 次數就會改變。
 
 `follow_rows` 也是如此：每個 repeat 寫在自己的位置，thread 數與 repeat 如何切成區塊都不會改變結果的任何一個位元（測試以 `assert_array_equal`
-比較 1、2、3、8、40 個 thread）。對 NumPy 程式碼，頻率在語料上一致到 1e-12 Hz，振幅一致到 1e-10，analytic signal 在長度至多 4099（含質數）時一致到 1e-11。
-有四個離散決策原則上可能在捨入邊界上不同：相位的步階幾乎正好是半圈（`unwrap`）、中位數頻率正好落在頻帶邊緣、兩個 component 分數相同（兩邊都取第一個）、
-以及能量規則，其平方和在 C 中依序相加，在 NumPy 中則是成對相加。若轉換留下 -0，`atan2(0, -0)` 會變成 π，所以核心把 analytic signal 的每個零都變成 +0；
+比較 1、2、3、8、40 個 thread）。對 NumPy 程式碼，頻率在語料上一致到 1e-12 Hz，振幅一致到 1e-10，analytic signal 在長度至多 4099（含質數）時一致到 1e-11（兩邊的 FFT 不同）。
+有三個離散決策原則上可能在捨入邊界上不同：相位的步階幾乎正好是半圈（`unwrap`）、中位數頻率正好落在頻帶邊緣、
+以及兩個 component 分數相同（兩邊都取第一個；能量以相同順序相加）。若轉換留下 -0，`atan2(0, -0)` 會變成 π，所以核心把 analytic signal 的每個零都變成 +0；
 NumPy 的 FFT 對某些長度（211、844）的靜音 row 會給出 -0，但這樣的 row 的中位數頻率仍是 0，所以選擇相同。
 
 ## 哪些不在 C 裡，以及原因

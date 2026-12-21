@@ -93,9 +93,9 @@ $`\epsilon=0.2`$ (E2, rms of the reconstruction error):
 
 | draws $`n`$ | EEMD | predicted $`\epsilon\,\mathrm{std}(x)/\sqrt n`$ | CEEMD (n/2 pairs) | CEEMDAN |
 |---|---|---|---|---|
-| 10 | 6.81e-2 | 6.78e-2 | 1.5e-16 | 1.1e-16 |
-| 40 | 3.47e-2 | 3.39e-2 | 2.0e-16 | 1.0e-16 |
-| 160 | 1.70e-2 | 1.69e-2 | 3.5e-16 | 1.0e-16 |
+| 10 | 6.81e-2 | 6.78e-2 | 1.45e-16 | 1.07e-16 |
+| 40 | 3.47e-2 | 3.39e-2 | 1.99e-16 | 1.05e-16 |
+| 160 | 1.70e-2 | 1.69e-2 | 3.40e-16 | 1.02e-16 |
 
 The EEMD column follows the $`1/\sqrt n`$ prediction; the other two methods are
 at rounding level. In `hht`, `eemd(...)` returns `residue` as the average of the

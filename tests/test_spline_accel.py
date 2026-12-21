@@ -1,6 +1,5 @@
-"""The optional numba path changes speed, not the numbers beyond rounding."""
+"""The optional numba path changes speed, not the numbers: they are equal to the last bit."""
 
-import os
 
 import numpy as np
 import pytest
@@ -61,19 +60,10 @@ def test_only_the_value_1_turns_numba_on(monkeypatch, value):
 from hht.spline import _eval_sorted, _evaluate, _second_derivatives, natural_cubic_spline  # noqa: E402
 
 
-EXACT = os.environ.get("HHT_ACCEL_EXACT") == "1"
-
-
 def assert_same(got, want):
-    """array_equal where the compiled code is known to round like NumPy (HHT_ACCEL_EXACT=1), else equal to rounding.
-
-    The compiled evaluation matched NumPy bit for bit on the development machine and differed in the last
-    bit or two on the GitHub runner, so the default only demands agreement to rounding.
-    """
-    if EXACT:
-        np.testing.assert_array_equal(got, want)
-    else:
-        np.testing.assert_allclose(got, want, rtol=1e-10, atol=1e-12)
+    """Equal to the last bit: both paths do the same IEEE operations in the same order (the cubes as a*a*a, not
+    pow, whose last bit depends on the platform's math library)."""
+    np.testing.assert_array_equal(got, want)
 
 
 def knots(n, seed=0):
