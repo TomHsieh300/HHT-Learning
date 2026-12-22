@@ -201,6 +201,7 @@ def test_a_seed_sequence_can_be_used_again():
         ({"band": 0.01}, "band must be two finite frequencies"),
         ({"band": (0.004, 0.01, 0.014)}, "band must be two finite frequencies"),
         ({"band": ("a", 0.014)}, "band must be two finite frequencies"),
+        ({"band": (False, True)}, "band must be two finite frequencies"),
         ({"post": "no"}, "post must be True or False"),
         ({"seed": "a"}, "seed must be"),
         ({"t": np.arange(250) ** 1.01}, "t must be evenly spaced"),

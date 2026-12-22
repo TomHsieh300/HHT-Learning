@@ -97,10 +97,10 @@ def postprocess(imfs: ArrayLike, t: ArrayLike | None = None) -> np.ndarray:
 
 def _band(band) -> tuple[float, float]:
     try:
-        low, high = (float(b) for b in band)
+        low, high = (as_finite(b, "band") for b in band)
     except (TypeError, ValueError):
         low = high = float("nan")
-    if not (np.isfinite(low) and np.isfinite(high) and low <= high):
+    if not low <= high:  # also false for NaN
         raise ValueError(f"band must be two finite frequencies, low <= high, not {band!r}")
     return low, high
 

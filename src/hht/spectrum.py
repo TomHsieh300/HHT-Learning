@@ -32,7 +32,7 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ._input import as_count, as_finite, as_positive, as_rate
+from ._input import as_count, as_finite, as_positive, as_rate, as_real
 from .analytic import instantaneous_frequency
 
 
@@ -131,8 +131,8 @@ def hilbert_spectrum(
     n_imf, n = x.shape
     fs = as_rate(fs)
     power, t0 = as_positive(power, "power"), as_finite(t0, "t0")
-    fmax = fs / 2.0 if fmax is None else float(fmax)
-    _check_spectrum_arguments(n, float(fmin), fmax, n_freq, trim, power)
+    fmin, fmax = as_real(fmin, "fmin"), fs / 2.0 if fmax is None else as_real(fmax, "fmax")
+    _check_spectrum_arguments(n, fmin, fmax, n_freq, trim, power)
     n_time, block = _time_blocks(n, n if n_time is None else as_count(n_time, "n_time", 1))
     starts = np.arange(n_time) * block
     counts = np.minimum(block, n - starts)
