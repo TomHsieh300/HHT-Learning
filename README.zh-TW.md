@@ -25,7 +25,7 @@
 
 ## 安裝與測試
 
-Python 3.10 以上。唯一的執行期相依套件是 NumPy。
+Python 3.10 以上。唯一的執行期相依套件是 NumPy（1.25 以上）。
 
 若要當成函式庫使用，請先安裝（在 checkout 中執行 `pip install .`，或用 `python -m build` 建 wheel）；
 安裝後在任何目錄都能 `import hht`，`hht.__version__` 會回報已安裝的版本。開發時：

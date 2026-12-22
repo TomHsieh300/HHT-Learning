@@ -16,7 +16,7 @@ theory is in the [tutorials](../README.md#tutorials), and every function is spec
 
 ## Install and build the compiled core
 
-Python 3.10 or newer, with NumPy as the only runtime dependency. From a checkout:
+Python 3.10 or newer, with NumPy (1.25 or newer) as the only runtime dependency. From a checkout:
 
 ```powershell
 pip install .            # as a library

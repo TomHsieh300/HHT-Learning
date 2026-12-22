@@ -13,7 +13,7 @@
 
 ## 安裝與建置編譯式核心
 
-需要 Python 3.10 以上，執行時唯一的相依套件是 NumPy。在 checkout 中：
+需要 Python 3.10 以上，執行時唯一的相依套件是 NumPy（1.25 以上）。在 checkout 中：
 
 ```powershell
 pip install .            # 當成函式庫使用

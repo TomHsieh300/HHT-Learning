@@ -27,7 +27,7 @@ ground truth.
 
 ## Install and test
 
-Python 3.10 or newer. The only runtime dependency is NumPy.
+Python 3.10 or newer. The only runtime dependency is NumPy (1.25 or newer).
 
 To use it as a library, install it (`pip install .` from a checkout, or build a
 wheel with `python -m build`); `import hht` then works from any directory and
