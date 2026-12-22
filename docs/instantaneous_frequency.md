@@ -336,7 +336,8 @@ IF value from the first or last few cycles.**
 
 For a ~8 mHz QPO sampled at 1 s, 125 samples per cycle is plenty to oversample.
 Expect: single-sample IF extremely noisy (Section 6, 11 mHz std at $`\sigma/a=0.1`$);
-$`L\approx`$ 20–40 gives sub-mHz noise for $`\sigma/a\lesssim0.2`$ while still resolving drifts on timescales of
+$`L\approx`$ 20–40 gives sub-mHz noise for $`\sigma/a\lesssim0.1`$ (at $`\sigma/a=0.2`$ the table has 1.15 mHz
+for $`L=20`$ and 0.58 mHz for $`L=40`$) while still resolving drifts on timescales of
 a fraction of a cycle (tens of seconds); noise in the original light curve is
 Poisson, so $`\sigma/a`$ varies with the count rate. All of that has to be
 **validated by simulation** with the same pipeline, and cross-checked against an

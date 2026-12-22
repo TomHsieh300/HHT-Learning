@@ -285,7 +285,7 @@ Exp I5：線性 chirp 2→6 Hz，200 samples/s。
 
 對 ~8 mHz 的 QPO、取樣間隔 1 s，每個週期 125 個樣本已經是充分的過取樣。預期：
 單一樣本的 IF 雜訊極大（第 6 節， $`\sigma/a=0.1`$ 時標準差 11 mHz）；
-$`\sigma/a\lesssim0.2`$ 時， $`L\approx`$ 20–40 能把雜訊降到 mHz 以下，同時仍能解析以週期的幾分之一（數十秒）為時間尺度的漂移；
+$`\sigma/a\lesssim0.1`$ 時， $`L\approx`$ 20–40 能把雜訊降到 mHz 以下（ $`\sigma/a=0.2`$ 時，表中 $`L=20`$ 為 1.15 mHz， $`L=40`$ 為 0.58 mHz），同時仍能解析以週期的幾分之一（數十秒）為時間尺度的漂移；
 原始 light curve 的雜訊是 Poisson，所以 $`\sigma/a`$ 會隨計數率變動。
 這一切都必須**用同一條流程做模擬來驗證**，並與獨立方法（sliding-window periodogram、Lomb–Scargle、wavelet）交叉檢查。
 
