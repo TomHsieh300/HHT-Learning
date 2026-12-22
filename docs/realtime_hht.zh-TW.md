@@ -214,7 +214,7 @@ mean amplitude 高於其 3σ 下限（mean 減三個 standard deviation）的時
 兩篇論文中沒有找到抽樣組數與雜訊幅度；Hilbert transform 用 FFT analytic signal，不是論文的 normalized Hilbert
 transform；用的是本 package 的一般 CEEMD，不是論文引用的 fast algorithm；3σ 下限的時間平均是對一個 1125 s 的 window
 取的，論文則是對整條 record 取。用第 2 節的 4 條 record，表中每個 window 做 100 次 repeat。因此下面是一個重建，
-不代表論文的流程在真實 light curve 上的表現。
+不代表論文的流程在真實 light curve 上的表現；那部分見[用 HHT 分析真實資料](real_mhz_qpo.zh-TW.md)。
 
 ### 成本
 
@@ -377,8 +377,8 @@ window 內中位數的 1.86 倍（四分位數 1.24 到 2.49，100 個 window �
 
 這些數字的限制：這個 tracker 不是論文的流程。第 8 節加進了重複 1000 次的 CEEMD 與 post-processing EMD，但沒有
 normalized Hilbert transform、沒有 fast CEEMD algorithm，也沒有論文對整條 record 做的分解（這裡是 trailing
-window）；每個 CEEMD 的雜訊抽樣組數與幅度是這裡的選擇。三列 $`\sigma/a`$ 中哪一列與真實 light curve 相符，這裡並未確定，因為計數率
-並未取自論文；單一雜訊模型（正弦加諧波上的 Poisson 雜訊）、線性漂移、沒有缺口、light curve 中沒有 red noise
+window）；每個 CEEMD 的雜訊抽樣組數與幅度是這裡的選擇。真實 light curve 的 $`\sigma/a\approx2`$（[用 HHT 分析真實資料](real_mhz_qpo.zh-TW.md)第 5 節），
+是三列中雜訊最大的一列。模擬只有單一雜訊模型（正弦加諧波上的 Poisson 雜訊）、線性漂移、沒有缺口、light curve 中沒有 red noise
 或低頻趨勢（真實 record 有，EMD 會把趨勢吸收到最後幾個 IMF），以及每個項目只有四條 record。
 
 ## 10. 習題

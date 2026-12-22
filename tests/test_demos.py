@@ -24,6 +24,7 @@ def test_demo_runs(script, monkeypatch, capsys):
     matplotlib.use("Agg")
     from matplotlib.figure import Figure
 
+    monkeypatch.setenv("HHT_SMOKE", "1")  # the demo of the real data does few repeats
     monkeypatch.setattr(Figure, "savefig", lambda self, *a, **k: None)
     runpy.run_path(str(script), run_name="__main__")
     assert capsys.readouterr().out.strip() != ""

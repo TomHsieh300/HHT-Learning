@@ -17,3 +17,6 @@ mutants/
 
 # the optional compiled core (python -m hht._build_core)
 src/hht/_lib/
+
+# the XMM-Newton event files of docs/real_mhz_qpo.md (1.7 GB)
+events/

@@ -264,7 +264,7 @@ papers; the Hilbert transform is the FFT analytic signal, not the normalised Hil
 papers; it is the plain CEEMD of this package, not the fast algorithm the papers cite; and the time average
 of the 3σ lower limit is taken over one window of 1125 s, where the papers take it over the record. The 4
 records of Section 2 are used, with 100 repeats per window in the tables. What follows is therefore a
-reconstruction, and says nothing about how the pipeline of the papers behaves on the real light curves.
+reconstruction, and says nothing about how the pipeline of the papers behaves on the real light curves; [HHT on real data](real_mhz_qpo.md) runs it on them.
 
 ### Cost
 
@@ -454,9 +454,9 @@ CEEMDAN run after one cycle (without it neither is better).
 Limits of these numbers: the tracker is not the pipeline of the paper. Section 8 adds the CEEMD repeated
 1000 times and the post-processing EMD, but not the normalised Hilbert transform, nor the fast CEEMD
 algorithm, nor the decomposition of the whole record that the papers do instead of a trailing window; the
-number of noise draws per CEEMD and their amplitude are choices made here. Which of the three
-$`\sigma/a`$ rows matches the real light curves is not established here, since the count rate was not taken
-from the paper; one noise model (Poisson on a sinusoid and its harmonic), a linear drift, no gaps, no red
+number of noise draws per CEEMD and their amplitude are choices made here. The real light
+curves have $`\sigma/a\approx2`$ ([HHT on real data](real_mhz_qpo.md), Section 5), the noisiest of the three rows. The
+simulation has one noise model (Poisson on a sinusoid and its harmonic), a linear drift, no gaps, no red
 noise or low-frequency trend in the light curve (the real record has them, and an EMD absorbs a trend into
 its last IMFs), and four records per entry.
 
