@@ -106,10 +106,16 @@ def _band(band) -> tuple[float, float]:
 
 
 def _children(seed, repeats: int) -> list:
-    """The seeds of the repeats: children of SeedSequence(seed) for None or an int, of the SeedSequence itself, or
-    generators spawned by a Generator."""
-    if isinstance(seed, (np.random.SeedSequence, np.random.Generator)):
+    """The seeds of the repeats: children of SeedSequence(seed) for None or an int, of a copy of a SeedSequence
+    (spawn counts the children it gave, so spawning from the caller's own would make the next run differ), or
+    generators spawned by a Generator, which moves on as it does with every use."""
+    if isinstance(seed, np.random.Generator):
         return list(seed.spawn(repeats))
+    if isinstance(seed, np.random.SeedSequence):
+        seed = np.random.SeedSequence(
+            seed.entropy, spawn_key=seed.spawn_key, pool_size=seed.pool_size, n_children_spawned=seed.n_children_spawned
+        )
+        return seed.spawn(repeats)
     try:
         return np.random.SeedSequence(seed).spawn(repeats)
     except TypeError:

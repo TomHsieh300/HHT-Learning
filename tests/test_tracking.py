@@ -172,6 +172,18 @@ def test_repeat_ceemd_takes_the_seeds_eemd_takes():
         np.testing.assert_array_equal(a, b)
 
 
+def test_a_seed_sequence_can_be_used_again():
+    """The children are spawned from a copy: the caller's sequence is left as it was, so the same object gives the
+    same run, as it does with eemd; one that has spawned before still gives its next children."""
+    seed = np.random.SeedSequence(1)
+    for a, b in zip(run(repeats=3, seed=seed), run(repeats=3, seed=seed)):
+        np.testing.assert_array_equal(a, b)
+    assert seed.n_children_spawned == 0
+    used = np.random.SeedSequence(1)
+    used.spawn(1)
+    np.testing.assert_array_equal(run(repeats=2, seed=used).freq, run(repeats=3, seed=1).freq[1:])
+
+
 @pytest.mark.parametrize(
     ("change", "text"),
     [
